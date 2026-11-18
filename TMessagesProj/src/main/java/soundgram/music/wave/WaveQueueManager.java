@@ -92,6 +92,9 @@ public final class WaveQueueManager {
 
     private final WaveHistoryDao historyDb;
     private final long historyAccountId;
+    private WavePreferences preferences = WavePreferences.empty();
+    private long nextPreferenceRefreshMs;
+    private final Deque<String> recentCandidateArtists = new ArrayDeque<>();
     private final ExecutorService executor;
     private volatile boolean isRunning = false;
     private final String sessionMood;
@@ -533,14 +536,38 @@ public final class WaveQueueManager {
             int count = candidateDeliveryCounter.incrementAndGet();
             boolean takeAnchor = (count % 3 == 0);
             if (takeAnchor && !anchorPool.isEmpty()) {
-                return anchorPool.pollFirst();
+                return pollRankedCandidate(anchorPool, count);
             } else if (!discoveryPool.isEmpty()) {
-                return discoveryPool.pollFirst();
+                return pollRankedCandidate(discoveryPool, count);
             } else if (!anchorPool.isEmpty()) {
-                return anchorPool.pollFirst();
+                return pollRankedCandidate(anchorPool, count);
             }
             return null;
         }
+    }
+
+    // Called on the buffering worker, outside the candidate-pool lock. No new persistence.
+    private void refreshPreferences() {
+        long now = SystemClock.uptimeMillis();
+        if (cancelFlag.get() || now < nextPreferenceRefreshMs) return;
+        WavePreferences snapshot = WavePreferences.fromHistory(
+                historyDb.readHistory(historyAccountId, WavePreferences.HISTORY_LIMIT), System.currentTimeMillis());
+        if (cancelFlag.get()) return;
+        preferences = snapshot;
+        nextPreferenceRefreshMs = now + 60_000L;
+    }
+
+    // Keep the discovery/anchor ratio and all source resolution after this selection.
+    private InnerTubeClient.RawTrack pollRankedCandidate(Deque<InnerTubeClient.RawTrack> pool, int sequence) {
+        if (!preferences.isEnabled()) return pool.pollFirst();
+        List<InnerTubeClient.RawTrack> candidates = new ArrayList<>(pool);
+        int index = preferences.choose(candidates, new ArrayList<>(recentCandidateArtists), sequence);
+        if (index < 0) return null;
+        InnerTubeClient.RawTrack chosen = candidates.get(index);
+        pool.removeFirstOccurrence(chosen);
+        recentCandidateArtists.addLast(WavePreferences.normalizeArtist(chosen.artist));
+        while (recentCandidateArtists.size() > WavePreferences.ARTIST_WINDOW) recentCandidateArtists.removeFirst();
+        return chosen;
     }
 
     /**
@@ -654,16 +681,24 @@ public final class WaveQueueManager {
             return resolved;
         }
 
+        refreshPreferences();
+        if (cancelFlag.get() || !isRunning) return resolved;
+
         List<InnerTubeClient.RawTrack> toProcess = new ArrayList<>();
         synchronized (discoveryPool) {
             if (discoveryPool.size() < 20) {
                 executor.execute(this::loadMoreCandidates);
             }
-            int take = Math.min(discoveryPool.size() + anchorPool.size(), Math.max(targetCount * 3, targetCount == 1 ? 6 : 14));
-            for (int i = 0; i < take; i++) {
+            int available = discoveryPool.size() + anchorPool.size();
+            int take = Math.min(available, Math.max(targetCount * 3, targetCount == 1 ? 6 : 14));
+            Set<List<Object>> batchCandidates = new HashSet<>();
+            for (int i = 0; i < available && toProcess.size() < take; i++) {
                 InnerTubeClient.RawTrack c = pollNextCandidate();
                 if (c != null) {
-                    toProcess.add(c);
+                    String key = normalizeKey(c.artist, c.title);
+                    // Different video IDs/URLs/durations may resolve differently; retain those alternatives.
+                    if (!sessionPreparedKeys.contains(key) && batchCandidates.add(Arrays.asList(
+                            c.artist, c.title, c.videoId, c.downloadUrl, c.durationSec))) toProcess.add(c);
                 }
             }
         }
@@ -1231,6 +1266,7 @@ public final class WaveQueueManager {
         synchronized (discoveryPool) {
             discoveryPool.clear();
             anchorPool.clear();
+            recentCandidateArtists.clear();
         }
         synchronized (playBuffer) { playBuffer.clear(); }
         activeSeedIds.clear();

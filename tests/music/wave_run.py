@@ -46,7 +46,7 @@ public class AndroidUtilities {
 }''',
 'org/telegram/messenger/FileLog.java': 'package org.telegram.messenger; public class FileLog {public static void e(String s,Exception e){} public static void e(Object o){} public static void d(String s){} public static void w(String s){} }',
 'org/telegram/messenger/SharedConfig.java': 'package org.telegram.messenger; public class SharedConfig {public static boolean shuffleMusic,playOrderReversed;}',
-'org/telegram/messenger/UserConfig.java': 'package org.telegram.messenger; public class UserConfig { public static UserConfig getInstance(int a){return new UserConfig();} public long getClientUserId(){return 100;} }',
+'org/telegram/messenger/UserConfig.java': 'package org.telegram.messenger; public class UserConfig { private long id;public static UserConfig getInstance(int a){UserConfig c=new UserConfig();c.id=100+a;return c;} public long getClientUserId(){return id;} }',
 'org/telegram/messenger/MessageObject.java': '''package org.telegram.messenger; public class MessageObject {
  public static class Owner {public String message="SG_STREAM|||fixture";}public Owner messageOwner=new Owner();
  public static class Document {public long id=7;}public Document getDocument(){return new Document();}
@@ -204,10 +204,12 @@ public class InnerTubeClient {
  public static List<RawTrack> searchSongs(String s,int n,AtomicBoolean c){return Collections.emptyList();}
 }''',
 'soundgram/music/wave/WaveHistoryDao.java': '''package soundgram.music.wave;public class WaveHistoryDao {
- public static WaveHistoryDao getInstance(){return new WaveHistoryDao();}public boolean isRecentlyPlayed(long a,String h){return false;}public void markAsPlayed(String h){}
-}''',
-'soundgram/music/wave/TrackSanitizer.java': '''package soundgram.music.wave;public class TrackSanitizer {
- public static String cleanArtist(String s){return s;}public static String cleanTitle(String s){return s;}public static String generateHash(String a,String t){return a+t;}
+ public static class HistoryEntry {
+  public String attemptId,hash,artist,title,endReason,replayOf;public long startedAt,listenedMs,listenedAt,completedAt,skippedAt;
+ }
+ public static final java.util.Map<Long,java.util.List<HistoryEntry>> histories=new java.util.HashMap<>();public static int reads;
+ public static WaveHistoryDao getInstance(){return new WaveHistoryDao();}public boolean isRecentlyPlayed(long a,String h){return false;}
+ public java.util.ArrayList<HistoryEntry> readHistory(long a,int limit){reads++;return new java.util.ArrayList<>(histories.getOrDefault(a,java.util.Collections.emptyList()));}
 }''',
 'soundgram/music/ChannelMusicFragment.java': '''package soundgram.music;import org.telegram.messenger.*;
 public class ChannelMusicFragment {public static int parseDuration(String s){return 180;}
@@ -220,7 +222,7 @@ public class MusicWebSearcher {public static class WebTrack {public String title
  public static WebTrack resolveHitmosSync(String t,String a){return null;}}
 ''',
 'soundgram/music/MusicSourceResolver.java': '''package soundgram.music;import soundgram.music.wave.*;
-public class MusicSourceResolver {public static MusicWebSearcher.WebTrack resolveYouTubeCandidate(InnerTubeClient.RawTrack t){return null;}
+public class MusicSourceResolver {public static final java.util.List<String> attempted=new java.util.concurrent.CopyOnWriteArrayList<>();public static MusicWebSearcher.WebTrack resolveYouTubeCandidate(InnerTubeClient.RawTrack t){attempted.add(t.artist+"/"+t.title);return null;}
  public static MusicWebSearcher.WebTrack resolveAudius(String a,String t,int d){return null;}}
 ''',
 })
@@ -230,13 +232,15 @@ with tempfile.TemporaryDirectory(prefix='velora-wave-queue-') as temp:
         target = base / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(source)
-    sources = list(base.rglob('*.java')) + [SRC / 'soundgram/music/SmartRadioEngine.java', SRC / 'soundgram/music/wave/WaveQueueManager.java', SRC / 'soundgram/music/wave/MusicPlaybackTracker.java', ROOT / 'tests/music/WaveQueueFailureTest.java']
+    sources = list(base.rglob('*.java')) + [SRC / 'soundgram/music/SmartRadioEngine.java', SRC / 'soundgram/music/wave/WaveQueueManager.java', SRC / 'soundgram/music/wave/MusicPlaybackTracker.java', SRC / 'soundgram/music/wave/WavePreferences.java', SRC / 'soundgram/music/wave/TrackSanitizer.java', ROOT / 'tests/music/WaveQueueFailureTest.java', ROOT / 'tests/music/WavePreferencesQueueTest.java']
     subprocess.run(['javac', '-encoding', 'UTF-8', '-d', str(base / 'classes'), *map(str, sources)], check=True)
     subprocess.run(['java', '-cp', str(base / 'classes'), 'soundgram.music.WaveQueueFailureTest'], check=True, timeout=20)
+    subprocess.run(['java', '-cp', str(base / 'classes'), 'soundgram.music.WavePreferencesQueueTest'], check=True, timeout=20)
 
 subprocess.run(['java', str(ROOT / 'tests/music/WaveSyntaxCheck.java'), *[str(SRC / name) for name in (
     'soundgram/music/SmartRadioEngine.java', 'soundgram/music/wave/WaveQueueManager.java',
-    'soundgram/music/ChannelMusicFragment.java', 'soundgram/ui/RadioGenreScaleView.java')]], check=True)
+    'soundgram/music/ChannelMusicFragment.java', 'soundgram/ui/RadioGenreScaleView.java',
+    'soundgram/music/wave/WavePreferences.java')]], check=True)
 import xml.etree.ElementTree as ET
 for directory in ('values', 'values-ru-rRU'):
     strings = ET.parse(SRC.parent / 'res' / directory / 'strings_soundgram.xml').getroot()

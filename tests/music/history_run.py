@@ -79,6 +79,10 @@ public class SQLiteDatabase {
 }''',
 }
 
+STUBS['soundgram/music/wave/InnerTubeClient.java'] = """package soundgram.music.wave;public class InnerTubeClient {
+ public static class RawTrack {public String artist,title;public RawTrack(String v,String t,String a,int d){artist=a;title=t;}}
+}"""
+
 # Check the actual integration locations, in addition to executing tracker/DAO below.
 media = (SRC / 'org/telegram/messenger/MediaController.java').read_text()
 queue = (SRC / 'soundgram/music/wave/WaveQueueManager.java').read_text()
@@ -111,7 +115,8 @@ with tempfile.TemporaryDirectory(prefix='velora-history-') as temp:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(source)
     sources = list(base.rglob('*.java')) + [SRC / 'soundgram/music/wave/MusicPlaybackTracker.java',
-        SRC / 'soundgram/music/wave/WaveHistoryDao.java', ROOT / 'tests/music/MusicPlaybackHistoryTest.java']
+        SRC / 'soundgram/music/wave/WaveHistoryDao.java', SRC / 'soundgram/music/wave/WavePreferences.java',
+        SRC / 'soundgram/music/wave/TrackSanitizer.java', ROOT / 'tests/music/MusicPlaybackHistoryTest.java', ROOT / 'tests/music/WavePreferencesTest.java']
     subprocess.run(['javac', '-encoding', 'UTF-8', '-d', str(base / 'classes'), *map(str, sources)], check=True)
     command = ['java', f'-Dwave.bridge={ROOT / "tests/music/sqlite_bridge.py"}', f'-Dwave.db={db_path}',
                '-cp', str(base / 'classes'), 'soundgram.music.MusicPlaybackHistoryTest']
@@ -123,6 +128,9 @@ with tempfile.TemporaryDirectory(prefix='velora-history-') as temp:
         assert db.execute('SELECT * FROM wave_history').fetchall() == [('legacy-candidate', 123456)]
         assert db.execute('SELECT * FROM user_fixture').fetchall() == [('keep',)]
         assert db.execute('SELECT COUNT(*) FROM music_playback WHERE account_id=303').fetchone()[0] == 0
+    preference_command = command[:-1] + ['soundgram.music.WavePreferencesTest']
+    subprocess.run(preference_command, check=True, timeout=30)
+    subprocess.run(preference_command + ['restore'], check=True, timeout=30)
     # Fresh installs and migration share the same production schema creation method.
     fresh_path = base / 'fresh.db'
     fresh_command = [arg if not arg.startswith('-Dwave.db=') else f'-Dwave.db={fresh_path}' for arg in command]
