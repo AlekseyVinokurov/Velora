@@ -84,7 +84,10 @@ public class RadioGenreScaleView extends View {
         String g = genre.toLowerCase().trim();
         for (int i = 0; i < GENRES.length; i++) {
             if (GENRES[i].equalsIgnoreCase(g)) {
-                snapToIndex(i, true);
+                if (snapAnimator != null) snapAnimator.cancel();
+                lastSnappedIndex = i;
+                scrollOffset = i * slotWidth;
+                invalidate();
                 return;
             }
         }
