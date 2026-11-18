@@ -92,6 +92,8 @@ public final class WaveQueueManager {
     private final WaveHistoryDao historyDb;
     private final ExecutorService executor;
     private volatile boolean isRunning = false;
+    private final String sessionMood;
+    private final float sessionMoodProgress;
 
     // ─────────────────────────────────────────────────────────────────────────
     // Adjacent Genre Cluster Matrix (Матрица допустимых смежных поджанров)
@@ -180,7 +182,9 @@ public final class WaveQueueManager {
         CLUSTER_BLOCKED_KEYWORDS.put("электроника", electroBlocked);
     }
 
-    public WaveQueueManager(int account, SmartRadioEngine.WaveCallback callback) {
+    public WaveQueueManager(int account, SmartRadioEngine.WaveCallback callback, String mood, float moodProgress) {
+        this.sessionMood = mood;
+        this.sessionMoodProgress = moodProgress;
         this.currentAccount = account;
         this.callback = callback;
         this.historyDb = WaveHistoryDao.getInstance();
@@ -321,11 +325,12 @@ public final class WaveQueueManager {
             AndroidUtilities.runOnUIThread(() -> {
                 if (callback != null) callback.onError();
             });
+            stop();
             return;
         }
 
+        if (cancelFlag.get()) return;
         isRunning = true;
-        cancelFlag.set(false);
         activeSeedIds.clear();
         activeSeedIds.addAll(seedVideoIds);
         for (String id : seedVideoIds) {
@@ -389,7 +394,7 @@ public final class WaveQueueManager {
                 if (totalCandidates == 0) {
                     FileLog.w(TAG + " candidates pools are empty after start");
                     AndroidUtilities.runOnUIThread(() -> {
-                        if (callback != null && !initialFired.get() && !cancelFlag.get()) {
+                        if (callback != null && !initialFired.get()) {
                             callback.onError();
                         }
                     });
@@ -426,6 +431,7 @@ public final class WaveQueueManager {
                         callback.onError();
                     }
                 });
+                stop();
             }
         });
     }
@@ -435,7 +441,7 @@ public final class WaveQueueManager {
      */
     private void populateInitialAnchors() {
         if (waveMode == MODE_GENRE && !targetName.isEmpty()) {
-            int moodIdx = SeedSelector.parseMoodIndex(SmartRadioEngine.currentConfig.mood, SmartRadioEngine.currentConfig.moodProgress);
+            int moodIdx = SeedSelector.parseMoodIndex(sessionMood, sessionMoodProgress);
             List<SeedSelector.CanonicalSeed> canonicals = SeedSelector.getCanonicalSeedsForGenre(targetName, moodIdx);
             if (canonicals != null && !canonicals.isEmpty()) {
                 List<InnerTubeClient.RawTrack> canonicalTracks = new ArrayList<>();
@@ -505,6 +511,7 @@ public final class WaveQueueManager {
     private void addCandidatesFiltered(Deque<InnerTubeClient.RawTrack> targetQueue, List<InnerTubeClient.RawTrack> tracks) {
         if (tracks == null || tracks.isEmpty()) return;
         synchronized (discoveryPool) {
+            if (cancelFlag.get()) return;
             for (InnerTubeClient.RawTrack t : tracks) {
                 if (t == null) continue;
                 String k = normalizeKey(t.artist, t.title);
@@ -601,17 +608,21 @@ public final class WaveQueueManager {
 
         // Поиск MP3 потока для воспроизведения
         MusicWebSearcher.WebTrack wt = soundgram.music.MusicSourceResolver.resolveYouTubeCandidate(candidate);
+        if (cancelFlag.get() || !isRunning) return null;
         if (wt == null || wt.downloadUrl == null || wt.downloadUrl.isEmpty()) {
             wt = MusicWebSearcher.searchTrackStrict(cleanArtist, cleanTitle, candidate.durationSec);
         }
+        if (cancelFlag.get() || !isRunning) return null;
         if (wt == null || wt.downloadUrl == null || wt.downloadUrl.isEmpty()) {
             wt = MusicWebSearcher.resolveHitmosSync(cleanTitle, cleanArtist);
         }
+        if (cancelFlag.get() || !isRunning) return null;
         if (wt == null || wt.downloadUrl == null || wt.downloadUrl.isEmpty()) {
             // Cross-catalog matching retains version and featured-artist qualifiers.
             wt = soundgram.music.MusicSourceResolver.resolveAudius(
                     candidate.artist, candidate.title, candidate.durationSec);
         }
+        if (cancelFlag.get() || !isRunning) return null;
         if (wt == null || wt.downloadUrl == null || wt.downloadUrl.isEmpty()) {
             return null;
         }
@@ -717,7 +728,7 @@ public final class WaveQueueManager {
 
         if (!initialFired.get()) {
             AndroidUtilities.runOnUIThread(() -> {
-                if (callback != null && !cancelFlag.get()) {
+                if (callback != null) {
                     callback.onError();
                 }
             });
@@ -804,7 +815,7 @@ public final class WaveQueueManager {
 
         if (!initialFired.get() && !cancelFlag.get()) {
             AndroidUtilities.runOnUIThread(() -> {
-                if (callback != null && !cancelFlag.get()) {
+                if (callback != null) {
                     callback.onError();
                 }
             });
@@ -906,7 +917,7 @@ public final class WaveQueueManager {
         // ── 1. РЕЖИМ ЖАНРА ──
         if (waveMode == MODE_GENRE) {
             String g = !targetName.isEmpty() ? targetName : "default";
-            int moodIdx = SeedSelector.parseMoodIndex(SmartRadioEngine.currentConfig.mood, SmartRadioEngine.currentConfig.moodProgress);
+            int moodIdx = SeedSelector.parseMoodIndex(sessionMood, sessionMoodProgress);
 
             // А. Загрузка editorial-плейлистов Deezer по жанру (настоящие студийные хиты жанра)
             String dzQuery = SeedSelector.getDeezerGenreQuery(g);
@@ -981,7 +992,7 @@ public final class WaveQueueManager {
 
             // Д. Дополнительная порция из корзины эпох YouTube Music если кандидатов всё ещё мало
             if (discoveryPool.size() < 15) {
-                List<String> moreSeeds = SeedSelector.selectSeedsByGenre(g, SmartRadioEngine.currentConfig.mood, cancelFlag);
+                List<String> moreSeeds = SeedSelector.selectSeedsByGenre(g, sessionMood, cancelFlag);
                 for (String sid : moreSeeds) {
                     if (!activeSeedIds.contains(sid)) {
                         activeSeedIds.add(sid);
@@ -1184,11 +1195,15 @@ public final class WaveQueueManager {
      * Фиксация полностью прослушанного трека.
      */
     public void reportTrackPlayed(MessageObject track) {
-        if (track == null) return;
+        if (track == null || cancelFlag.get()) return;
         completedSessionTracks.add(track);
         int total = playedTracksCount.incrementAndGet();
         if (total % RE_SEED_INTERVAL == 0) {
-            executor.execute(this::triggerDynamicReSeeding);
+            try {
+                executor.execute(this::triggerDynamicReSeeding);
+            } catch (java.util.concurrent.RejectedExecutionException ignored) {
+                // Session was stopped between the check and submission.
+            }
         }
     }
 

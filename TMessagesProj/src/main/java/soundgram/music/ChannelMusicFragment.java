@@ -242,6 +242,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         void onPlaylistUpdated();
     }
     private ImageView playWaveBtn;
+    private final Runnable waveStatusUpdater = this::updateWavePlayButton;
+    private Runnable waveGenreDisplay;
+    private TextView waveLiveText;
+    private TextView waveGenreTitle;
+    private soundgram.ui.RadioGenreScaleView waveGenreScale;
     private WaveGLSurfaceView waveWidget; // Добавь в начало класса
     // Глобальные списки (вставить в начало класса рядом с audioMessages)
     private static final android.util.SparseArray<ArrayList<MessageObject>> accountAudioMessages = new android.util.SparseArray<>();
@@ -683,6 +688,12 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
+        AndroidUtilities.cancelRunOnUIThread(waveStatusUpdater);
+        waveLiveText = null;
+        playWaveBtn = null;
+        waveGenreTitle = null;
+        waveGenreScale = null;
+        waveGenreDisplay = null;
         SoundGramStatsManager.stopPeriodicSync();
         if (waveWidget != null) {
             waveWidget.releaseVisualizer();
@@ -967,6 +978,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         return Color.argb(Color.alpha(color), r, g, b);
     }
     private FrameLayout createWavePage(Context context) {
+        SmartRadioEngine.restoreSettings(currentAccount);
         FrameLayout root = new FrameLayout(context);
         root.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1011,7 +1023,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         topGenreRow.setGravity(Gravity.BOTTOM);
 
         TextView genreTitle = new TextView(context);
-        genreTitle.setText("Инди");
+        waveGenreTitle = genreTitle;
+        genreTitle.setText(SmartRadioEngine.currentConfig.query);
         genreTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 44);
         genreTitle.setTypeface(titleTf);
         genreTitle.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_TEXT);
@@ -1037,6 +1050,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
         // 2. Analog radio genre tuning scale
         soundgram.ui.RadioGenreScaleView scaleView = new soundgram.ui.RadioGenreScaleView(context);
+        waveGenreScale = scaleView;
+        scaleView.setSelectedGenre(SmartRadioEngine.currentConfig.query);
         content.addView(scaleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 68, 0, 0, 0, 18));
 
         final float[] FREQUENCIES = {
@@ -1045,7 +1060,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         };
 
         Runnable updateGenreDisplay = () -> {
-            String g = scaleView.getSelectedGenre();
+            String g = SmartRadioEngine.currentConfig.query;
             int idx = 5;
             for (int i = 0; i < soundgram.ui.RadioGenreScaleView.GENRES.length; i++) {
                 if (soundgram.ui.RadioGenreScaleView.GENRES[i].equalsIgnoreCase(g)) {
@@ -1056,20 +1071,20 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             float freq = (idx >= 0 && idx < FREQUENCIES.length) ? FREQUENCIES[idx] : 92.4f;
             freqBanner.setText(String.format(java.util.Locale.US, "%.1f мгц", freq));
             genreTitle.setText(g);
-            SmartRadioEngine.currentConfig.query = g;
         };
+        waveGenreDisplay = updateGenreDisplay;
         updateGenreDisplay.run();
 
         scaleView.setOnGenreSelectedListener((genre, index) -> {
             float freq = (index >= 0 && index < FREQUENCIES.length) ? FREQUENCIES[index] : 92.4f;
             freqBanner.setText(String.format(java.util.Locale.US, "%.1f мгц", freq));
             genreTitle.setText(genre);
-            SmartRadioEngine.currentConfig.query = genre;
+            applyWaveGenre(context, genre);
         });
 
         // 3. Audio waveform visualizer (bars in accent lime) that directly controls the mood
         soundgram.ui.RadioWaveProgressView waveBars = new soundgram.ui.RadioWaveProgressView(context);
-        waveBars.setProgress(0.75f);
+        waveBars.setProgress(SmartRadioEngine.currentConfig.moodProgress);
         content.addView(waveBars, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 46, 0, 4, 0, 8));
 
         // 4. Mood labels row directly controlled by waveform visualizer
@@ -1085,7 +1100,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         moodLabelsRow.addView(moodLeft, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
         TextView moodCenter = new TextView(context);
-        moodCenter.setText(LocaleController.getString("sg_mood_max", R.string.sg_mood_max));
+        moodCenter.setText(SmartRadioEngine.currentConfig.mood);
         moodCenter.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         moodCenter.setTypeface(monoTf);
         moodCenter.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_ACCENT);
@@ -1116,6 +1131,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             moodCenter.setText(mood);
             SmartRadioEngine.currentConfig.mood = mood;
             SmartRadioEngine.currentConfig.moodProgress = progress;
+            if (isFinal) SmartRadioEngine.saveSettings(currentAccount);
         });
 
         // 6. Action Button: «В эфир» (52 px, radius 18, matches video 1 frame 3)
@@ -1136,6 +1152,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         liveBtnContainer.addView(playWaveBtn, LayoutHelper.createLinear(24, 24, 0, 0, 8, 0));
 
         TextView liveBtnText = new TextView(context);
+        waveLiveText = liveBtnText;
         liveBtnText.setText("В эфир");
         liveBtnText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         liveBtnText.setTypeface(AndroidUtilities.bold());
@@ -1143,19 +1160,14 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         liveBtnText.setGravity(Gravity.CENTER);
         liveBtnContainer.addView(liveBtnText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
-        boolean isPlayingWave = AudioPlayerAlert.currentSource == AudioPlayerAlert.SOURCE_WAVE &&
-                MediaController.getInstance().getPlayingMessageObject() != null &&
-                !MediaController.getInstance().isMessagePaused();
-        liveBtnText.setText(isPlayingWave ? "В эфире" : "В эфир");
-        if (isPlayingWave) {
-            liveBtnText.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_ACCENT);
-        }
+        updateWavePlayButton();
 
         liveBtnContainer.setOnClickListener(v -> {
             applySpringClick(v);
             MessageObject playingMsg = MediaController.getInstance().getPlayingMessageObject();
             String currentGenre = SmartRadioEngine.currentConfig.query != null ? SmartRadioEngine.currentConfig.query : "default";
-            boolean isCurrentActive = SmartRadioEngine.isCurrentSession(soundgram.music.wave.WaveQueueManager.MODE_GENRE, currentGenre);
+            boolean isCurrentActive = SmartRadioEngine.isCurrentSession(soundgram.music.wave.WaveQueueManager.MODE_GENRE, currentGenre, currentAccount);
+            if (isCurrentActive && SmartRadioEngine.isLoading) return;
             if (isCurrentActive && AudioPlayerAlert.currentSource == AudioPlayerAlert.SOURCE_WAVE && playingMsg != null) {
                 if (MediaController.getInstance().isMessagePaused()) {
                     MediaController.getInstance().playMessage(playingMsg);
@@ -1167,33 +1179,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     liveBtnText.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_TEXT);
                 }
             } else {
-                liveBtnText.setText("В эфире");
-                liveBtnText.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_ACCENT);
-                if (waveWidget != null) waveWidget.startAnimation();
-                AudioPlayerAlert.currentSource = AudioPlayerAlert.SOURCE_WAVE;
-                AudioPlayerAlert.currentSourceLabel = "";
-                Toast.makeText(context, getString(R.string.wvc), Toast.LENGTH_SHORT).show();
-                SharedConfig.shuffleMusic = false;
-                SharedConfig.playOrderReversed = false;
-                SmartRadioEngine.stopWaveSession();
-                SmartRadioEngine.generateWaveFromSettings(currentAccount, new SmartRadioEngine.WaveCallback() {
-                    @Override public void onTracksFound(ArrayList<MessageObject> tracks) {
-                        if (!tracks.isEmpty()) {
-                            MediaController.getInstance().setPlaylist(tracks, tracks.get(0), MediaController.WAVE_CONTEXT_ID);
-                            MediaController.getInstance().playMessage(tracks.get(0));
-                        }
-                    }
-                    @Override public void onMoreTracksAdded(ArrayList<MessageObject> tracks) {
-                        MediaController.getInstance().addTracksToPlaylist(tracks);
-                    }
-                    @Override public void onError() {
-                        if (context != null) {
-                            Toast.makeText(context, getString(R.string.sg_wave_error), Toast.LENGTH_SHORT).show();
-                        }
-                        liveBtnText.setText("В эфир");
-                        liveBtnText.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_TEXT);
-                    }
-                });
+                startGenreWave(context);
             }
         });
 
@@ -2032,31 +2018,10 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
         applyBtn.setOnClickListener(v -> {
             applySpringClick(v);
-            SmartRadioEngine.currentConfig.query = genreAdapter.getSelectedItem();
+            applyWaveGenre(context, genreAdapter.getSelectedItem());
             if (updateTextTarget != null)
                 updateTextTarget.setText("✦  " + SmartRadioEngine.currentConfig.query);
             builder.getDismissRunnable().run();
-            if (SmartRadioEngine.isWaveActive && AudioPlayerAlert.currentSource == AudioPlayerAlert.SOURCE_WAVE) {
-                SharedConfig.shuffleMusic = false;
-                SharedConfig.playOrderReversed = false;
-                SmartRadioEngine.stopWaveSession();
-                SmartRadioEngine.generateWaveFromSettings(currentAccount, new SmartRadioEngine.WaveCallback() {
-                    @Override public void onTracksFound(ArrayList<MessageObject> tracks) {
-                        if (!tracks.isEmpty()) {
-                            MediaController.getInstance().setPlaylist(tracks, tracks.get(0), MediaController.WAVE_CONTEXT_ID);
-                            MediaController.getInstance().playMessage(tracks.get(0));
-                        }
-                    }
-                    @Override public void onMoreTracksAdded(ArrayList<MessageObject> tracks) {
-                        MediaController.getInstance().addTracksToPlaylist(tracks);
-                    }
-                    @Override public void onError() {
-                        if (context != null) {
-                            Toast.makeText(context, getString(R.string.sg_wave_error), Toast.LENGTH_SHORT).show();
-                        }
-                    }
-                });
-            }
         });
         container.addView(applyBtn, LayoutHelper.createLinear(
                 LayoutHelper.MATCH_PARENT, 52, 20, 0, 20, 0));
@@ -2120,12 +2085,62 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         }
     }
 
+    private void applyWaveGenre(Context context, String genre) {
+        boolean changed = !genre.equalsIgnoreCase(SmartRadioEngine.currentConfig.query);
+        SmartRadioEngine.currentConfig.query = genre;
+        SmartRadioEngine.saveSettings(currentAccount);
+        if (waveGenreTitle != null) waveGenreTitle.setText(genre);
+        if (waveGenreScale != null && !genre.equalsIgnoreCase(waveGenreScale.getSelectedGenre())) {
+            waveGenreScale.setSelectedGenre(genre);
+        }
+        if (waveGenreDisplay != null) waveGenreDisplay.run();
+        if (changed && SmartRadioEngine.isWaveActive
+                && AudioPlayerAlert.currentSource == AudioPlayerAlert.SOURCE_WAVE) {
+            startGenreWave(context);
+        }
+    }
+
+    private void startGenreWave(Context context) {
+        MediaController media = MediaController.getInstance();
+        MessageObject oldTrack = media.getPlayingMessageObject();
+        if (oldTrack != null) media.pauseMessage(oldTrack);
+        AudioPlayerAlert.currentSource = AudioPlayerAlert.SOURCE_WAVE;
+        AudioPlayerAlert.currentSourceLabel = "";
+        SharedConfig.shuffleMusic = false;
+        SharedConfig.playOrderReversed = false;
+        SmartRadioEngine.generateWaveFromSettings(currentAccount, new SmartRadioEngine.WaveCallback() {
+            @Override public void onTracksFound(ArrayList<MessageObject> tracks) {
+                media.setPlaylist(tracks, tracks.get(0), MediaController.WAVE_CONTEXT_ID);
+                media.playMessage(tracks.get(0));
+                updateWavePlayButton();
+            }
+            @Override public void onMoreTracksAdded(ArrayList<MessageObject> tracks) {
+                media.addTracksToPlaylist(tracks);
+            }
+            @Override public void onError() {
+                Toast.makeText(context, getString(R.string.sg_wave_error), Toast.LENGTH_SHORT).show();
+                updateWavePlayButton();
+            }
+        });
+        updateWavePlayButton();
+    }
+
     private void updateWavePlayButton() {
+        AndroidUtilities.cancelRunOnUIThread(waveStatusUpdater);
         if (playWaveBtn == null) return;
+        if (SmartRadioEngine.isWaveActive && SmartRadioEngine.isLoading) {
+            AndroidUtilities.runOnUIThread(waveStatusUpdater, 500);
+        }
         boolean isPlayingWave = AudioPlayerAlert.currentSource == AudioPlayerAlert.SOURCE_WAVE
                 && MediaController.getInstance().getPlayingMessageObject() != null
                 && !MediaController.getInstance().isMessagePaused();
         playWaveBtn.setImageResource(isPlayingWave ? R.drawable.ic_pause : R.drawable.ic_play);
+        if (waveLiveText != null) {
+            boolean loading = SmartRadioEngine.isWaveActive && SmartRadioEngine.isLoading;
+            waveLiveText.setText(loading ? getString(R.string.sg_wave_switching) : isPlayingWave ? "В эфире" : "В эфир");
+            waveLiveText.setTextColor(isPlayingWave && !loading
+                    ? SoundGramDesignTokens.COLOR_ACCENT : SoundGramDesignTokens.COLOR_TEXT);
+        }
     }
 
     private void openSearch() {
@@ -10352,14 +10367,9 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
                 chip.setOnClickListener(v -> {
                     selectedGenre[0] = genre;
-                    SmartRadioEngine.currentConfig.query = genre;
                     // Обновляем стиль всех чипов
                     for (int i = 0; i < allChips.size(); i++) {
                         applyWaveChipStyle(allChips.get(i), genres[i].equals(genre), accent);
-                    }
-                    // Обновляем текст кнопки
-                    if (updateTarget != null) {
-                        updateTarget.setText("✦  " + getLocalizedGenre(genre) + "  ▾");
                     }
                 });
 
@@ -10390,28 +10400,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         }
         applyBtn.setOnClickListener(v -> {
             applySpringClick(v);
-            builder.getDismissRunnable().run();
-            if (SmartRadioEngine.isWaveActive && AudioPlayerAlert.currentSource == AudioPlayerAlert.SOURCE_WAVE) {
-                SharedConfig.shuffleMusic = false;
-                SharedConfig.playOrderReversed = false;
-                SmartRadioEngine.stopWaveSession();
-                SmartRadioEngine.generateWaveFromSettings(currentAccount, new SmartRadioEngine.WaveCallback() {
-                    @Override public void onTracksFound(ArrayList<MessageObject> tracks) {
-                        if (!tracks.isEmpty()) {
-                            MediaController.getInstance().setPlaylist(tracks, tracks.get(0), MediaController.WAVE_CONTEXT_ID);
-                            MediaController.getInstance().playMessage(tracks.get(0));
-                        }
-                    }
-                    @Override public void onMoreTracksAdded(ArrayList<MessageObject> tracks) {
-                        MediaController.getInstance().addTracksToPlaylist(tracks);
-                    }
-                    @Override public void onError() {
-                        if (context != null) {
-                            Toast.makeText(context, getString(R.string.sg_wave_error), Toast.LENGTH_SHORT).show();
-                        }
-                    }
-                });
+            applyWaveGenre(context, selectedGenre[0]);
+            if (updateTarget != null) {
+                updateTarget.setText("✦  " + getLocalizedGenre(selectedGenre[0]) + "  ▾");
             }
+            builder.getDismissRunnable().run();
         });
         container.addView(applyBtn, LayoutHelper.createLinear(
                 LayoutHelper.MATCH_PARENT, 52, 20, 0, 20, 0));
