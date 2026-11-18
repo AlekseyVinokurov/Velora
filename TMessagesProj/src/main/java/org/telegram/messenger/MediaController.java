@@ -1683,6 +1683,64 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         AndroidUtilities.runOnUIThread(rampStep);
     }
 
+    private final soundgram.music.wave.MusicPlaybackTracker musicHistory =
+            new soundgram.music.wave.MusicPlaybackTracker();
+
+    private String musicHistoryKey(MessageObject message) {
+        return message.currentAccount + ":" + message.getDialogId() + ":" + message.getId()
+                + ":" + (message.getDocument() != null ? message.getDocument().id : 0);
+    }
+
+    private void selectMusicHistory(MessageObject message) {
+        if (!message.isMusic()) return;
+        long accountId = UserConfig.getInstance(message.currentAccount).getClientUserId();
+        String key = musicHistoryKey(message);
+        if (musicHistory.isSelected(accountId, key)) return;
+        long sessionId = playlistMergeDialogId == WAVE_CONTEXT_ID
+                ? soundgram.music.SmartRadioEngine.getSessionId(message.currentAccount) : 0;
+        String source = sessionId != 0 ? "wave"
+                : message.messageOwner != null && message.messageOwner.message != null
+                && message.messageOwner.message.startsWith("SG_STREAM|||") ? "web" : "telegram";
+        soundgram.music.wave.MusicPlaybackTracker.Track track = new soundgram.music.wave.MusicPlaybackTracker.Track(
+                message.currentAccount, accountId, key, soundgram.music.wave.TrackSanitizer.generateHash(
+                        message.getMusicAuthor(), message.getMusicTitle()),
+                message.getMusicAuthor(), message.getMusicTitle(), source, sessionId);
+        musicHistory.select(track, snapshot -> {
+            Utilities.globalQueue.postRunnable(() -> soundgram.music.wave.WaveHistoryDao.getInstance().recordPlayback(snapshot));
+            if ("completed".equals(snapshot.event)) {
+                soundgram.music.SmartRadioEngine.reportTrackPlayed(message, snapshot.track.waveSessionId);
+            } else if ("skipped".equals(snapshot.event)) {
+                soundgram.music.SmartRadioEngine.reportSkip(message, snapshot.listenedMs, snapshot.track.waveSessionId);
+            }
+        }, System.currentTimeMillis());
+    }
+
+    private void sampleMusicHistory() {
+        if (playingMessageObject == null || !playingMessageObject.isMusic()) return;
+        VideoPlayer player = audioPlayer != null ? audioPlayer : videoPlayer;
+        if (player == null) return;
+        try {
+            // VideoPlayer.isPlaying() means playWhenReady, including buffering. Require READY too.
+            musicHistory.sample(player.getCurrentPosition(), player.getDuration(),
+                    SystemClock.elapsedRealtime(), System.currentTimeMillis(),
+                    !isPaused && player.isPlaying() && player.getPlaybackState() == ExoPlayer.STATE_READY
+                            && seekToProgressPending == 0 && !CastSync.isActive(), player.getPlaybackSpeed());
+        } catch (Exception e) {
+            musicHistory.suspend();
+            FileLog.e(e);
+        }
+    }
+
+    private void suspendMusicHistory() {
+        sampleMusicHistory();
+        musicHistory.suspend();
+    }
+
+    private void finishMusicHistory(String reason) {
+        sampleMusicHistory();
+        musicHistory.finish(reason, System.currentTimeMillis());
+    }
+
     private void startProgressTimer(final MessageObject currentPlayingMessageObject) {
         synchronized (progressTimerSync) {
             if (progressTimer != null) {
@@ -1750,6 +1808,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                                         });
                                     }
                                     if (currentPlayingMessageObject != null && currentPlayingMessageObject.isMusic()) {
+                                        sampleMusicHistory();
                                         long now = SystemClock.elapsedRealtime();
                                         if (now - lastPlaybackStatsTickMs >= 1000) {
                                             lastPlaybackStatsTickMs = now;
@@ -1765,6 +1824,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                                         if (cfMs > 0 && duration > cfMs * 2 && !isCrossfadingToNext && audioPlayer != null && audioPlayer.isPlaying() && seekToProgressPending == 0) {
                                             if (remaining > 0 && remaining <= cfMs) {
                                                 if (hasNextMusicMessage()) {
+                                                    finishMusicHistory("crossfade");
                                                     isCrossfadingToNext = true;
                                                     soundgram.music.SoundGramStatsManager.recordTrackCompleted(currentPlayingMessageObject.currentAccount);
                                                     playNextMessageWithoutOrder(true);
@@ -2588,6 +2648,12 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             return;
         }
 
+        if (notify && stopService) {
+            finishMusicHistory("stopped");
+        } else {
+            suspendMusicHistory();
+        }
+
         if (audioPlayer != null) {
             if (reporter != null) {
                 reporter.destroy();
@@ -2755,6 +2821,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         if (audioPlayer == null && videoPlayer == null || messageObject == null || playingMessageObject == null || !isSamePlayingMessage(messageObject)) {
             return false;
         }
+        suspendMusicHistory();
         try {
             if (audioPlayer != null) {
                 long duration = audioPlayer.getDuration();
@@ -2789,6 +2856,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             return false;
         }
         long duration = 1;
+        suspendMusicHistory();
         try {
             if (audioPlayer != null) {
                 duration = audioPlayer.getDuration();
@@ -2993,6 +3061,10 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             }
             return playMessage(current);
         }
+        if (playingMessageObject == null || !current.isMusic()
+                || !musicHistoryKey(playingMessageObject).equals(musicHistoryKey(current))) {
+            finishMusicHistory("queue_changed");
+        }
         if (mergeDialogId != WAVE_CONTEXT_ID) {
             soundgram.music.SmartRadioEngine.stopWaveSession();
         }
@@ -3106,6 +3178,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             cleanupPlayer(true, true, playingMessageObject.isVoice(), false);
             return;
         }
+        if (byStop) finishMusicHistory("transition");
         ArrayList<MessageObject> currentPlayList = SharedConfig.shuffleMusic ? shuffledPlaylist : playlist;
 
         if (byStop && (SharedConfig.repeatMode == 2 || SharedConfig.repeatMode == 1 && currentPlayList.size() == 1) && !forceLoopCurrentPlaylist) {
@@ -3164,10 +3237,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             return;
         }
         if (playingMessageObject != null) {
-            if (playlistMergeDialogId == WAVE_CONTEXT_ID && soundgram.music.SmartRadioEngine.isWaveActive) {
-                long playedMs = (long) (playingMessageObject.audioProgressSec * 1000L);
-                soundgram.music.SmartRadioEngine.reportSkip(playingMessageObject.getMusicAuthor(), playingMessageObject.getMusicTitle(), playedMs);
-            }
+            if (!byStop) finishMusicHistory("skip");
             playingMessageObject.resetPlayingProgress();
         }
         playMusicAgain = true;
@@ -3189,6 +3259,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         if (currentPlaylistNum >= currentPlayList.size()) {
             return;
         }
+        finishMusicHistory("skip");
         playMusicAgain = true;
         playMessage(currentPlayList.get(currentPlaylistNum));
     }
@@ -3971,6 +4042,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         isSilent = silent;
         checkVolumeBarUI();
         if ((audioPlayer != null || videoPlayer != null) && isSamePlayingMessage(messageObject)) {
+            selectMusicHistory(playingMessageObject);
             if (isPaused) {
                 resumeAudio(messageObject);
             }
@@ -3978,6 +4050,10 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 startRaiseToEarSensors(raiseChat);
             }
             return true;
+        }
+        if (playingMessageObject != null && (!messageObject.isMusic()
+                || !musicHistoryKey(playingMessageObject).equals(musicHistoryKey(messageObject)))) {
+            finishMusicHistory("replaced");
         }
         if (!messageObject.isOut() && (messageObject.isContentUnread())) {
             MessagesController.getInstance(messageObject.currentAccount).markMessageContentAsRead(messageObject);
@@ -4046,9 +4122,6 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             downloadingCurrentMessage = false;
         }
         if (messageObject.isMusic()) {
-            if (playlistMergeDialogId == WAVE_CONTEXT_ID && soundgram.music.SmartRadioEngine.isWaveActive) {
-                soundgram.music.SmartRadioEngine.reportTrackPlayed(messageObject);
-            }
             checkIsNextMusicFileDownloaded(messageObject.currentAccount);
         } else {
             checkIsNextVoiceFileDownloaded(messageObject.currentAccount);
@@ -4231,6 +4304,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                             return;
                         }
                         if (playbackState == ExoPlayer.STATE_ENDED || (playbackState == ExoPlayer.STATE_IDLE || playbackState == ExoPlayer.STATE_BUFFERING) && playWhenReady && messageObject.audioProgress >= 0.999f) {
+                            finishMusicHistory(playbackState == ExoPlayer.STATE_ENDED ? "natural" : "transition");
                             messageObject.audioProgress = 1f;
                             NotificationCenter.getInstance(messageObject.currentAccount).postNotificationName(NotificationCenter.messagePlayingProgressDidChanged, messageObject.getId(), 0);
                             if (messageObject.isMusic()) {
@@ -4251,6 +4325,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                             audioPlayer.seekTo(seekTo);
                             lastProgress = seekTo;
                             seekToProgressPending = 0;
+                        }
+                        if (!playWhenReady || playbackState != ExoPlayer.STATE_READY) {
+                            musicHistory.suspend();
                         }
                         if (isAudioFadeInPending && (playbackState == ExoPlayer.STATE_READY) && playWhenReady) {
                             isAudioFadeInPending = false;
@@ -4279,6 +4356,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                             if (audioPlayer != player && player != null) {
                                 return;
                             }
+                            finishMusicHistory("error");
                             long now = SystemClock.elapsedRealtime();
                             if (now - lastPlaybackErrorTime < 2500) {
                                 consecutivePlaybackErrors++;
@@ -4495,6 +4573,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         isPaused = false;
         lastProgress = 0;
         playingMessageObject = messageObject;
+        selectMusicHistory(messageObject);
         if (messageObject != null && messageObject.isMusic()) {
             soundgram.music.SoundGramAudioFX.applyFXForCurrentMessage();
         }
@@ -4809,6 +4888,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         if (audioPlayer == null && videoPlayer == null || messageObject == null || playingMessageObject == null || !isSamePlayingMessage(messageObject)) {
             return false;
         }
+        suspendMusicHistory();
         stopProgressTimer();
         try {
             if (audioPlayer != null) {

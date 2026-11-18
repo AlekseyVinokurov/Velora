@@ -7,6 +7,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.SharedConfig;
+import org.telegram.messenger.UserConfig;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -75,8 +76,8 @@ public final class WaveQueueManager {
 
     private final Deque<MessageObject> playBuffer = new ArrayDeque<>();
 
-    // Сессионная дедупликация: предотвращает повторение треков в одной сессии
-    private final Set<String> sessionPlayedKeys = Collections.synchronizedSet(new HashSet<>());
+    // Prepared/reserved candidate deduplication, separate from delivery and actual listening.
+    private final Set<String> sessionPreparedKeys = Collections.synchronizedSet(new HashSet<>());
 
     // Сиды и continuation-токены YouTube Music
     private final List<String> activeSeedIds = Collections.synchronizedList(new ArrayList<>());
@@ -90,6 +91,7 @@ public final class WaveQueueManager {
     private final AtomicBoolean initialFired = new AtomicBoolean(false);
 
     private final WaveHistoryDao historyDb;
+    private final long historyAccountId;
     private final ExecutorService executor;
     private volatile boolean isRunning = false;
     private final String sessionMood;
@@ -188,6 +190,7 @@ public final class WaveQueueManager {
         this.currentAccount = account;
         this.callback = callback;
         this.historyDb = WaveHistoryDao.getInstance();
+        this.historyAccountId = UserConfig.getInstance(account).getClientUserId();
         this.executor = Executors.newFixedThreadPool(8, r -> new Thread(r, "wave-queue-worker"));
     }
 
@@ -515,7 +518,7 @@ public final class WaveQueueManager {
             for (InnerTubeClient.RawTrack t : tracks) {
                 if (t == null) continue;
                 String k = normalizeKey(t.artist, t.title);
-                if (!sessionPlayedKeys.contains(k) && isStylisticallyCoherent(t)) {
+                if (!sessionPreparedKeys.contains(k) && isStylisticallyCoherent(t)) {
                     targetQueue.addLast(t);
                 }
             }
@@ -577,7 +580,7 @@ public final class WaveQueueManager {
         }
 
         String candidateKey = normalizeKey(cleanArtist, cleanTitle);
-        if (sessionPlayedKeys.contains(candidateKey)) {
+        if (sessionPreparedKeys.contains(candidateKey)) {
             return null;
         }
 
@@ -588,8 +591,8 @@ public final class WaveQueueManager {
             synchronized (discoveryPool) {
                 poolPlentiful = (discoveryPool.size() + anchorPool.size()) >= 15;
             }
-            if (poolPlentiful && historyDb.isRecentlyPlayed(hash)) {
-                sessionPlayedKeys.add(candidateKey);
+            if (poolPlentiful && historyDb.isRecentlyPlayed(historyAccountId, hash)) {
+                sessionPreparedKeys.add(candidateKey);
                 return null;
             }
         }
@@ -601,8 +604,7 @@ public final class WaveQueueManager {
                     currentAccount, cleanTitle, cleanArtist, candidate.downloadUrl, dur,
                     -(long) candidate.downloadUrl.hashCode(), candidate.coverUrl);
 
-            sessionPlayedKeys.add(candidateKey);
-            historyDb.markAsPlayed(TrackSanitizer.generateHash(cleanArtist, cleanTitle));
+            sessionPreparedKeys.add(candidateKey);
             return msg;
         }
 
@@ -628,7 +630,7 @@ public final class WaveQueueManager {
         }
 
         String resolvedKey = normalizeKey(wt.artist, wt.title);
-        if (sessionPlayedKeys.contains(resolvedKey)) {
+        if (sessionPreparedKeys.contains(resolvedKey)) {
             return null;
         }
 
@@ -637,10 +639,8 @@ public final class WaveQueueManager {
                 currentAccount, wt.title, wt.artist, wt.downloadUrl, dur,
                 -(long) wt.downloadUrl.hashCode(), wt.coverUrl);
 
-        sessionPlayedKeys.add(candidateKey);
-        sessionPlayedKeys.add(resolvedKey);
-        historyDb.markAsPlayed(TrackSanitizer.generateHash(cleanArtist, cleanTitle));
-        historyDb.markAsPlayed(TrackSanitizer.generateHash(wt.artist, wt.title));
+        sessionPreparedKeys.add(candidateKey);
+        sessionPreparedKeys.add(resolvedKey);
 
         return msg;
     }
@@ -1211,7 +1211,7 @@ public final class WaveQueueManager {
      * Фиксация скипа трека пользователем (< 20 сек).
      */
     public void reportSkip(String artist, String title, long playedMs) {
-        if (playedMs < 20_000L && !activeSeedIds.isEmpty()) {
+        if (playedMs < MusicPlaybackTracker.EARLY_SKIP_MS && !activeSeedIds.isEmpty()) {
             synchronized (activeSeedIds) {
                 for (String seedId : activeSeedIds) {
                     AtomicInteger c = seedSkipCounters.get(seedId);

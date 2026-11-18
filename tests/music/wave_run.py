@@ -46,8 +46,12 @@ public class AndroidUtilities {
 }''',
 'org/telegram/messenger/FileLog.java': 'package org.telegram.messenger; public class FileLog {public static void e(String s,Exception e){} public static void e(Object o){} public static void d(String s){} public static void w(String s){} }',
 'org/telegram/messenger/SharedConfig.java': 'package org.telegram.messenger; public class SharedConfig {public static boolean shuffleMusic,playOrderReversed;}',
+'org/telegram/messenger/UserConfig.java': 'package org.telegram.messenger; public class UserConfig { public static UserConfig getInstance(int a){return new UserConfig();} public long getClientUserId(){return 100;} }',
 'org/telegram/messenger/MessageObject.java': '''package org.telegram.messenger; public class MessageObject {
- public final String title; public MessageObject(String t){title=t;}
+ public static class Owner {public String message="SG_STREAM|||fixture";}public Owner messageOwner=new Owner();
+ public static class Document {public long id=7;}public Document getDocument(){return new Document();}
+ public boolean isMusic(){return true;}public int getId(){return title.hashCode();}public long getDialogId(){return 123;}
+ public int currentAccount; public String getMusicAuthor(){return "artist";}public String getMusicTitle(){return title;}public final String title; public MessageObject(String t){title=t;}
 }''',
 'org/telegram/messenger/MediaController.java': '''package org.telegram.messenger;
 import java.util.*;
@@ -80,12 +84,12 @@ import java.util.*;import org.telegram.messenger.*;import soundgram.music.*;
 public class WaveQueueManager {
  public static final int MODE_GENRE=0,MODE_ARTIST=1,MODE_ALBUM=2,MODE_PLAYLIST=3;
  public static final Map<String,WaveQueueManager> all=new java.util.concurrent.ConcurrentHashMap<>();
- public final SmartRadioEngine.WaveCallback cb;public final String mood;public final float progress;public boolean stopped;
+ public final SmartRadioEngine.WaveCallback cb;public final String mood;public final float progress;public boolean stopped;public int completed,skips;
  public WaveQueueManager(int a,SmartRadioEngine.WaveCallback cb,String m,float p){this.cb=cb;mood=m;progress=p;}
  public void startSession(List<String> s,int mode,String target){all.put(target,this);}
  public void startSession(List<String> s,int mode,String a,String b,List<MessageObject> t){all.put(b,this);}
  public void startSession(List<String> s,int mode,List<MessageObject> t){all.put("playlist",this);}
- public void stop(){stopped=true;} public void reportSkip(String a,String t,long ms){} public void reportTrackPlayed(MessageObject m){}
+ public void stop(){stopped=true;} public void reportSkip(String a,String t,long ms){if(ms<20_000)skips++;} public void reportTrackPlayed(MessageObject m){completed++;}
 }''',
 'soundgram/ui/RadioGenreScaleView.java': '''package soundgram.ui;public class RadioGenreScaleView {String genre="инди";public String getSelectedGenre(){return genre;}public void setSelectedGenre(String g){genre=g;}}''',
 }
@@ -111,6 +115,37 @@ public class WaveUi {
  public String getString(int id){return id==2 ? "Переключаем волну…" : "error";}public void applySpringClick(Object v){}
 ''' + helpers + '\n public void click(Context context){Object v=null;TextView liveBtnText=waveLiveText;\n' + click.replace('soundgram.ui.SoundGramDesignTokens.', 'SoundGramDesignTokens.') + '\n}}'
 
+# Compile and execute the actual MediaController history adapter methods too.
+media = (SRC / 'org/telegram/messenger/MediaController.java').read_text()
+STUBS['android/os/SystemClock.java'] = 'package android.os;public class SystemClock {public static long elapsed;public static long elapsedRealtime(){return elapsed;}}'
+STUBS['org/telegram/messenger/Utilities.java'] = """package org.telegram.messenger;public class Utilities {
+ public static final Queue globalQueue=new Queue();public static class Queue {
+  public final java.util.Queue<Runnable> pending=new java.util.ArrayDeque<>();public void postRunnable(Runnable r){pending.add(r);}
+  public void drain(){Runnable r;while((r=pending.poll())!=null)r.run();}
+ }}"""
+STUBS['soundgram/music/wave/WaveHistoryDao.java'] = """package soundgram.music.wave;public class WaveHistoryDao {
+ public static final java.util.List<MusicPlaybackTracker.Snapshot> rows=new java.util.ArrayList<>();
+ public static WaveHistoryDao getInstance(){return new WaveHistoryDao();}public void recordPlayback(MusicPlaybackTracker.Snapshot s){rows.add(s);}
+ }"""
+adapter = '\n'.join(method(media, sig).replace('private ', 'public ', 1) for sig in (
+    'private String musicHistoryKey(', 'private void selectMusicHistory(', 'private void sampleMusicHistory(',
+    'private void suspendMusicHistory(', 'private void finishMusicHistory('))
+STUBS['soundgram/music/HistoryMediaHarness.java'] = """package soundgram.music;
+import org.telegram.messenger.*;import android.os.SystemClock;
+public class HistoryMediaHarness {
+ public static final long WAVE_CONTEXT_ID=MediaController.WAVE_CONTEXT_ID;
+ public long playlistMergeDialogId=WAVE_CONTEXT_ID;public MessageObject playingMessageObject;
+ public VideoPlayer audioPlayer=new VideoPlayer(),videoPlayer;public boolean isPaused;public float seekToProgressPending;
+ public final soundgram.music.wave.MusicPlaybackTracker musicHistory=new soundgram.music.wave.MusicPlaybackTracker();
+ public static class ExoPlayer {public static final int STATE_READY=3;}
+ public static class CastSync {public static boolean active;public static boolean isActive(){return active;}}
+ public static class VideoPlayer {
+  public long position,duration=10_000;public int state=3;public boolean playing=true;
+  public long getCurrentPosition(){return position;}public long getDuration(){return duration;}
+  public boolean isPlaying(){return playing;}public int getPlaybackState(){return state;}public float getPlaybackSpeed(){return 1;}
+ }
+""" + adapter + '}'
+
 # Static wiring checks supplement execution of the extracted handlers.
 assert ui.index('SmartRadioEngine.restoreSettings(currentAccount);') < ui.index('scaleView.setSelectedGenre(SmartRadioEngine.currentConfig.query);')
 assert 'waveBars.setProgress(SmartRadioEngine.currentConfig.moodProgress)' in ui
@@ -128,19 +163,21 @@ with tempfile.TemporaryDirectory(prefix='velora-wave-') as temp:
         target = base / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(source)
-    sources = list(base.rglob('*.java')) + [SRC / 'soundgram/music/SmartRadioEngine.java', ROOT / 'tests/music/WaveSessionTest.java']
+    sources = list(base.rglob('*.java')) + [SRC / 'soundgram/music/SmartRadioEngine.java', SRC / 'soundgram/music/wave/MusicPlaybackTracker.java', SRC / 'soundgram/music/wave/TrackSanitizer.java', ROOT / 'tests/music/WaveSessionTest.java', ROOT / 'tests/music/MusicPlaybackIntegrationTest.java']
     subprocess.run(['javac', '-encoding', 'UTF-8', '-d', str(base / 'classes'), *map(str, sources)], check=True)
     subprocess.run(['java', '-cp', str(base / 'classes'), 'soundgram.music.WaveSessionTest'], check=True, timeout=20)
+    subprocess.run(['java', '-cp', str(base / 'classes'), 'soundgram.music.MusicPlaybackIntegrationTest'], check=True, timeout=20)
 print('Wave UI initialization/draft wiring checks passed')
 
 # Compile the actual queue manager too; providers return empty results locally.
 STUBS.pop('soundgram/music/wave/WaveQueueManager.java')
 STUBS.pop('soundgram/music/WaveUi.java')
+STUBS.pop('soundgram/music/HistoryMediaHarness.java')
 STUBS['android/os/SystemClock.java'] = '''package android.os;public class SystemClock {
  public static long uptimeMillis(){return System.nanoTime()/1000000;}public static void sleep(long ms){try{Thread.sleep(ms);}catch(InterruptedException ignored){}}
 }'''
 STUBS['org/telegram/messenger/MessageObject.java'] = '''package org.telegram.messenger;public class MessageObject {
- public static class Owner {public String message="";}public Owner messageOwner=new Owner();
+ public int currentAccount;public static class Owner {public String message="";}public Owner messageOwner=new Owner();
  public String getMusicAuthor(){return "artist";}public String getMusicTitle(){return "title";}public long getDuration(){return 180;}
 }'''
 STUBS['org/telegram/messenger/MediaController.java'] = '''package org.telegram.messenger;import java.util.*;
@@ -167,7 +204,7 @@ public class InnerTubeClient {
  public static List<RawTrack> searchSongs(String s,int n,AtomicBoolean c){return Collections.emptyList();}
 }''',
 'soundgram/music/wave/WaveHistoryDao.java': '''package soundgram.music.wave;public class WaveHistoryDao {
- public static WaveHistoryDao getInstance(){return new WaveHistoryDao();}public boolean isRecentlyPlayed(String h){return false;}public void markAsPlayed(String h){}
+ public static WaveHistoryDao getInstance(){return new WaveHistoryDao();}public boolean isRecentlyPlayed(long a,String h){return false;}public void markAsPlayed(String h){}
 }''',
 'soundgram/music/wave/TrackSanitizer.java': '''package soundgram.music.wave;public class TrackSanitizer {
  public static String cleanArtist(String s){return s;}public static String cleanTitle(String s){return s;}public static String generateHash(String a,String t){return a+t;}
@@ -193,7 +230,7 @@ with tempfile.TemporaryDirectory(prefix='velora-wave-queue-') as temp:
         target = base / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(source)
-    sources = list(base.rglob('*.java')) + [SRC / 'soundgram/music/SmartRadioEngine.java', SRC / 'soundgram/music/wave/WaveQueueManager.java', ROOT / 'tests/music/WaveQueueFailureTest.java']
+    sources = list(base.rglob('*.java')) + [SRC / 'soundgram/music/SmartRadioEngine.java', SRC / 'soundgram/music/wave/WaveQueueManager.java', SRC / 'soundgram/music/wave/MusicPlaybackTracker.java', ROOT / 'tests/music/WaveQueueFailureTest.java']
     subprocess.run(['javac', '-encoding', 'UTF-8', '-d', str(base / 'classes'), *map(str, sources)], check=True)
     subprocess.run(['java', '-cp', str(base / 'classes'), 'soundgram.music.WaveQueueFailureTest'], check=True, timeout=20)
 

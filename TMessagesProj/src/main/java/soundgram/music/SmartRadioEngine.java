@@ -240,24 +240,23 @@ public final class SmartRadioEngine {
         });
     }
 
-    /**
-     * Фиксация скипа трека (< 20 сек).
-     */
-    public static void reportSkip(String artist, String title, long playedMs) {
-        WaveQueueManager manager = sCurrentManager;
-        if (manager != null) {
-            manager.reportSkip(artist, title, playedMs);
+    /** Capture at playback selection; never attach old-track feedback to a new wave. */
+    public static synchronized long getSessionId(int account) {
+        return currentSession != null && isWaveActive && currentSession.account == account
+                ? currentSession.id : 0;
+    }
+
+    public static synchronized void reportSkip(MessageObject track, long playedMs, long sessionId) {
+        if (track == null || sessionId == 0 || getSessionId(track.currentAccount) != sessionId) return;
+        if (sCurrentManager != null) {
+            sCurrentManager.reportSkip(track.getMusicAuthor(), track.getMusicTitle(), playedMs);
         }
     }
 
-    /**
-     * Фиксация проигрывания трека в волне.
-     */
-    public static void reportTrackPlayed(MessageObject track) {
-        WaveQueueManager manager = sCurrentManager;
-        if (manager != null) {
-            manager.reportTrackPlayed(track);
-        }
+    /** Called once for a verified completion, not when preparing or starting a candidate. */
+    public static synchronized void reportTrackPlayed(MessageObject track, long sessionId) {
+        if (track == null || sessionId == 0 || getSessionId(track.currentAccount) != sessionId) return;
+        if (sCurrentManager != null) sCurrentManager.reportTrackPlayed(track);
     }
 
     /**
