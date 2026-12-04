@@ -424,4 +424,12 @@
     <string name="sg_home_resolving">Finding an audio stream…</string>
     <string name="sg_home_unavailable">This track is currently unavailable. Try another track.</string>
     <string name="sg_home_tune">Tune wave</string>
+    <string name="sg_music_resolving">Finding audio…</string>
+    <string name="sg_music_searching">Searching tracks, artists and albums…</string>
+    <string name="sg_music_network_error">Network unavailable. Check your connection and try again.</string>
+    <string name="sg_music_timeout">The request timed out. Try again.</string>
+    <string name="sg_music_unavailable">Full audio is unavailable from the current sources.</string>
+    <string name="sg_music_no_results">No results or the catalog is currently unavailable.</string>
+    <string name="sg_music_catalog_notice">Catalog results. Full audio availability is checked when you play a track.</string>
+    <string name="sg_music_catalog_only">Catalog entry</string>
 </resources>

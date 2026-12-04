@@ -1683,6 +1683,109 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         AndroidUtilities.runOnUIThread(rampStep);
     }
 
+    private final soundgram.music.MusicResolutionSession musicResolution = new soundgram.music.MusicResolutionSession();
+    private MessageObject resolvingMusicMessage;
+    private long musicResolutionEpoch;
+    private String musicRecoveryKey;
+    private int musicRecoveryAttempts;
+    private boolean musicYouTubeRefreshed, musicResolutionIsRecovery;
+    private final java.util.Set<String> failedMusicStreams = new java.util.HashSet<>();
+
+    private boolean isResolvableMusic(MessageObject message) {
+        return message != null && message.isMusic() && message.messageOwner != null
+                && message.messageOwner.message != null && message.messageOwner.message.startsWith("SG_STREAM|||")
+                && playlistMergeDialogId != WAVE_CONTEXT_ID && !CastSync.isActive();
+    }
+
+    private void cancelMusicResolution() {
+        musicResolutionEpoch++;
+        musicResolution.cancel();
+        resolvingMusicMessage = null;
+    }
+
+    public boolean isResolvingMusic(MessageObject message) {
+        return resolvingMusicMessage != null && message != null
+                && musicHistoryKey(resolvingMusicMessage).equals(musicHistoryKey(message));
+    }
+
+    public void cancelPendingCatalogPlayback(long contextId) {
+        if (playlistMergeDialogId == contextId && resolvingMusicMessage != null && !musicResolutionIsRecovery) {
+            MessageObject message = resolvingMusicMessage;
+            cancelMusicResolution();
+            NotificationCenter.getInstance(message.currentAccount).postNotificationName(
+                    NotificationCenter.messagePlayingPlayStateChanged, message.getId());
+        }
+    }
+
+    private void startMusicResolutionService() {
+        if (!canStartMusicPlayerService()) return;
+        Intent intent = new Intent(ApplicationLoader.applicationContext, MusicPlayerService.class);
+        try {
+            // Resolution can outlive the activity. The existing service exposes BUFFERING immediately.
+            if (Build.VERSION.SDK_INT >= 26) ApplicationLoader.applicationContext.startForegroundService(intent);
+            else ApplicationLoader.applicationContext.startService(intent);
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    private boolean resolveMusicPlayback(MessageObject message, boolean failed) {
+        if (!isResolvableMusic(message)) return false;
+        String reference = message.messageOwner.attachPath;
+        if (failed && (reference == null || !(reference.startsWith("https://") || reference.startsWith("http://")))) return false;
+        long userId = UserConfig.getInstance(message.currentAccount).getClientUserId();
+        if (userId <= 0) return false;
+        String key = musicHistoryKey(message);
+        String recoveryKey = userId + ":" + key;
+        if (!recoveryKey.equals(musicRecoveryKey)) {
+            musicRecoveryKey = recoveryKey;
+            musicRecoveryAttempts = 0;
+            musicYouTubeRefreshed = false;
+            failedMusicStreams.clear();
+        }
+        if (failed && ++musicRecoveryAttempts > 3) return false;
+        boolean refresh = failed && soundgram.music.YouTubeMusicClient.isReference(reference) && !musicYouTubeRefreshed;
+        if (refresh) musicYouTubeRefreshed = true;
+        else if (failed) failedMusicStreams.add(reference);
+        float progress = message.audioProgress;
+        if (playingMessageObject != null && !musicHistoryKey(playingMessageObject).equals(key)) finishMusicHistory("replaced");
+        cleanupPlayer(false, false);
+        message.audioProgress = progress;
+        playingMessageObject = message;
+        isPaused = true;
+        resolvingMusicMessage = message;
+        musicResolutionIsRecovery = failed;
+        startMusicResolutionService();
+        final long epoch = ++musicResolutionEpoch;
+        soundgram.music.MusicResolutionSession.Request request = new soundgram.music.MusicResolutionSession.Request(
+                message.getMusicAuthor(), message.getMusicTitle(), (int) message.getDuration(), reference,
+                failedMusicStreams, refresh);
+        android.widget.Toast.makeText(ApplicationLoader.applicationContext,
+                LocaleController.getString(R.string.sg_music_resolving), android.widget.Toast.LENGTH_SHORT).show();
+        NotificationCenter.getInstance(message.currentAccount).postNotificationName(
+                NotificationCenter.messagePlayingPlayStateChanged, message.getId());
+        musicResolution.resolve(request, result -> AndroidUtilities.runOnUIThread(() -> {
+            if (epoch != musicResolutionEpoch || resolvingMusicMessage != message || playingMessageObject != message
+                    || UserConfig.getInstance(message.currentAccount).getClientUserId() != userId) return;
+            resolvingMusicMessage = null;
+            if (result.status != soundgram.music.MusicResolutionSession.Status.READY) {
+                finishMusicHistory("error");
+                cleanupPlayer(true, true, false, false);
+                int error = !ApplicationLoader.isNetworkOnline() ? R.string.sg_music_network_error
+                        : result.status == soundgram.music.MusicResolutionSession.Status.TIMEOUT
+                        ? R.string.sg_music_timeout : R.string.sg_music_unavailable;
+                android.widget.Toast.makeText(ApplicationLoader.applicationContext,
+                        LocaleController.getString(error), android.widget.Toast.LENGTH_LONG).show();
+                return;
+            }
+            message.messageOwner.attachPath = result.track.downloadUrl;
+            message.audioProgress = progress;
+            playMusicAgain = true;
+            playMessage(message, isSilent);
+        }));
+        return true;
+    }
+
     private final soundgram.music.wave.MusicPlaybackTracker musicHistory =
             new soundgram.music.wave.MusicPlaybackTracker();
 
@@ -2644,6 +2747,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     public void cleanupPlayer(boolean notify, boolean stopService, boolean byVoiceEnd, boolean transferPlayerToPhotoViewer) {
+        cancelMusicResolution();
+        if (notify && stopService) musicRecoveryKey = null;
         if (stopService && restoreMusicPlaylistState()) {
             return;
         }
@@ -4040,6 +4145,17 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             return false;
         }
         isSilent = silent;
+        if (resolvingMusicMessage != null && resolvingMusicMessage != messageObject) cancelMusicResolution();
+        if (messageObject.isMusic() && messageObject.messageOwner != null
+                && messageObject.messageOwner.message != null && messageObject.messageOwner.message.startsWith("SG_STREAM|||")
+                && TextUtils.isEmpty(messageObject.messageOwner.attachPath) && CastSync.isActive()) {
+            android.widget.Toast.makeText(ApplicationLoader.applicationContext,
+                    LocaleController.getString(R.string.sg_music_unavailable), android.widget.Toast.LENGTH_LONG).show();
+            return false;
+        }
+        if (isResolvableMusic(messageObject) && TextUtils.isEmpty(messageObject.messageOwner.attachPath)) {
+            return resolvingMusicMessage == messageObject || resolveMusicPlayback(messageObject, false);
+        }
         checkVolumeBarUI();
         if ((audioPlayer != null || videoPlayer != null) && isSamePlayingMessage(messageObject)) {
             selectMusicHistory(playingMessageObject);
@@ -4354,6 +4470,16 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                         }
                         AndroidUtilities.runOnUIThread(() -> {
                             if (audioPlayer != player && player != null) {
+                                return;
+                            }
+                            if (isResolvableMusic(messageObject)) {
+                                if (resolveMusicPlayback(messageObject, true)) return;
+                                finishMusicHistory("error");
+                                cleanupPlayer(true, true, false, false);
+                                android.widget.Toast.makeText(ApplicationLoader.applicationContext,
+                                        LocaleController.getString(ApplicationLoader.isNetworkOnline()
+                                                ? R.string.sg_music_unavailable : R.string.sg_music_network_error),
+                                        android.widget.Toast.LENGTH_LONG).show();
                                 return;
                             }
                             finishMusicHistory("error");
@@ -4885,6 +5011,13 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     public boolean pauseMessage(MessageObject messageObject, boolean smoothFade) {
+        if (messageObject != null && resolvingMusicMessage == messageObject) {
+            cancelMusicResolution();
+            isPaused = true;
+            NotificationCenter.getInstance(messageObject.currentAccount).postNotificationName(
+                    NotificationCenter.messagePlayingPlayStateChanged, messageObject.getId());
+            return true;
+        }
         if (audioPlayer == null && videoPlayer == null || messageObject == null || playingMessageObject == null || !isSamePlayingMessage(messageObject)) {
             return false;
         }

@@ -476,7 +476,8 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
             final String previousDescription = LocaleController.getString(R.string.AccDescrPrevious);
 
             playbackState = new PlaybackStateCompat.Builder();
-            if (MediaController.getInstance().isDownloadingCurrentMessage()) {
+            if ((MediaController.getInstance().isDownloadingCurrentMessage()
+                    || MediaController.getInstance().isResolvingMusic(MediaController.getInstance().getPlayingMessageObject()))) {
                 playbackState.setState(PlaybackStateCompat.STATE_BUFFERING, 0, 1).setActions(0);
                 if (messageObject.isMusic()) {
                     bldr.addAction(new Notification.Action.Builder(R.drawable.ic_action_previous, previousDescription, pendingPrev).build());
@@ -557,7 +558,7 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                     nm.notify(ID_NOTIFICATION, notification);
                 }
             } else {
-                if (isPlaying) {
+                if (isPlaying || MediaController.getInstance().isResolvingMusic(messageObject)) {
                     startForeground(ID_NOTIFICATION, notification);
                 } else {
                     stopForeground(false);
@@ -603,7 +604,8 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                     notification.bigContentView.setImageViewResource(R.id.player_album_art, R.drawable.nocover_big);
                 }
             }
-            if (MediaController.getInstance().isDownloadingCurrentMessage()) {
+            if ((MediaController.getInstance().isDownloadingCurrentMessage()
+                    || MediaController.getInstance().isResolvingMusic(MediaController.getInstance().getPlayingMessageObject()))) {
                 notification.contentView.setViewVisibility(R.id.player_pause, View.GONE);
                 notification.contentView.setViewVisibility(R.id.player_play, View.GONE);
                 notification.contentView.setViewVisibility(R.id.player_next, View.GONE);
@@ -706,7 +708,8 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
                     }
                 }, 1000);
             }
-            if (MediaController.getInstance().isDownloadingCurrentMessage()) {
+            if ((MediaController.getInstance().isDownloadingCurrentMessage()
+                    || MediaController.getInstance().isResolvingMusic(MediaController.getInstance().getPlayingMessageObject()))) {
                 remoteControlClient.setPlaybackState(RemoteControlClient.PLAYSTATE_BUFFERING);
             } else {
                 RemoteControlClient.MetadataEditor metadataEditor = remoteControlClient.editMetadata(false);
@@ -729,7 +732,8 @@ public class MusicPlayerService extends Service implements NotificationCenter.No
         }
         playbackState = new PlaybackStateCompat.Builder();
         boolean isPlaying = !MediaController.getInstance().isMessagePaused();
-        if (MediaController.getInstance().isDownloadingCurrentMessage()) {
+        if ((MediaController.getInstance().isDownloadingCurrentMessage()
+                    || MediaController.getInstance().isResolvingMusic(MediaController.getInstance().getPlayingMessageObject()))) {
             playbackState.setState(PlaybackStateCompat.STATE_BUFFERING, 0, 1).setActions(0);
         } else {
             long actions = PlaybackStateCompat.ACTION_PLAY_PAUSE | PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE | PlaybackStateCompat.ACTION_SEEK_TO | PlaybackStateCompat.ACTION_SET_REPEAT_MODE | PlaybackStateCompat.ACTION_SET_SHUFFLE_MODE;

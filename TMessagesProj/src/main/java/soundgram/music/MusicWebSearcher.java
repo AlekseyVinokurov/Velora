@@ -102,6 +102,7 @@ public class MusicWebSearcher {
         public String title;
         public String artist;
         public String downloadUrl;
+        public String catalogId;
         public String duration;
         public String coverUrl;
 
@@ -600,7 +601,39 @@ public class MusicWebSearcher {
     /** Optional incremental results: never delay existing sources for Audius. */
     public static void search(String query, int page, SearchCallback callback,
                               java.util.function.Consumer<ArrayList<WebTrack>> additionalTracks) {
-        new Thread(() -> {
+        searchCancellable(query, page, callback, additionalTracks);
+    }
+
+    private static final java.util.concurrent.ThreadPoolExecutor SEARCH_REQUESTS =
+            new java.util.concurrent.ThreadPoolExecutor(2, 2, 30, java.util.concurrent.TimeUnit.SECONDS,
+                    new java.util.concurrent.ArrayBlockingQueue<>(4), runnable -> {
+                        Thread thread = new Thread(runnable, "VeloraMusicSearch");
+                        thread.setDaemon(true);
+                        return thread;
+                    }, new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
+
+    public static final class SearchRequest {
+        private final java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean();
+        private final long expiresAt = System.nanoTime() + 15_000_000_000L;
+        private volatile java.util.concurrent.Future<?> task;
+        public void cancel() {
+            cancelled.set(true);
+            if (task != null) task.cancel(true);
+            SEARCH_REQUESTS.purge();
+        }
+        public boolean isCancelled() { return cancelled.get() || System.nanoTime() >= expiresAt; }
+    }
+
+    public static SearchRequest searchCancellable(String query, int page, SearchCallback receiver,
+                              java.util.function.Consumer<ArrayList<WebTrack>> additionalReceiver) {
+        SearchRequest request = new SearchRequest();
+        SearchCallback callback = (tracks, artists, albums) -> {
+            if (!request.isCancelled()) receiver.onResult(tracks, artists, albums);
+        };
+        java.util.function.Consumer<ArrayList<WebTrack>> additionalTracks = additionalReceiver == null ? null
+                : tracks -> { if (!request.isCancelled()) additionalReceiver.accept(MusicTrackIdentity.unique(tracks)); };
+        Runnable work = () -> {
+            if (request.isCancelled()) return;
             ArrayList<WebTrack> tracks = new ArrayList<>();
             ArrayList<WebArtist> artists = new ArrayList<>();
             ArrayList<WebAlbum> albums = new ArrayList<>();
@@ -700,7 +733,9 @@ public class MusicWebSearcher {
 
                                     if (!title.isEmpty()) {
                                         synchronized (deezerTracks) {
-                                            deezerTracks.add(new WebTrack(title, artist, preview, durStr, cover));
+                                            WebTrack catalog = new WebTrack(title, artist, "", durStr, cover);
+                                            catalog.catalogId = obj.optLong("id", 0) > 0 ? "deezer:" + obj.optLong("id", 0) : null;
+                                            deezerTracks.add(catalog);
                                         }
                                     }
                                 }
@@ -781,10 +816,14 @@ public class MusicWebSearcher {
                 // 3. Объединение результатов: Hitmos треки с прямым стримингом первичны
                 HashSet<String> addedKeys = new HashSet<>();
 
-                for (WebTrack ht : hitmosTracks) {
+                ArrayList<WebTrack> hitmosSnapshot;
+                synchronized (hitmosTracks) { hitmosSnapshot = new ArrayList<>(hitmosTracks); }
+                ArrayList<WebTrack> deezerSnapshot;
+                synchronized (deezerTracks) { deezerSnapshot = new ArrayList<>(deezerTracks); }
+                for (WebTrack ht : hitmosSnapshot) {
                     if (ht.downloadUrl == null || ht.downloadUrl.isEmpty()) continue;
-                    String key = (ht.title + "|||" + ht.artist).toLowerCase();
-                    if (!addedKeys.contains(key)) {
+                    String key = MusicTrackIdentity.key(ht);
+                    if (key == null || !addedKeys.contains(key)) {
                         addedKeys.add(key);
                         tracks.add(ht);
                     }
@@ -793,7 +832,7 @@ public class MusicWebSearcher {
 
 
                 // Обогащаем обложки треков Hitmos из Deezer
-                for (WebTrack dt : deezerTracks) {
+                for (WebTrack dt : deezerSnapshot) {
                     String cleanDtTitle = stripBrackets(dt.title).toLowerCase();
                     for (WebTrack existing : tracks) {
                         String cleanExTitle = stripBrackets(existing.title).toLowerCase();
@@ -807,6 +846,8 @@ public class MusicWebSearcher {
                     }
                 }
 
+                tracks.addAll(deezerSnapshot);
+
                 // 4. Умная сортировка треков по релевантности совпадения
                 Collections.sort(tracks, (a, b) -> {
                     int scoreA = computeRelevanceScore(a.title, a.artist, cleanQuery, a.downloadUrl != null && !a.downloadUrl.isEmpty());
@@ -818,10 +859,22 @@ public class MusicWebSearcher {
             synchronized (deliveryLock) {
                 // Keep uploads separate; provider identity lives in the stable API URL.
                 tracks.addAll(audiusTracks);
+                ArrayList<WebTrack> unique = MusicTrackIdentity.unique(tracks);
+                tracks.clear();
+                tracks.addAll(unique);
                 initialDelivered[0] = true;
-                AndroidUtilities.runOnUIThread(() -> callback.onResult(tracks, artists, albums));
+                ArrayList<WebArtist> artistSnapshot;
+                synchronized (artists) { artistSnapshot = new ArrayList<>(artists); }
+                ArrayList<WebAlbum> albumSnapshot;
+                synchronized (albums) { albumSnapshot = new ArrayList<>(albums); }
+                AndroidUtilities.runOnUIThread(() -> callback.onResult(tracks, artistSnapshot, albumSnapshot));
             }
-        }).start();
+        };
+        try { request.task = SEARCH_REQUESTS.submit(work); }
+        catch (java.util.concurrent.RejectedExecutionException e) {
+            AndroidUtilities.runOnUIThread(() -> callback.onResult(new ArrayList<>(), new ArrayList<>(), new ArrayList<>()));
+        }
+        return request;
     }
 
 

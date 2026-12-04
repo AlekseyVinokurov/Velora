@@ -431,9 +431,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     private final Runnable homeHistoryRefresh = () -> { if (musicHome != null) musicHome.refreshLocal(); };
     private long musicHomeUserId;
     private boolean musicHomeActive;
-    private int homePlaybackRequest;
-    private java.util.concurrent.ExecutorService homePlaybackWorker;
-    private java.util.concurrent.Future<?> homePlaybackTask;
+    private static final long HOME_CONTEXT_ID = -Math.abs((long) "music_home".hashCode());
     private RecyclerListView listView;
     private RecyclerListView savedAlbumsListView; // Albums grid page
     private TextView albumsHeaderCount;
@@ -477,6 +475,10 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     private ArrayList<PlaylistSyncManager.PlaylistData> foreignPlaylists = new ArrayList<>();
     private boolean isSearching = false;
     private int currentSearchFilter = 0;
+    private MusicWebSearcher.SearchRequest activeMusicSearch;
+    private long musicSearchUserId;
+    private TextView musicSearchStatus;
+    private Runnable musicSearchDeadline;
     private Runnable pendingWebSearchRunnable;
     private int lastSearchRequestId = 0;
     private String lastExecutedSearchQuery = "";
@@ -698,9 +700,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
         musicHomeActive = false;
-        homePlaybackRequest++;
-        if (homePlaybackTask != null) homePlaybackTask.cancel(true);
-        if (homePlaybackWorker != null) homePlaybackWorker.shutdownNow();
+        cancelHomePlayback();
+        cancelMusicSearch();
         AndroidUtilities.cancelRunOnUIThread(homeHistoryRefresh);
         if (musicHome != null) musicHome.dispose();
         AndroidUtilities.cancelRunOnUIThread(waveStatusUpdater);
@@ -750,8 +751,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     public void onPause() {
         super.onPause();
         musicHomeActive = false;
-        homePlaybackRequest++;
-        if (homePlaybackTask != null) homePlaybackTask.cancel(true);
+        cancelHomePlayback();
         if (waveWidget != null) {
             waveWidget.onPause();
             setSphereVisible(false);
@@ -1270,7 +1270,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         if (listView != null) listView.scrollToPosition(0);
     }
 
-    private void openHomeItem(MusicHomeRepository.Item item) {
+    private void openHomeItem(MusicHomeRepository.Item item, List<MusicHomeRepository.Item> section) {
         if (!musicHomeActive || UserConfig.getInstance(currentAccount).getClientUserId() != musicHomeUserId) return;
         BaseFragment destination;
         if (item.kind == MusicHomeRepository.Kind.ALBUM) {
@@ -1281,7 +1281,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             destination = new PlaylistDetailFragment(new File(item.reference), getTargetChannelId(),
                     () -> { refreshPlaylistFiles(); if (musicHome != null) musicHome.refresh(true); });
         } else {
-            resolveHomeTrack(item);
+            playHomeSelection(item, section);
             return;
         }
         destination.setCurrentAccount(currentAccount);
@@ -1289,76 +1289,58 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     }
 
     private void cancelHomePlayback() {
-        homePlaybackRequest++;
-        if (homePlaybackTask != null) homePlaybackTask.cancel(true);
+        MediaController.getInstance().cancelPendingCatalogPlayback(HOME_CONTEXT_ID);
     }
 
-    private void resolveHomeTrack(MusicHomeRepository.Item item) {
-        cancelHomePlayback();
-        final int request = homePlaybackRequest;
-        final long waveSession = SmartRadioEngine.getSessionId(currentAccount);
-        // Local/Telegram recordings retain their original identity and offline availability.
-        for (MessageObject message : TextUtils.isEmpty(item.videoId) ? new ArrayList<>(audioMessages) : new ArrayList<MessageObject>()) {
-            if (message.currentAccount == currentAccount
-                    && message.getMusicAuthor().trim().equalsIgnoreCase(item.artist.trim())
-                    && message.getMusicTitle().trim().equalsIgnoreCase(item.title.trim())) {
-                playHomeTrack(message);
-                return;
+    private void playHomeSelection(MusicHomeRepository.Item selected, List<MusicHomeRepository.Item> section) {
+        ArrayList<MessageObject> queue = new ArrayList<>();
+        MessageObject target = null;
+        for (MusicHomeRepository.Item item : section) {
+            if (item.kind != MusicHomeRepository.Kind.TRACK) continue;
+            String reference = YouTubeMusicClient.reference(item.videoId);
+            MusicWebSearcher.WebTrack track = new MusicWebSearcher.WebTrack(item.title, item.artist,
+                    reference == null ? "" : reference,
+                    String.format(java.util.Locale.US, "%d:%02d", item.duration / 60, item.duration % 60), item.cover);
+            if (item.reference != null && item.reference.startsWith("deezer:")) track.catalogId = item.reference;
+            MessageObject message = null;
+            if (reference == null) {
+                for (MessageObject local : audioMessages) {
+                    if (local.currentAccount == currentAccount && local.getMusicAuthor().trim().equalsIgnoreCase(item.artist.trim())
+                            && local.getMusicTitle().trim().equalsIgnoreCase(item.title.trim())
+                            && (item.duration <= 0 || Math.abs(local.getDuration() - item.duration) <= 3)) {
+                        message = local;
+                        break;
+                    }
+                }
             }
+            if (message == null) message = createCatalogMessage(currentAccount, track);
+            queue.add(message);
+            if (item == selected) target = message;
         }
-        if (homePlaybackWorker == null) homePlaybackWorker = java.util.concurrent.Executors.newFixedThreadPool(2);
-        Toast.makeText(getContext(), getString(R.string.sg_home_resolving), Toast.LENGTH_SHORT).show();
-        homePlaybackTask = homePlaybackWorker.submit(() -> {
-            try {
-                MusicWebSearcher.WebTrack track = null;
-                if (!TextUtils.isEmpty(item.videoId)) {
-                    track = MusicSourceResolver.resolveYouTubeCandidate(new soundgram.music.wave.InnerTubeClient.RawTrack(
-                            item.videoId, item.title, item.artist, item.duration));
-                }
-                if (track == null || TextUtils.isEmpty(track.downloadUrl)) {
-                    track = MusicSourceResolver.resolve(item.artist, item.title, item.duration);
-                }
-                final MusicWebSearcher.WebTrack resolved = track;
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (!musicHomeActive || request != homePlaybackRequest
-                            || waveSession != SmartRadioEngine.getSessionId(currentAccount)
-                            || UserConfig.getInstance(currentAccount).getClientUserId() != musicHomeUserId) return;
-                    if (resolved == null || TextUtils.isEmpty(resolved.downloadUrl)) {
-                        Toast.makeText(getContext(), getString(R.string.sg_home_unavailable), Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    MessageObject message = createWebMessageObject(currentAccount, resolved.title, resolved.artist,
-                            resolved.downloadUrl, parseDuration(resolved.duration),
-                            -(long) resolved.downloadUrl.hashCode(), resolved.coverUrl);
-                    playHomeTrack(message);
-                });
-            } catch (Exception e) {
-                FileLog.e("Music home stream resolution failed", e);
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (musicHomeActive && request == homePlaybackRequest
-                            && UserConfig.getInstance(currentAccount).getClientUserId() == musicHomeUserId) {
-                        Toast.makeText(getContext(), getString(R.string.sg_home_unavailable), Toast.LENGTH_SHORT).show();
-                    }
-                });
-            }
-        });
+        if (target != null) playCatalogQueue(queue, target, HOME_CONTEXT_ID, AudioPlayerAlert.SOURCE_UNTITLED,
+                getString(R.string.sg_home_title));
     }
 
-    private void playHomeTrack(MessageObject message) {
+    public static MessageObject createCatalogMessage(int account, MusicWebSearcher.WebTrack track) {
+        return createWebMessageObject(account, track.title, track.artist,
+                track.downloadUrl == null ? "" : track.downloadUrl, parseDuration(track.duration),
+                MusicTrackIdentity.messageId(track), track.coverUrl);
+    }
+
+    private void playCatalogQueue(ArrayList<MessageObject> queue, MessageObject selected, long contextId,
+                                  String source, String label) {
         MediaController media = MediaController.getInstance();
         MessageObject current = media.getPlayingMessageObject();
-        if (current != null && current.currentAccount == message.currentAccount
-                && current.getDialogId() == message.getDialogId() && current.getId() == message.getId()) {
+        if (current != null && current.currentAccount == selected.currentAccount
+                && current.getDialogId() == selected.getDialogId() && current.getId() == selected.getId()
+                && current.getDocument().id == selected.getDocument().id) {
             if (media.isMessagePaused()) media.playMessage(current);
             else media.pauseMessage(current);
             return;
         }
-        AudioPlayerAlert.currentSource = AudioPlayerAlert.SOURCE_UNTITLED;
-        AudioPlayerAlert.currentSourceLabel = getString(R.string.sg_home_title);
-        ArrayList<MessageObject> queue = new ArrayList<>();
-        queue.add(message);
-        media.setPlaylist(queue, message, -Math.abs((long) "music_home".hashCode()));
-        media.playMessage(message);
+        AudioPlayerAlert.currentSource = source;
+        AudioPlayerAlert.currentSourceLabel = label;
+        media.setPlaylist(queue, selected, contextId);
     }
 
     @Override
@@ -1838,53 +1820,15 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 }
                 if (position < webResultTracks.size()) {
                     MusicWebSearcher.WebTrack clickedTrack = webResultTracks.get(position);
-                    if (TextUtils.isEmpty(clickedTrack.downloadUrl)) {
-                        safeToast(getParentActivity(), getString(R.string.sg_track_loading), Toast.LENGTH_SHORT);
-                        new Thread(() -> {
-                            MusicWebSearcher.WebTrack fresh = MusicSourceResolver.resolve(clickedTrack.artist, clickedTrack.title, parseDuration(clickedTrack.duration));
-                            if (fresh != null && !TextUtils.isEmpty(fresh.downloadUrl)) {
-                                clickedTrack.downloadUrl = fresh.downloadUrl;
-                            }
-                            AndroidUtilities.runOnUIThread(() -> {
-                                if (TextUtils.isEmpty(clickedTrack.downloadUrl)) {
-                                    safeToast(getParentActivity(), getString(R.string.sg_download_error), Toast.LENGTH_SHORT);
-                                    return;
-                                }
-                                ArrayList<MessageObject> queue = new ArrayList<>();
-                                MessageObject targetMsg = null;
-                                for (MusicWebSearcher.WebTrack wt : webResultTracks) {
-                                    if (TextUtils.isEmpty(wt.downloadUrl)) continue;
-                                    int durSec = parseDuration(wt.duration);
-                                    MessageObject fakeMsg = createWebMessageObject(currentAccount, wt.title, wt.artist, wt.downloadUrl, durSec, -(long)wt.downloadUrl.hashCode(), wt.coverUrl);
-                                    queue.add(fakeMsg);
-                                    if (wt == clickedTrack) {
-                                        targetMsg = fakeMsg;
-                                    }
-                                }
-                                if (targetMsg != null) {
-                                    playContext(targetMsg, queue, -Math.abs((long) "search_context".hashCode()));
-                                }
-                            });
-                        }).start();
-                        return;
-                    }
-
                     ArrayList<MessageObject> queue = new ArrayList<>();
-                    MessageObject targetMsg = null;
-                    for (MusicWebSearcher.WebTrack wt : webResultTracks) {
-                        if (TextUtils.isEmpty(wt.downloadUrl)) continue;
-                        int durSec = parseDuration(wt.duration);
-                        MessageObject fakeMsg = createWebMessageObject(currentAccount, wt.title, wt.artist, wt.downloadUrl, durSec, -(long)wt.downloadUrl.hashCode(), wt.coverUrl);
-                        queue.add(fakeMsg);
-                        if (wt == clickedTrack) {
-                            targetMsg = fakeMsg;
-                        }
+                    MessageObject selected = null;
+                    for (MusicWebSearcher.WebTrack track : new ArrayList<>(webResultTracks)) {
+                        MessageObject message = createCatalogMessage(currentAccount, track);
+                        queue.add(message);
+                        if (track == clickedTrack) selected = message;
                     }
-                    if (targetMsg != null) {
-                        playContext(targetMsg, queue, -Math.abs((long) "search_context".hashCode()));
-                    } else if (!queue.isEmpty()) {
-                        playContext(queue.get(0), queue, -Math.abs((long) "search_context".hashCode()));
-                    }
+                    if (selected != null) playCatalogQueue(queue, selected, -Math.abs((long) "search_context".hashCode()),
+                            AudioPlayerAlert.SOURCE_SEARCH, currentSearchQuery);
                 } else {
                     int localPos = position - webResultTracks.size();
                     if (localPos >= 0 && localPos < searchResultMessages.size()) {
@@ -2360,6 +2304,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     }
 
     private void closeSearch() {
+        cancelMusicSearch();
+        lastSearchRequestId++;
         isSearching = false;
         searchField.setText("");
         if (searchField.isFocused()) searchField.clearFocus();
@@ -2649,7 +2595,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
         MessageObject msgObj = new MessageObject(currentAccount, webMsg, false, false);
 
-        if (MusicSourceResolver.isStreamingOnlyUrl(url)) {
+        if (android.text.TextUtils.isEmpty(url) || MusicSourceResolver.isStreamingOnlyUrl(url)) {
             msgObj.messageOwner.attachPath = url;
             return msgObj;
         }
@@ -4060,6 +4006,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         }
         chipsScroll.addView(chipsContainer, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
         searchHeaderLayout.addView(chipsScroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        musicSearchStatus = new TextView(context);
+        musicSearchStatus.setTextSize(12);
+        musicSearchStatus.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+        musicSearchStatus.setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16), AndroidUtilities.dp(6));
+        searchHeaderLayout.addView(musicSearchStatus, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         topBar.addView(standardHeaderLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 52));
         topBar.addView(searchHeaderLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -7091,7 +7042,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             String durStr = duration > 0 ? String.format("%d:%02d", duration / 60, duration % 60) : "";
             String author = !TextUtils.isEmpty(msg.getMusicAuthor()) ? msg.getMusicAuthor() : "Неизвестен";
             String source = getTrackSource(msg);
-            artistTextView.setText(author + " · " + source);
+            artistTextView.setText(MediaController.getInstance().isResolvingMusic(msg)
+                    ? getString(R.string.sg_music_resolving) : author + " · " + source);
 
             MessageObject playingMsg = MediaController.getInstance().getPlayingMessageObject();
             boolean isPlaying = playingMsg != null && playingMsg.getId() == msg.getId() && msg.getId() != 0;
@@ -7248,8 +7200,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 myCell.optionsButton.setVisibility(View.VISIBLE);
                 MusicWebSearcher.WebTrack track = webResultTracks.get(position);
                 int durSec = parseDuration(track.duration);
-                MessageObject fakeObj = createWebMessageObject(currentAccount, track.title, track.artist, track.downloadUrl, durSec, -(long)track.downloadUrl.hashCode(), track.coverUrl);
+                MessageObject fakeObj = createCatalogMessage(currentAccount, track);
                 myCell.setMessageObject(fakeObj);
+                if (TextUtils.isEmpty(track.downloadUrl)) {
+                    myCell.artistTextView.setText(track.artist + " · " + getString(R.string.sg_music_catalog_only));
+                }
 
                 myCell.optionsButton.setOnClickListener(v -> {
                     showWebTrackOptionsBottomSheet(ChannelMusicFragment.this, track);
@@ -7992,7 +7947,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                         .setInterpolator(new OvershootInterpolator(1.5f)).start();
             }
             titleTextView.setText(playing.getMusicTitle());
-            artistTextView.setText(playing.getMusicAuthor());
+            artistTextView.setText(MediaController.getInstance().isResolvingMusic(playing)
+                    ? getString(R.string.sg_music_resolving) : playing.getMusicAuthor());
             setAudioCover(coverImage, playing, "50_50", 12);
 
             boolean isPaused = MediaController.getInstance().isMessagePaused();
@@ -8012,28 +7968,22 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         final String searchForQuery = currentSearchQuery;
         final int requestId = lastSearchRequestId;
 
-        MusicWebSearcher.search(searchForQuery, nextPage, (tracks, artists, albums) -> {
-            if (!searchForQuery.equals(currentSearchQuery) || !isSearching) {
-                isSearchLoadingMore = false;
-                return;
-            }
+        activeMusicSearch = MusicWebSearcher.searchCancellable(searchForQuery, nextPage, (tracks, artists, albums) -> {
+            if (!isCurrentMusicSearch(searchForQuery, requestId)) return;
             if (tracks != null && !tracks.isEmpty()) {
                 currentSearchPage = nextPage;
                 int startPos = webResultTracks.size();
                 ArrayList<MusicWebSearcher.WebTrack> uniqueNewTracks = new ArrayList<>();
-                for (MusicWebSearcher.WebTrack t : tracks) {
-                    boolean exists = false;
-                    for (MusicWebSearcher.WebTrack existing : webResultTracks) {
-                        if (existing.downloadUrl.equals(t.downloadUrl) ||
-                            (!MusicSourceResolver.isStreamingOnlyUrl(existing.downloadUrl) && !MusicSourceResolver.isStreamingOnlyUrl(t.downloadUrl)
-                                    && existing.title.equalsIgnoreCase(t.title) && existing.artist.equalsIgnoreCase(t.artist))) {
-                            exists = true;
-                            break;
-                        }
-                    }
-                    if (!exists) {
-                        webResultTracks.add(t);
-                        uniqueNewTracks.add(t);
+                java.util.Set<String> known = new java.util.HashSet<>();
+                for (MusicWebSearcher.WebTrack existing : webResultTracks) {
+                    String key = MusicTrackIdentity.key(existing);
+                    if (key != null) known.add(key);
+                }
+                for (MusicWebSearcher.WebTrack track : MusicTrackIdentity.unique(tracks)) {
+                    String key = MusicTrackIdentity.key(track);
+                    if (key == null || known.add(key)) {
+                        webResultTracks.add(track);
+                        uniqueNewTracks.add(track);
                     }
                 }
                 if (uniqueNewTracks.isEmpty()) {
@@ -8175,6 +8125,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     }
 
     private void onSearchInputChanged(String query) {
+        cancelMusicSearch();
+        musicSearchUserId = UserConfig.getInstance(currentAccount).getClientUserId();
         String cleanQuery = query != null ? query.trim() : "";
 
         if (cleanQuery.isEmpty()) {
@@ -8256,19 +8208,32 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
     private void appendAudiusSearchResults(String query, int requestId, int page,
                                           ArrayList<MusicWebSearcher.WebTrack> tracks) {
-        if (requestId != lastSearchRequestId || !query.equals(currentSearchQuery) || !isSearching) return;
-        for (MusicWebSearcher.WebTrack track : tracks) {
-            boolean duplicate = false;
-            for (MusicWebSearcher.WebTrack existing : webResultTracks) {
-                if (track.downloadUrl.equals(existing.downloadUrl)) { duplicate = true; break; }
-            }
-            if (!duplicate) webResultTracks.add(track);
-        }
+        if (!isCurrentMusicSearch(query, requestId)) return;
+        ArrayList<MusicWebSearcher.WebTrack> combined = new ArrayList<>(webResultTracks);
+        combined.addAll(tracks);
+        webResultTracks.clear();
+        webResultTracks.addAll(MusicTrackIdentity.unique(combined));
         currentSearchPage = Math.max(currentSearchPage, page);
         // A full Audius page can continue even when the primary source returned nothing.
         if (tracks.size() == 20) hasMoreSearchResults = true;
         updateSearchFilterVisibility();
         safeNotifyAdapter(adapter, listView);
+    }
+
+    private boolean isCurrentMusicSearch(String query, int requestId) {
+        return isSearching && requestId == lastSearchRequestId && query.equals(currentSearchQuery)
+                && musicSearchUserId > 0 && UserConfig.getInstance(currentAccount).getClientUserId() == musicSearchUserId;
+    }
+
+    private void setMusicSearchStatus(int resource) {
+        if (musicSearchStatus != null) musicSearchStatus.setText(getString(resource));
+    }
+
+    private void cancelMusicSearch() {
+        if (activeMusicSearch != null) activeMusicSearch.cancel();
+        activeMusicSearch = null;
+        if (musicSearchDeadline != null) AndroidUtilities.cancelRunOnUIThread(musicSearchDeadline);
+        if (pendingWebSearchRunnable != null) AndroidUtilities.cancelRunOnUIThread(pendingWebSearchRunnable);
     }
 
     private void executeWebSearch(String query, int reqId) {
@@ -8277,14 +8242,26 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         }
         lastExecutedSearchQuery = query;
 
-        MusicWebSearcher.search(query, 1, (tracks, artists, albums) -> {
-            if (reqId != lastSearchRequestId || !query.equals(currentSearchQuery)) {
-                return;
+        setMusicSearchStatus(R.string.sg_music_searching);
+        musicSearchDeadline = () -> {
+            if (isCurrentMusicSearch(query, reqId)) {
+                if (activeMusicSearch != null) activeMusicSearch.cancel();
+                isSearchLoadingMore = false;
+                setMusicSearchStatus(R.string.sg_music_timeout);
             }
+        };
+        AndroidUtilities.runOnUIThread(musicSearchDeadline, 15000);
+        activeMusicSearch = MusicWebSearcher.searchCancellable(query, 1, (tracks, artists, albums) -> {
+            if (!isCurrentMusicSearch(query, reqId)) return;
+            AndroidUtilities.cancelRunOnUIThread(musicSearchDeadline);
+            setMusicSearchStatus(!org.telegram.messenger.ApplicationLoader.isNetworkOnline()
+                    ? R.string.sg_music_network_error : (tracks == null || tracks.isEmpty())
+                    && (artists == null || artists.isEmpty()) && (albums == null || albums.isEmpty())
+                    ? R.string.sg_music_no_results : R.string.sg_music_catalog_notice);
 
             webResultTracks.clear();
             if (tracks != null) {
-                webResultTracks.addAll(tracks);
+                webResultTracks.addAll(MusicTrackIdentity.unique(tracks));
                 if (tracks.size() < 3) hasMoreSearchResults = false;
             } else {
                 hasMoreSearchResults = false;
@@ -8854,9 +8831,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                         for (MusicWebSearcher.WebTrack wt : tracks) {
                             if (MusicWebSearcher.isArtistMatch(wt.artist, artistName)) {
                                 int durSec = ChannelMusicFragment.parseDuration(wt.duration);
-                                MessageObject fakeMsg = ChannelMusicFragment.createWebMessageObject(
-                                        currentAccount, wt.title, wt.artist, wt.downloadUrl != null ? wt.downloadUrl : "",
-                                        durSec, -(long) (wt.title + wt.artist).hashCode(), wt.coverUrl);
+                                MessageObject fakeMsg = createCatalogMessage(currentAccount, wt);
                                 queue.add(fakeMsg);
                             }
                         }
@@ -9050,25 +9025,6 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         }
 
         private void playStrictInPlaylist(MessageObject messageObject) {
-            if (messageObject != null && messageObject.messageOwner != null && (messageObject.messageOwner.attachPath == null || messageObject.messageOwner.attachPath.isEmpty())) {
-                safeToast(getParentActivity(), getString(R.string.sg_track_loading), Toast.LENGTH_SHORT);
-                new Thread(() -> {
-                    String tTitle = messageObject.getMusicTitle() != null ? messageObject.getMusicTitle() : "";
-                    String tArtist = messageObject.getMusicAuthor() != null ? messageObject.getMusicAuthor() : "";
-                    MusicWebSearcher.WebTrack fresh = MusicWebSearcher.resolveHitmosSync(tTitle, tArtist);
-                    if (fresh != null && !TextUtils.isEmpty(fresh.downloadUrl)) {
-                        messageObject.messageOwner.attachPath = fresh.downloadUrl;
-                    }
-                    AndroidUtilities.runOnUIThread(() -> {
-                        if (messageObject.messageOwner.attachPath == null || messageObject.messageOwner.attachPath.isEmpty()) {
-                            safeToast(getParentActivity(), getString(R.string.sg_download_error), Toast.LENGTH_SHORT);
-                            return;
-                        }
-                        playStrictInPlaylistInternal(messageObject);
-                    });
-                }).start();
-                return;
-            }
             playStrictInPlaylistInternal(messageObject);
         }
 
@@ -9087,17 +9043,19 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 public void onTrackLoaded(MusicWebSearcher.WebTrack track) {
                     if (track == null) return;
                     for (MessageObject qm : queue) {
-                        if (qm != null && track.title != null && track.title.equalsIgnoreCase(qm.getMusicTitle())) {
-                            if (qm.messageOwner != null && !TextUtils.isEmpty(track.downloadUrl)) {
+                        if (qm != null && qm.messageOwner != null && MusicTrackIdentity.matchesPrepared(
+                                        qm.messageOwner.attachPath, qm.getMusicAuthor(), qm.getMusicTitle(),
+                                        (int) qm.getDuration(), track)) {
+                            if (qm.messageOwner != null && !TextUtils.isEmpty(track.downloadUrl)
+                                            && MediaController.getInstance().getPlayingMessageObject() != qm
+                                            && !MediaController.getInstance().isResolvingMusic(qm)) {
                                 qm.messageOwner.attachPath = track.downloadUrl;
                             }
                             return;
                         }
                     }
                     int durSec = ChannelMusicFragment.parseDuration(track.duration);
-                    MessageObject fakeMsg = ChannelMusicFragment.createWebMessageObject(
-                            currentAccount, track.title, track.artist, track.downloadUrl != null ? track.downloadUrl : "",
-                            durSec, -(long) (track.title + track.artist).hashCode(), track.coverUrl);
+                    MessageObject fakeMsg = createCatalogMessage(currentAccount, track);
                     queue.add(fakeMsg);
                     AndroidUtilities.runOnUIThread(() -> renderTracks(context));
                 }
@@ -9110,15 +9068,15 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                             if (t == null) continue;
                             boolean exists = false;
                             for (MessageObject qm : queue) {
-                                if (qm != null && t.title != null && t.title.equalsIgnoreCase(qm.getMusicTitle())) {
+                                if (qm != null && qm.messageOwner != null && MusicTrackIdentity.matchesPrepared(
+                                        qm.messageOwner.attachPath, qm.getMusicAuthor(), qm.getMusicTitle(),
+                                        (int) qm.getDuration(), t)) {
                                     exists = true; break;
                                 }
                             }
                             if (!exists) {
                                 int durSec = ChannelMusicFragment.parseDuration(t.duration);
-                                MessageObject fakeMsg = ChannelMusicFragment.createWebMessageObject(
-                                        currentAccount, t.title, t.artist, t.downloadUrl != null ? t.downloadUrl : "",
-                                        durSec, -(long) (t.title + t.artist).hashCode(), t.coverUrl);
+                                MessageObject fakeMsg = createCatalogMessage(currentAccount, t);
                                 queue.add(fakeMsg);
                             }
                         }
@@ -9550,9 +9508,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                         if (tracks != null && !tracks.isEmpty()) {
                             playlistMessages.clear();
                             for (MusicWebSearcher.WebTrack wt : tracks) {
-                                MessageObject msgObj = createWebMessageObject(
-                                        currentAccount, wt.title, wt.artist, wt.downloadUrl,
-                                        parseDuration(wt.duration), -(long) (wt.title + wt.artist).hashCode(), wt.coverUrl);
+                                MessageObject msgObj = createCatalogMessage(currentAccount, wt);
                                 playlistMessages.add(msgObj);
                             }
                             if (TextUtils.isEmpty(artist) && !tracks.isEmpty() && !TextUtils.isEmpty(tracks.get(0).artist)) {
@@ -9565,17 +9521,19 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     public void onTrackLoaded(MusicWebSearcher.WebTrack wt) {
                         if (wt == null) return;
                         for (MessageObject m : playlistMessages) {
-                            if (m != null && wt.title != null && wt.title.equalsIgnoreCase(m.getMusicTitle())) {
-                                if (m.messageOwner != null && !TextUtils.isEmpty(wt.downloadUrl)) {
+                            if (m != null && m.messageOwner != null && MusicTrackIdentity.matchesPrepared(
+                                        m.messageOwner.attachPath, m.getMusicAuthor(), m.getMusicTitle(),
+                                        (int) m.getDuration(), wt)) {
+                                if (m.messageOwner != null && !TextUtils.isEmpty(wt.downloadUrl)
+                                            && MediaController.getInstance().getPlayingMessageObject() != m
+                                            && !MediaController.getInstance().isResolvingMusic(m)) {
                                     m.messageOwner.attachPath = wt.downloadUrl;
                                 }
                                 return;
                             }
                         }
                         int currentTrackIndex = playlistMessages.size() + 1;
-                        MessageObject msgObj = createWebMessageObject(
-                                currentAccount, wt.title, wt.artist, wt.downloadUrl,
-                                parseDuration(wt.duration), -(long) wt.downloadUrl.hashCode(), wt.coverUrl);
+                        MessageObject msgObj = createCatalogMessage(currentAccount, wt);
 
                         File localByName = getLocalAlbumTrackFile(title, wt.artist, wt.title);
                         if (localByName.exists() && localByName.length() > 1024) {
@@ -9620,9 +9578,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                                 if (t != null && !t.isEmpty()) {
                                     playlistMessages.clear();
                                     for (MusicWebSearcher.WebTrack wt : t) {
-                                        MessageObject msgObj = createWebMessageObject(
-                                                currentAccount, wt.title, wt.artist, wt.downloadUrl,
-                                                parseDuration(wt.duration), -(long) (wt.title + wt.artist).hashCode(), wt.coverUrl);
+                                        MessageObject msgObj = createCatalogMessage(currentAccount, wt);
                                         playlistMessages.add(msgObj);
                                     }
                                     if (TextUtils.isEmpty(artist) && !t.isEmpty() && !TextUtils.isEmpty(t.get(0).artist)) {
@@ -9632,7 +9588,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                                 safeNotifyAdapter(adapter, listView);
                             }
                             @Override public void onTrackLoaded(MusicWebSearcher.WebTrack wt) {
-                                MessageObject msgObj = createWebMessageObject(currentAccount, wt.title, wt.artist, wt.downloadUrl, parseDuration(wt.duration), -(long) wt.downloadUrl.hashCode(), wt.coverUrl);
+                                MessageObject msgObj = createCatalogMessage(currentAccount, wt);
                                 addLoadedTrack(msgObj);
                             }
                             @Override public void onFailed() { safeToast(getParentActivity(), getString(R.string.sg_album_not_found), Toast.LENGTH_SHORT); }
@@ -9642,9 +9598,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     if (tracks != null && !tracks.isEmpty()) {
                         playlistMessages.clear();
                         for (MusicWebSearcher.WebTrack wt : tracks) {
-                            MessageObject msgObj = createWebMessageObject(
-                                    currentAccount, wt.title, wt.artist, wt.downloadUrl,
-                                    parseDuration(wt.duration), -(long) (wt.title + wt.artist).hashCode(), wt.coverUrl);
+                            MessageObject msgObj = createCatalogMessage(currentAccount, wt);
                             playlistMessages.add(msgObj);
                         }
                         if (TextUtils.isEmpty(artist) && !tracks.isEmpty() && !TextUtils.isEmpty(tracks.get(0).artist)) {
@@ -9656,7 +9610,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 @Override
                 public void onTrackLoaded(MusicWebSearcher.WebTrack wt) {
                     int currentTrackIndex = playlistMessages.size() + 1;
-                    MessageObject msgObj = createWebMessageObject(currentAccount, wt.title, wt.artist, wt.downloadUrl, parseDuration(wt.duration), -(long)wt.downloadUrl.hashCode(), wt.coverUrl);
+                    MessageObject msgObj = createCatalogMessage(currentAccount, wt);
 
                     File localAlbumFile = getLocalAlbumTrackFile(title, currentTrackIndex);
                     if (localAlbumFile.exists()) {
@@ -9672,9 +9626,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                             if (t != null && !t.isEmpty()) {
                                 playlistMessages.clear();
                                 for (MusicWebSearcher.WebTrack wt : t) {
-                                    MessageObject msgObj = createWebMessageObject(
-                                            currentAccount, wt.title, wt.artist, wt.downloadUrl,
-                                            parseDuration(wt.duration), -(long) (wt.title + wt.artist).hashCode(), wt.coverUrl);
+                                    MessageObject msgObj = createCatalogMessage(currentAccount, wt);
                                     playlistMessages.add(msgObj);
                                 }
                                 if (TextUtils.isEmpty(artist) && !t.isEmpty() && !TextUtils.isEmpty(t.get(0).artist)) {
@@ -9684,7 +9636,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                             safeNotifyAdapter(adapter, listView);
                         }
                         @Override public void onTrackLoaded(MusicWebSearcher.WebTrack wt) {
-                            MessageObject msgObj = createWebMessageObject(currentAccount, wt.title, wt.artist, wt.downloadUrl, parseDuration(wt.duration), -(long) wt.downloadUrl.hashCode(), wt.coverUrl);
+                            MessageObject msgObj = createCatalogMessage(currentAccount, wt);
                             addLoadedTrack(msgObj);
                         }
                         @Override public void onFailed() { safeToast(getParentActivity(), getString(R.string.sg_album_not_found), Toast.LENGTH_SHORT); }
@@ -9694,25 +9646,6 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         }
 
         private void playStrictInPlaylist(MessageObject messageObject) {
-            if (messageObject != null && messageObject.messageOwner != null && (messageObject.messageOwner.attachPath == null || messageObject.messageOwner.attachPath.isEmpty())) {
-                safeToast(getParentActivity(), getString(R.string.sg_track_loading), Toast.LENGTH_SHORT);
-                new Thread(() -> {
-                    String tTitle = messageObject.getMusicTitle() != null ? messageObject.getMusicTitle() : "";
-                    String tArtist = messageObject.getMusicAuthor() != null ? messageObject.getMusicAuthor() : "";
-                    MusicWebSearcher.WebTrack fresh = MusicWebSearcher.resolveHitmosSync(tTitle, tArtist);
-                    if (fresh != null && !TextUtils.isEmpty(fresh.downloadUrl)) {
-                        messageObject.messageOwner.attachPath = fresh.downloadUrl;
-                    }
-                    AndroidUtilities.runOnUIThread(() -> {
-                        if (messageObject.messageOwner.attachPath == null || messageObject.messageOwner.attachPath.isEmpty()) {
-                            safeToast(getParentActivity(), getString(R.string.sg_download_error), Toast.LENGTH_SHORT);
-                            return;
-                        }
-                        playStrictInPlaylistInternal(messageObject);
-                    });
-                }).start();
-                return;
-            }
             playStrictInPlaylistInternal(messageObject);
         }
 

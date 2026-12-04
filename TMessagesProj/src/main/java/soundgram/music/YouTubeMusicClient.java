@@ -59,6 +59,10 @@ public final class YouTubeMusicClient {
 
         Cache(PlayerLoader loader, LongSupplier clock) { this.loader = loader; this.clock = clock; }
 
+        void invalidate(String videoId) {
+            synchronized (entries) { entries.remove(videoId); }
+        }
+
         Stream resolve(String videoId) {
             if (!validId(videoId)) return null;
             synchronized (entries) {
@@ -81,6 +85,8 @@ public final class YouTubeMusicClient {
     private YouTubeMusicClient() {}
 
     public static Stream resolve(String videoId) { return CACHE.resolve(videoId); }
+
+    public static void invalidate(String reference) { CACHE.invalidate(videoId(reference)); }
 
     public static String reference(String videoId) { return validId(videoId) ? PREFIX + videoId : null; }
 

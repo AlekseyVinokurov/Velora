@@ -94,6 +94,36 @@ public class RecyclerView extends ViewGroup {
 'org/telegram/ui/Components/LayoutHelper.java': 'package org.telegram.ui.Components;public class LayoutHelper {public static final int MATCH_PARENT=-1,WRAP_CONTENT=-2;public static Object createFrame(int a,int b){return null;}public static Object createLinear(int a,int b){return null;}}',
 'soundgram/ui/SoundGramDesignTokens.java': 'package soundgram.ui;public class SoundGramDesignTokens {public static final int COLOR_TEXT=1,COLOR_TEXT_MUTED=2,COLOR_SURFACE_1=3;}',
 })
+# Execute the actual home section-to-queue adapter without an Android player.
+channel = (SRC / 'soundgram/music/ChannelMusicFragment.java').read_text()
+STUBS['soundgram/music/MusicWebSearcher.java'] = STUBS['soundgram/music/MusicWebSearcher.java'].replace('public class MusicWebSearcher {', '''public class MusicWebSearcher {
+ public static class WebTrack {
+  public String title,artist,downloadUrl,duration,coverUrl,catalogId;
+  public WebTrack(String t,String a,String u,String d,String c){title=t;artist=a;downloadUrl=u;duration=d;coverUrl=c;}
+ }
+''')
+STUBS['soundgram/music/YouTubeMusicClient.java'] = 'package soundgram.music;public class YouTubeMusicClient {public static String reference(String id){return id!=null && id.matches("[A-Za-z0-9_-]{11}") ? "https://music.youtube.com/watch?v="+id : null;}}'
+STUBS['org/telegram/messenger/MessageObject.java'] = '''package org.telegram.messenger;
+public class MessageObject {
+ public int currentAccount,duration;public String artist,title,reference,catalogId;
+ public MessageObject(int a,String artist,String title,int d){currentAccount=a;this.artist=artist;this.title=title;duration=d;}
+ public String getMusicAuthor(){return artist;}public String getMusicTitle(){return title;}public int getDuration(){return duration;}
+}'''
+STUBS['soundgram/music/HomeQueueHarness.java'] = '''package soundgram.music;
+import java.util.*;import org.telegram.messenger.MessageObject;
+public class HomeQueueHarness {
+ public int currentAccount;public final ArrayList<MessageObject> audioMessages=new ArrayList<>();
+ public ArrayList<MessageObject> queue;public MessageObject selected;public long context;
+ public static final long HOME_CONTEXT_ID=123;
+ public static class AudioPlayerAlert {public static final String SOURCE_UNTITLED="untitled";}
+ public static class R {public static class string {public static final int sg_home_title=1;}}
+ public String getString(int resource){return "home";}
+ public static MessageObject createCatalogMessage(int account,MusicWebSearcher.WebTrack track){
+  String[] d=track.duration.split(":");MessageObject m=new MessageObject(account,track.artist,track.title,Integer.parseInt(d[0])*60+Integer.parseInt(d[1]));
+  m.reference=track.downloadUrl;m.catalogId=track.catalogId;return m;
+ }
+ private void playCatalogQueue(ArrayList<MessageObject> q,MessageObject t,long id,String source,String label){queue=q;selected=t;context=id;}
+''' + method(channel, '    private void playHomeSelection(').replace('private ', 'public ', 1) + '}'
 resources = ET.parse(ROOT / 'TMessagesProj/src/main/res/values/strings_soundgram.xml').getroot()
 keys = [e.attrib['name'] for e in resources if e.attrib.get('name', '').startswith('sg_home_')]
 STUBS['org/telegram/messenger/R.java'] = 'package org.telegram.messenger;public class R {public static class string {' + ''.join(f'public static final int {key}={i};' for i,key in enumerate(keys)) + '}}'

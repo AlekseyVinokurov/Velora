@@ -35,7 +35,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** One recycled vertical feed with independently loaded, bounded horizontal shelves. */
 public final class MusicHomeView extends FrameLayout {
     public interface Listener {
-        void onItem(MusicHomeRepository.Item item);
+        void onItem(MusicHomeRepository.Item item, List<MusicHomeRepository.Item> section);
     }
 
     private static final class SectionState {
@@ -253,7 +253,7 @@ public final class MusicHomeView extends FrameLayout {
         List<MusicHomeRepository.Item> items = new ArrayList<>();
         @Override public int getItemCount() { return items.size(); }
         @Override public CardHolder onCreateViewHolder(ViewGroup parent, int type) { return new CardHolder(); }
-        @Override public void onBindViewHolder(CardHolder holder, int position) { holder.bind(items.get(position)); }
+        @Override public void onBindViewHolder(CardHolder holder, int position) { holder.bind(items.get(position), new ArrayList<>(items)); }
     }
 
     private final class CardHolder extends RecyclerView.ViewHolder {
@@ -277,13 +277,13 @@ public final class MusicHomeView extends FrameLayout {
             column.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 20));
         }
 
-        void bind(MusicHomeRepository.Item item) {
+        void bind(MusicHomeRepository.Item item, List<MusicHomeRepository.Item> section) {
             title.setText(item.title);
             subtitle.setText(item.artist);
             cover.setImage(item.cover, "150_150", new ColorDrawable(SoundGramDesignTokens.COLOR_SURFACE_1));
             itemView.setContentDescription(item.title + (TextUtils.isEmpty(item.artist) ? "" : ", " + item.artist));
             itemView.setOnClickListener(v -> {
-                if (isCurrentAccount()) listener.onItem(item);
+                if (isCurrentAccount()) listener.onItem(item, section);
             });
         }
     }

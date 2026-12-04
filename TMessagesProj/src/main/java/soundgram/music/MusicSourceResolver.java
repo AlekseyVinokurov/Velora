@@ -12,6 +12,43 @@ public final class MusicSourceResolver {
 
     private MusicSourceResolver() {}
 
+    /** Strict, bounded source fallback for user-selected catalog tracks. Wave keeps its existing path. */
+    static MusicWebSearcher.WebTrack resolveRequest(MusicResolutionSession.Request request,
+                                                   java.util.function.BooleanSupplier cancelled) {
+        if (cancelled.getAsBoolean()) return null;
+        if (YouTubeMusicClient.isReference(request.reference) && !request.excluded.contains(request.reference)) {
+            if (request.refreshYouTube) YouTubeMusicClient.invalidate(request.reference);
+            MusicWebSearcher.WebTrack direct = resolveYouTubeCandidate(new soundgram.music.wave.InnerTubeClient.RawTrack(
+                    YouTubeMusicClient.videoId(request.reference), request.title, request.artist, request.duration));
+            if (direct != null && !cancelled.getAsBoolean()) return direct;
+        }
+        if (request.duration <= 0 || normalize(request.artist).isEmpty() || normalize(request.title).isEmpty()) return null;
+        Source[] sources = {
+                () -> MusicWebSearcher.searchTrackStrict(request.artist, request.title, request.duration),
+                () -> resolveAudius(request.artist, request.title, request.duration),
+                () -> resolveYouTubeMatch(request.artist, request.title, request.duration)
+        };
+        for (int i = 0; i < sources.length; i++) {
+            if (cancelled.getAsBoolean()) return null;
+            // A failed upload must not select itself again through a different catalog query.
+            final int source = i;
+            boolean excludedSource = request.excluded.stream().anyMatch(url -> source == 1 ? AudiusClient.isStreamUrl(url)
+                    : source == 2 ? YouTubeMusicClient.isReference(url)
+                    : !AudiusClient.isStreamUrl(url) && !YouTubeMusicClient.isReference(url));
+            if (excludedSource) continue;
+            try {
+                MusicWebSearcher.WebTrack track = sources[i].find();
+                if (!cancelled.getAsBoolean() && track != null && track.downloadUrl != null
+                        && !track.downloadUrl.isEmpty() && !request.excluded.contains(track.downloadUrl)
+                        && matches(request.artist, request.title, request.duration, track.artist, track.title,
+                                ChannelMusicFragment.parseDuration(track.duration))) return track;
+            } catch (RuntimeException e) {
+                org.telegram.messenger.FileLog.e("Music source resolution failed: " + e.getClass().getSimpleName());
+            }
+        }
+        return null;
+    }
+
     public static MusicWebSearcher.WebTrack resolve(String artist, String title, int duration) {
         return choose(() -> {
             MusicWebSearcher.WebTrack track = MusicWebSearcher.searchTrackStrict(artist, title, duration);

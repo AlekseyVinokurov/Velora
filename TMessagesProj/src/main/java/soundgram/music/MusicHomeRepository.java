@@ -167,7 +167,7 @@ public final class MusicHomeRepository {
                 JSONObject album = value.optJSONObject("album");
                 int duration = value.optInt("duration");
                 if (duration <= 0) continue;
-                items.add(new Item(Kind.TRACK, title, name, image(album, "cover_medium"), "", "", duration));
+                items.add(new Item(Kind.TRACK, title, name, image(album, "cover_medium"), "deezer:" + id, "", duration));
             }
         }
         return items;

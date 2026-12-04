@@ -89,8 +89,33 @@ public final class MusicHomeTest {
             check(own.load(MusicHomeRepository.Section.PLAYLISTS, cancelled).get(0).reference.endsWith("one.txt"), "playlist opens original account file");
             check(new MusicHomeRepository(0, storage, playlists).load(MusicHomeRepository.Section.POPULAR, cancelled).isEmpty(), "logged out account does not load data");
             uiLifecycle(own);
+            homeQueue();
         } finally { WaveHistoryDao.getInstance().close(); }
         System.out.println("Music home checks passed: " + checks);
+    }
+    static void homeQueue() {
+        HomeQueueHarness home = new HomeQueueHarness();
+        MusicHomeRepository.Item first = new MusicHomeRepository.Item(MusicHomeRepository.Kind.TRACK,
+                "First", "Artist", "", "deezer:42", "", 200);
+        MusicHomeRepository.Item selected = new MusicHomeRepository.Item(MusicHomeRepository.Kind.TRACK,
+                "Second", "Artist", "", "", "abcdef12345", 201);
+        MusicHomeRepository.Item last = new MusicHomeRepository.Item(MusicHomeRepository.Kind.TRACK,
+                "Last", "Artist", "", "", "", 202);
+        List<MusicHomeRepository.Item> section = List.of(first, selected, last);
+        home.playHomeSelection(selected, section);
+        check(home.queue.size() == 3, "queue retains the complete section");
+        check(home.queue.get(0).title.equals("First") && home.queue.get(2).title.equals("Last"), "section order preserved");
+        check(home.selected == home.queue.get(1), "selected result stays selected");
+        check(home.queue.get(0).reference.isEmpty(), "unresolved entry stays catalog-only");
+        check(home.queue.get(0).catalogId.equals("deezer:42"), "catalog identity retained");
+        check(home.queue.get(1).reference.endsWith("abcdef12345"), "recommendation video identity retained");
+        org.telegram.messenger.MessageObject local = new org.telegram.messenger.MessageObject(0, "Artist", "First", 200);
+        home.audioMessages.add(local);
+        home.playHomeSelection(first, section);
+        check(home.selected == local, "local recording reused with account and metadata match");
+        home.currentAccount = 1;
+        home.playHomeSelection(first, section);
+        check(home.selected != local, "other account local recording not reused");
     }
     static Object field(Object owner, String name) throws Exception {
         java.lang.reflect.Field field = owner.getClass().getDeclaredField(name);
@@ -104,7 +129,7 @@ public final class MusicHomeTest {
     static void uiLifecycle(MusicHomeRepository repository) throws Exception {
         org.telegram.messenger.UserConfig.user = 101;
         android.content.Context context = new android.content.Context();
-        MusicHomeView view = new MusicHomeView(context, new android.view.View(context), 0, 101, repository, item -> {});
+        MusicHomeView view = new MusicHomeView(context, new android.view.View(context), 0, 101, repository, (item, section) -> {});
         try {
             MusicWebSearcher.failChart = true;
             view.refresh(true);
