@@ -2,6 +2,7 @@
 """Home JVM checks with real SQLite, controlled catalogs and minimal Android UI doubles."""
 import ast
 import hashlib
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -143,7 +144,9 @@ assert set(keys) == {e.attrib['name'] for e in ru if e.attrib.get('name', '').st
 with tempfile.TemporaryDirectory(prefix='velora-home-') as directory:
     work = Path(directory)
     jar = work / 'json.jar'
-    jar.write_bytes(urllib.request.urlopen('https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar', timeout=30).read())
+    cached_jar = os.environ.get('VELORA_TEST_JSON_JAR')
+    jar.write_bytes(Path(cached_jar).read_bytes() if cached_jar else urllib.request.urlopen(
+            'https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar', timeout=30).read())
     assert hashlib.sha256(jar.read_bytes()).hexdigest() == '3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed'
     for name, body in STUBS.items():
         target = work / name

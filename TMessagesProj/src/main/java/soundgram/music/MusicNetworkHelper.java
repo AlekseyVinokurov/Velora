@@ -27,6 +27,8 @@ public final class MusicNetworkHelper {
             + "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
     private static volatile boolean sInitialized = false;
+    private static ProxySelector systemProxySelector;
+    private static boolean selectorInstalled;
 
     static {
         init();
@@ -46,7 +48,9 @@ public final class MusicNetworkHelper {
                             SharedConfig.ProxyInfo pi = SharedConfig.currentProxy;
                             if (!TextUtils.isEmpty(pi.username) && !TextUtils.isEmpty(pi.address)) {
                                 String host = getRequestingHost();
-                                if (host == null || host.equalsIgnoreCase(pi.address) || getRequestorType() == RequestorType.PROXY) {
+                                if (getRequestorType() == RequestorType.PROXY && host != null
+                                        && host.equalsIgnoreCase(pi.address) && getRequestingPort() == pi.port
+                                        && TextUtils.isEmpty(pi.secret)) {
                                     return new PasswordAuthentication(pi.username,
                                             (pi.password != null ? pi.password : "").toCharArray());
                                 }
@@ -65,42 +69,81 @@ public final class MusicNetworkHelper {
         installProxySelector();
     }
 
-    /**
-     * Installs a custom ProxySelector so that ExoPlayer and all default Java HttpURLConnection
-     * calls respect Telegram's proxy when enabled, or use direct connection when disabled.
-     */
-    public static void installProxySelector() {
-        try {
-            ProxySelector.setDefault(new ProxySelector() {
-                @Override
-                public List<Proxy> select(URI uri) {
-                    if (uri != null) {
-                        String host = uri.getHost();
-                        if (host == null || "127.0.0.1".equals(host) || "localhost".equalsIgnoreCase(host)) {
-                            return Collections.singletonList(Proxy.NO_PROXY);
-                        }
-                        // Web requests, mirrors and media CDNs should use direct connection unless user configured a socks5 proxy
-                        if (isBypassOrMirrorHost(host)) {
-                            if (SharedConfig.isProxyEnabled() && SharedConfig.currentProxy != null) {
-                                SharedConfig.ProxyInfo pi = SharedConfig.currentProxy;
-                                if (!TextUtils.isEmpty(pi.address) && pi.port > 0 && TextUtils.isEmpty(pi.secret)) {
-                                    return Collections.singletonList(new Proxy(Proxy.Type.SOCKS, new InetSocketAddress(pi.address, pi.port)));
-                                }
-                            }
-                            return Collections.singletonList(Proxy.NO_PROXY);
-                        }
-                    }
-                    Proxy active = getActiveProxy();
-                    return Collections.singletonList(active);
+    /** Java media HTTP and catalog HTTP share one policy; the system keeps control of VPN routing. */
+    public static synchronized void installProxySelector() {
+        if (selectorInstalled) return;
+        systemProxySelector = ProxySelector.getDefault();
+        ProxySelector.setDefault(new ProxySelector() {
+            @Override
+            public List<Proxy> select(URI uri) {
+                Proxy proxy = getActiveProxy();
+                if (proxy != Proxy.NO_PROXY && uri != null
+                        && ("https".equals(uri.getScheme()) || "http".equals(uri.getScheme()))) {
+                    return Collections.singletonList(proxy);
                 }
+                return systemProxySelector == null ? Collections.singletonList(Proxy.NO_PROXY)
+                        : systemProxySelector.select(uri);
+            }
 
-                @Override
-                public void connectFailed(URI uri, SocketAddress sa, IOException ioe) {
-                    FileLog.w(TAG + " connect failed to " + uri + " via " + sa + ": " + ioe);
-                }
-            });
+            @Override
+            public void connectFailed(URI uri, SocketAddress address, IOException error) {
+                if (systemProxySelector != null) systemProxySelector.connectFailed(uri, address, error);
+            }
+        });
+        selectorInstalled = true;
+    }
+
+    private static final Runnable networkUpdate = MusicNetworkHelper::publishNetworkState;
+    private static int proxyRevision;
+    private static volatile android.net.Network blockedNetwork;
+
+    public static void onNetworkBlocked(android.net.Network network, boolean blocked) {
+        if (blocked) blockedNetwork = network;
+        else if (network.equals(blockedNetwork)) blockedNetwork = null;
+        onNetworkChanged();
+    }
+
+    public static void onNetworkChanged() {
+        org.telegram.messenger.AndroidUtilities.cancelRunOnUIThread(networkUpdate);
+        org.telegram.messenger.AndroidUtilities.runOnUIThread(networkUpdate, 500);
+    }
+
+    public static void onProxyChanged() {
+        proxyRevision++;
+        onNetworkChanged();
+    }
+
+    private static void publishNetworkState() {
+        try {
+            android.net.ConnectivityManager manager = (android.net.ConnectivityManager)
+                    org.telegram.messenger.ApplicationLoader.applicationContext.getSystemService(
+                            android.content.Context.CONNECTIVITY_SERVICE);
+            String route;
+            boolean online;
+            if (android.os.Build.VERSION.SDK_INT >= 23) {
+                android.net.Network network = manager.getActiveNetwork();
+                android.net.NetworkCapabilities capabilities = network == null ? null : manager.getNetworkCapabilities(network);
+                android.net.LinkProperties properties = network == null ? null : manager.getLinkProperties(network);
+                online = network != null && !network.equals(blockedNetwork) && capabilities != null
+                        && capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+                route = network + ":" + online + ":" + (capabilities == null ? "" :
+                        capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) + ":"
+                        + capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) + ":"
+                        + capabilities.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) + ":"
+                        + capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+                        + ":" + properties;
+            } else {
+                android.net.NetworkInfo info = manager.getActiveNetworkInfo();
+                online = info != null && info.isConnected();
+                route = info == null ? "offline" : info.getType() + ":" + info.getSubtype() + ":" + online;
+            }
+            if (MusicNetworkState.update(route + ":" + proxyRevision, online)) {
+                org.telegram.messenger.NotificationCenter.getGlobalInstance().postNotificationName(
+                        org.telegram.messenger.NotificationCenter.musicNetworkChanged, online);
+            }
         } catch (Exception e) {
-            FileLog.e(TAG + " installProxySelector failed: " + e);
+            // An observation failure does not authorize a different network or a direct connection.
+            FileLog.e("Music connectivity observation failed: " + e.getClass().getSimpleName());
         }
     }
 
@@ -109,26 +152,26 @@ public final class MusicNetworkHelper {
     }
 
     /**
-     * Returns the active Proxy configured in Telegram or Proxy.NO_PROXY if disabled.
+     * Returns an explicit generic SOCKS proxy; MTProto and WS retain the system HTTP policy.
      */
     public static Proxy getActiveProxy() {
         try {
-            if (soundgram.wsproxy.TgWsProxyService.isRunning && soundgram.wsproxy.TgWsProxyService.currentPort > 0) {
-                return new Proxy(Proxy.Type.SOCKS, new InetSocketAddress("127.0.0.1", soundgram.wsproxy.TgWsProxyService.currentPort));
-            }
             if (SharedConfig.isProxyEnabled() && SharedConfig.currentProxy != null) {
                 SharedConfig.ProxyInfo pi = SharedConfig.currentProxy;
+                if (TextUtils.isEmpty(pi.secret) && (TextUtils.isEmpty(pi.address) || pi.port <= 0 || pi.port > 65535)) {
+                    throw new IllegalStateException("Invalid music SOCKS proxy configuration");
+                }
                 if (!TextUtils.isEmpty(pi.address) && pi.port > 0) {
-                    if (TextUtils.isEmpty(pi.secret) && ("127.0.0.1".equals(pi.address) || "localhost".equalsIgnoreCase(pi.address))) {
-                        return new Proxy(Proxy.Type.SOCKS, new InetSocketAddress("127.0.0.1", pi.port));
-                    }
-                    if (TextUtils.isEmpty(pi.secret)) {
-                        return new Proxy(Proxy.Type.SOCKS, new InetSocketAddress(pi.address, pi.port));
+                    if (TextUtils.isEmpty(pi.secret)
+                            && !(soundgram.wsproxy.TgWsProxyService.isRunning
+                            && pi.port == soundgram.wsproxy.TgWsProxyService.currentPort
+                            && ("127.0.0.1".equals(pi.address) || "localhost".equalsIgnoreCase(pi.address)))) {
+                        return new Proxy(Proxy.Type.SOCKS, InetSocketAddress.createUnresolved(pi.address, pi.port));
                     }
                 }
             }
         } catch (Exception e) {
-            FileLog.e(TAG + " getActiveProxy error: " + e);
+            throw new IllegalStateException("Music proxy configuration unavailable", e);
         }
         return Proxy.NO_PROXY;
     }
@@ -155,7 +198,7 @@ public final class MusicNetworkHelper {
     }
 
     /**
-     * Checks if proxy is currently enabled and active.
+     * Checks whether a generic SOCKS proxy is selected, without probing its availability.
      */
     public static boolean isProxyActive() {
         return getActiveProxy() != Proxy.NO_PROXY;
@@ -165,11 +208,9 @@ public final class MusicNetworkHelper {
      * Opens a HttpURLConnection strictly using the active proxy setting (or direct if disabled).
      */
     public static HttpURLConnection openConnection(URL url) throws IOException {
-        Proxy proxy = Proxy.NO_PROXY;
-        if (url != null && !isBypassOrMirrorHost(url.getHost())) {
-            proxy = getActiveProxy();
-        }
-        HttpURLConnection conn = (HttpURLConnection) url.openConnection(proxy);
+        MusicNetworkState.requireAvailable(url.getHost());
+        // The installed selector honors explicit SOCKS and the existing system HTTP proxy.
+        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
 
         conn.setConnectTimeout(15000);
         conn.setReadTimeout(20000);
@@ -177,18 +218,14 @@ public final class MusicNetworkHelper {
     }
 
     /**
-     * Opens a HttpURLConnection strictly bypassing any proxy (direct connection).
+     * Compatibility alias; preserves explicit proxy and Android routing policies.
      */
     public static HttpURLConnection openConnectionDirect(URL url) throws IOException {
-        HttpURLConnection conn = (HttpURLConnection) url.openConnection(Proxy.NO_PROXY);
-
-        conn.setConnectTimeout(15000);
-        conn.setReadTimeout(20000);
-        return conn;
+        return openConnection(url);
     }
 
     /**
-     * Opens a HttpURLConnection strictly bypassing any proxy for a given URL string.
+     * Compatibility alias for a URL string; never overrides routing restrictions.
      */
     public static HttpURLConnection openConnectionDirect(String urlStr) throws IOException {
         return openConnectionDirect(new URL(urlStr));

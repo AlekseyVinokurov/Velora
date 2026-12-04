@@ -55,6 +55,7 @@ public final class YouTubeMusicClient {
     static final class Cache {
         private final PlayerLoader loader;
         private final LongSupplier clock;
+        private long networkEpoch = MusicNetworkState.epoch();
         private final LinkedHashMap<String, Stream> entries = new LinkedHashMap<>();
 
         Cache(PlayerLoader loader, LongSupplier clock) { this.loader = loader; this.clock = clock; }
@@ -65,7 +66,9 @@ public final class YouTubeMusicClient {
 
         Stream resolve(String videoId) {
             if (!validId(videoId)) return null;
+            long requestEpoch = MusicNetworkState.epoch();
             synchronized (entries) {
+                if (networkEpoch != requestEpoch) { entries.clear(); networkEpoch = requestEpoch; }
                 Stream cached = entries.get(videoId);
                 if (cached != null && cached.expiresAtMs > clock.getAsLong() + EXPIRY_MARGIN_MS) return cached;
                 entries.remove(videoId);
@@ -74,6 +77,7 @@ public final class YouTubeMusicClient {
             Stream loaded;
             try { loaded = parsePlayer(loader.load(videoId), videoId, clock.getAsLong()); }
             catch (Exception ignored) { return null; }
+            if (requestEpoch != MusicNetworkState.epoch()) return null;
             if (loaded != null) synchronized (entries) {
                 if (entries.size() >= 32) entries.remove(entries.keySet().iterator().next());
                 entries.put(videoId, loaded);

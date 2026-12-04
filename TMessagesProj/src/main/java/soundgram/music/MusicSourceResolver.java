@@ -12,10 +12,16 @@ public final class MusicSourceResolver {
 
     private MusicSourceResolver() {}
 
-    /** Strict, bounded source fallback for user-selected catalog tracks. Wave keeps its existing path. */
+    /** Strict, bounded source fallback for user-selected catalog tracks. Wave recovery uses the same bounded path. */
     static MusicWebSearcher.WebTrack resolveRequest(MusicResolutionSession.Request request,
                                                    java.util.function.BooleanSupplier cancelled) {
         if (cancelled.getAsBoolean()) return null;
+        if (request.retryReference && request.reference != null
+                && !YouTubeMusicClient.isReference(request.reference)
+                && (request.reference.startsWith("https://") || request.reference.startsWith("http://"))) {
+            return new MusicWebSearcher.WebTrack(request.title, request.artist, request.reference,
+                    String.format(Locale.US, "%d:%02d", request.duration / 60, request.duration % 60), "");
+        }
         if (YouTubeMusicClient.isReference(request.reference) && !request.excluded.contains(request.reference)) {
             if (request.refreshYouTube) YouTubeMusicClient.invalidate(request.reference);
             MusicWebSearcher.WebTrack direct = resolveYouTubeCandidate(new soundgram.music.wave.InnerTubeClient.RawTrack(

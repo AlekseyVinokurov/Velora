@@ -1,5 +1,7 @@
 package soundgram.music;
 
+import soundgram.music.wave.InnerTubeClient;
+
 import java.io.File;
 import java.util.*;
 import java.util.concurrent.*;
@@ -47,9 +49,117 @@ public class MusicReliabilityTest {
         check(MusicSourceResolver.resolveRequest(request(),()->true)==null && before==MusicNetworkHelper.calls,"cancellation prevents source requests");
         sessions();
         mediaAdapter();
+        networkRecovery();
+        providerCooldown();
         searchAndRefresh();
         System.out.println("Music reliability checks: "+checks+" PASS");
         System.exit(0); // Existing provider search executors are process-scoped.
+    }
+    static void providerCooldown() throws Exception {
+        MusicNetworkState.update("wifi-provider-test", true);
+        long epoch = MusicNetworkState.epoch();
+        for (int i = 0; i < 2; i++) MusicNetworkState.response("music.youtube.com", 503, epoch);
+        boolean cooled = false;
+        try { MusicNetworkState.requireAvailable("music.youtube.com"); } catch (java.io.IOException expected) { cooled = true; }
+        check(cooled, "repeated transient responses cool down only that provider");
+        MusicNetworkState.requireAvailable("api.audius.co");
+        check(!AudiusClient.search("Artist Song (Live)", 1).isEmpty(), "a cooled YouTube provider does not block Audius results");
+        int youtubeCalls = MusicNetworkHelper.youtubeCalls;
+        check(InnerTubeClient.requestAudioPlayer("abcdef12345").isEmpty() && MusicNetworkHelper.youtubeCalls == youtubeCalls,
+                "cooldown prevents another transport request");
+        // Advance the expired deadline through the private state, without a 30-second host sleep.
+        java.lang.reflect.Field failures = MusicNetworkState.class.getDeclaredField("failures"); failures.setAccessible(true);
+        Object failure = ((java.util.Map<?,?>) failures.get(null)).values().iterator().next();
+        java.lang.reflect.Field retryAt = failure.getClass().getDeclaredField("retryAt"); retryAt.setAccessible(true);
+        retryAt.setLong(failure, System.nanoTime()/1000000 - 1);
+        MusicNetworkState.requireAvailable("music.youtube.com");
+        check(true, "provider cooldown expires and permits a probe");
+        MusicNetworkState.response("music.youtube.com", 200, epoch);
+        for (int code : new int[]{401,403,404}) MusicNetworkState.response("music.youtube.com", code, epoch);
+        MusicNetworkState.requireAvailable("music.youtube.com");
+        check(true, "permanent HTTP denials do not become transient network failures");
+        MusicNetworkState.failure("music.youtube.com", new javax.net.ssl.SSLException("fixture"), epoch);
+        MusicNetworkState.failure("music.youtube.com", new java.io.InterruptedIOException("fixture"), epoch);
+        MusicNetworkState.requireAvailable("music.youtube.com");
+        check(true, "TLS rejection and cancellation do not poison provider availability");
+        MusicNetworkState.failure("api.audius.co", new java.net.SocketTimeoutException(), epoch);
+        MusicNetworkState.failure("api.audius.co", new java.net.SocketTimeoutException(), epoch);
+        cooled = false;
+        try { MusicNetworkState.requireAvailable("api.audius.co"); } catch (java.io.IOException expected) { cooled = true; }
+        check(cooled, "repeated transport timeouts enable provider cooldown");
+        MusicNetworkState.update("mobile-provider-test", true);
+        MusicNetworkState.failure("api.audius.co", new java.net.SocketTimeoutException(), epoch);
+        MusicNetworkState.requireAvailable("api.audius.co");
+        check(true, "new route clears old failure and ignores a late old-route failure");
+    }
+
+    static void networkRecovery() throws Exception {
+        MusicNetworkState.update("wifi", true);
+        AtomicInteger resolves = new AtomicInteger();
+        MediaResolutionHarness media = new MediaResolutionHarness((r,c)->{resolves.incrementAndGet();return track(r.reference);});
+        org.telegram.messenger.MessageObject message = ChannelMusicFragment.createCatalogMessage(0,track("https://cdn.example/same"));
+        media.playingMessageObject = message;
+        media.audioPlayer = new MediaResolutionHarness.VideoPlayer();
+        media.audioPlayer.position = 90000;
+        MusicNetworkState.update("offline", false);
+        media.onMusicNetworkChanged(false);
+        check(media.waitingMusicNetwork && media.resolvingMusicMessage == message, "network loss enters cancellable buffering state");
+        check(resolves.get() == 0 && Math.abs(message.audioProgress - .45f) < .001, "offline wait preserves player position without network requests");
+        media.played = new CountDownLatch(1);
+        MusicNetworkState.update("mobile", true);
+        media.onMusicNetworkChanged(true);
+        await(media.played);
+        check(media.started == message && message.messageOwner.attachPath.endsWith("same"), "restored mobile route resumes the same recording");
+        check(media.failedMusicStreams.isEmpty() && media.musicRecoveryAttempts == 1, "route loss does not ban the old source and recovery remains bounded");
+        check(media.historyEnds == 0, "route recovery does not fabricate skip or completion");
+        media.started = null;
+        media.playingMessageObject = message; media.isPaused = true;
+        MusicNetworkState.update("wifi-vpn", true); media.onMusicNetworkChanged(true);
+        org.telegram.messenger.AndroidUtilities.drainDelayed();
+        check(media.started == null, "network changes never resume a manually paused track");
+        media.isPaused = false; media.audioPlayer.state = 3;
+        int before = resolves.get();
+        media.onMusicNetworkChanged(true);org.telegram.messenger.AndroidUtilities.drainDelayed();
+        check(resolves.get() == before, "healthy playback survives route changes without restart");
+        media.audioPlayer.state = 2;media.played = new CountDownLatch(1);
+        MusicNetworkState.update("wifi-vpn-disabled", true);media.onMusicNetworkChanged(true);
+        org.telegram.messenger.AndroidUtilities.drainDelayed();await(media.played);
+        check(media.musicRecoveryAttempts == 2, "stalled playback recovers after VPN deactivation");
+        media.cancelMusicResolution();media.audioPlayer = null;
+        MusicNetworkState.update("offline-again", false);media.onMusicNetworkChanged(false);
+        media.cancelMusicResolution();media.isPaused = true;media.started = null;
+        MusicNetworkState.update("restored-after-pause", true);media.onMusicNetworkChanged(true);
+        check(media.started == null, "cancelled offline wait does not resume on restoration");
+        media.isPaused = false;media.playingMessageObject = message;
+        MusicNetworkState.update("offline-timeout", false);media.onMusicNetworkChanged(false);
+        org.telegram.messenger.AndroidUtilities.drainDelayed();
+        check(!media.waitingMusicNetwork && media.playingMessageObject == null, "offline waiting has a finite timeout");
+        MusicNetworkState.update("session-route", true);
+        CountDownLatch entered = new CountDownLatch(1), release = new CountDownLatch(1);
+        AtomicInteger stale = new AtomicInteger();
+        MusicResolutionSession session = new MusicResolutionSession((r,c)->{entered.countDown();ignoreInterrupt(release);return track("https://cdn.example/old-route");},1000);
+        session.resolve(request(), r->stale.incrementAndGet());await(entered);
+        MusicNetworkState.update("session-new-route", true);release.countDown();Thread.sleep(30);
+        check(stale.get() == 0, "late resolver reply from an old route is suppressed");session.cancel();
+        CountDownLatch waveEntered = new CountDownLatch(1), waveRelease = new CountDownLatch(1);
+        MediaResolutionHarness wave = new MediaResolutionHarness((r,c)->{waveEntered.countDown();ignoreInterrupt(waveRelease);return track("https://cdn.example/old-wave");});
+        wave.playlistMergeDialogId = MediaResolutionHarness.WAVE_CONTEXT_ID;
+        wave.resolveMusicPlayback(message,true);await(waveEntered);
+        SmartRadioEngine.session++;waveRelease.countDown();Thread.sleep(30);
+        check(wave.started == null, "late recovery cannot replace a different Wave session");
+        wave.cancelMusicResolution();media.cancelMusicResolution();
+        MusicWebSearcher.WebTrack retry = MusicSourceResolver.resolveRequest(new MusicResolutionSession.Request(
+                "Artist", "Song (Live)", 200, "https://cdn.example/original", Set.of(), false, true), ()->false);
+        check(retry != null && retry.downloadUrl.endsWith("original"), "route recovery retries original recording before cross-source fallback");
+        MediaResolutionHarness initial = new MediaResolutionHarness((r,c)->track("https://cdn.example/new"));
+        MusicNetworkState.update("offline-catalog", false);
+        check(initial.resolveMusicPlayback(ChannelMusicFragment.createCatalogMessage(0, track("")), false),
+                "initial catalog selection can wait for network");
+        initial.cancelPendingCatalogPlayback(initial.playlistMergeDialogId);
+        check(!initial.waitingMusicNetwork && initial.resolvingMusicMessage == null,
+                "navigation cancels an initial catalog selection during offline waiting");
+        MusicNetworkState.update("restored-catalog", true);initial.isPaused=true;initial.onMusicNetworkChanged(true);
+        check(initial.started == null, "restoration cannot start a catalog selection cancelled by navigation");
     }
     static void searchAndRefresh() throws Exception {
         MusicNetworkHelper.deezerBody="{\"data\":[{\"id\":42,\"title\":\"Song (Live)\",\"duration\":200,\"artist\":{\"name\":\"Artist\"}}]}";
@@ -68,6 +178,8 @@ public class MusicReliabilityTest {
         check(cache.resolve(id)!=null && cache.resolve(id)!=null && loads.get()==1,"valid stream reused before expiration");
         cache.invalidate(id);
         check(cache.resolve(id)!=null && loads.get()==2,"revoked stream explicitly refreshed once by adapter");
+        MusicNetworkState.update("cache-new-route", true);
+        check(cache.resolve(id)!=null && loads.get()==3,"route change discards a still-valid old-route stream URL");
     }
     static void sessions() throws Exception {
         CountDownLatch started=new CountDownLatch(1), release=new CountDownLatch(1), fresh=new CountDownLatch(1);
@@ -96,7 +208,9 @@ public class MusicReliabilityTest {
         check(media.serviceStarts==1,"resolution uses existing background service before waiting");
         check(media.historyEnds==0,"technical recovery does not fabricate a new completion or skip");
         media.playlistMergeDialogId=MediaResolutionHarness.WAVE_CONTEXT_ID;
-        check(!media.resolveMusicPlayback(message,true),"Wave bypasses new recovery path");
+        media.played=new CountDownLatch(1);
+        check(media.resolveMusicPlayback(message,true),"Wave uses the existing bounded recovery path");
+        await(media.played);
         media.playlistMergeDialogId=123;
         media.musicRecoveryAttempts=3;
         check(!media.resolveMusicPlayback(message,true),"automatic recovery has a hard attempt limit");

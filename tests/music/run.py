@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Small host JVM checks. No Android toolchain and no audio/network-provider requests."""
 import hashlib
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -13,7 +14,12 @@ URL = 'https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303
 SHA256 = '3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed'
 STUBS = {
     'android/text/TextUtils.java': 'package android.text; public class TextUtils { public static boolean isEmpty(CharSequence v) {return v==null || v.length()==0;} }',
-    'org/telegram/messenger/AndroidUtilities.java': 'package org.telegram.messenger; public class AndroidUtilities { public static void runOnUIThread(Runnable r) {r.run();} }',
+    'org/telegram/messenger/AndroidUtilities.java': '''package org.telegram.messenger; public class AndroidUtilities {
+ public static final java.util.Map<Runnable,Long> delayed=new java.util.concurrent.ConcurrentHashMap<>();
+ public static void runOnUIThread(Runnable r){r.run();}public static void runOnUIThread(Runnable r,long ms){if(ms==0)r.run();else delayed.put(r,ms);}
+ public static void cancelRunOnUIThread(Runnable r){if(r!=null)delayed.remove(r);}
+ public static void drainDelayed(){for(Runnable r:new java.util.ArrayList<>(delayed.keySet()))if(delayed.remove(r)!=null)r.run();}
+}''',
     'org/telegram/messenger/FileLog.java': 'package org.telegram.messenger; public class FileLog { public static void e(Object e) {} public static void d(String s) {} public static void w(String s) {} }',
     'org/telegram/messenger/Utilities.java': 'package org.telegram.messenger; public class Utilities { public interface Callback<T> {void run(T value);} }',
     'soundgram/music/ChannelMusicFragment.java': 'package soundgram.music; public class ChannelMusicFragment { public static int parseDuration(String s) { try {String[] p=s.split(":"); return Integer.parseInt(p[0])*60+Integer.parseInt(p[1]);} catch(Exception e) {return 0;} } }',
@@ -158,14 +164,22 @@ STUBS.update({
 media = (ROOT / 'TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java').read_text()
 adapter = '\n'.join(extract_method(media, signature).replace('private ', 'public ', 1) for signature in (
     'private boolean isResolvableMusic(', 'private void cancelMusicResolution(',
+    'private void captureMusicPosition(', 'private boolean waitForMusicNetwork(', 'private void onMusicNetworkChanged(',
+    'private boolean resolveMusicPlayback(MessageObject message, boolean failed, boolean routeChanged)',
     'public void cancelPendingCatalogPlayback(', 'private boolean resolveMusicPlayback('))
+STUBS['soundgram/music/SmartRadioEngine.java'] = 'package soundgram.music;public class SmartRadioEngine {public static long session=1;public static long getSessionId(int a){return session;}}'
 STUBS['soundgram/music/MediaResolutionHarness.java'] = '''package soundgram.music;
 import org.telegram.messenger.*;
 public class MediaResolutionHarness {
  public static final long WAVE_CONTEXT_ID=-999999999L;
  public long playlistMergeDialogId=123,musicResolutionEpoch;public MessageObject resolvingMusicMessage,playingMessageObject,started;
  public String musicRecoveryKey;public int musicRecoveryAttempts,historyEnds,serviceStarts;
- public boolean musicYouTubeRefreshed,musicResolutionIsRecovery,isPaused,isSilent,playMusicAgain;
+ public boolean musicYouTubeRefreshed,musicResolutionIsRecovery,isPaused,isSilent,playMusicAgain,waitingMusicNetwork;
+ public Runnable musicNetworkTimeout,musicNetworkRecovery;public long musicNetworkUserId,musicNetworkWaveSession;
+ public VideoPlayer audioPlayer;public boolean isStreamingCurrentAudio=true;
+ public static class VideoPlayer {public long position=80000,duration=200000;public int state=3;
+  public long getCurrentPosition(){return position;}public long getDuration(){return duration;}public int getPlaybackState(){return state;}}
+ public static class ExoPlayer {public static final int STATE_READY=3;}
  public final java.util.Set<String> failedMusicStreams=new java.util.HashSet<>();
  public final MusicResolutionSession musicResolution;public java.util.concurrent.CountDownLatch played;
  public MediaResolutionHarness(MusicResolutionSession.Resolver resolver){musicResolution=new MusicResolutionSession(resolver,1000);}
@@ -174,7 +188,7 @@ public class MediaResolutionHarness {
  public void startMusicResolutionService(){serviceStarts++;}
  public void cleanupPlayer(boolean notify,boolean stop){cleanupPlayer(notify,stop,false,false);}
  public void cleanupPlayer(boolean notify,boolean stop,boolean a,boolean b){cancelMusicResolution();playingMessageObject=null;}
- public boolean playMessage(MessageObject m,boolean silent){started=m;if(played!=null)played.countDown();return true;}
+ public boolean playMessage(MessageObject m,boolean silent){started=m;isPaused=false;if(played!=null)played.countDown();return true;}
  public static class CastSync {public static boolean isActive(){return false;}}
 ''' + adapter.replace('TextUtils.', 'android.text.TextUtils.') + '}'
 
@@ -183,7 +197,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix='velora-music-') as tmp:
         work = Path(tmp)
         jar = work / 'json.jar'
-        jar.write_bytes(urllib.request.urlopen(URL, timeout=30).read())
+        cached_jar = os.environ.get('VELORA_TEST_JSON_JAR')
+        jar.write_bytes(Path(cached_jar).read_bytes() if cached_jar else urllib.request.urlopen(URL, timeout=30).read())
         assert hashlib.sha256(jar.read_bytes()).hexdigest() == SHA256
         sources = []
         for name, body in STUBS.items():
@@ -195,6 +210,7 @@ def main():
                         *map(str, sources), str(SOURCE / 'AudiusClient.java'),
                         str(SOURCE / 'MusicSourceResolver.java'), str(SOURCE / 'MusicWebSearcher.java'),
                         str(SOURCE / 'MusicTrackIdentity.java'), str(SOURCE / 'MusicResolutionSession.java'),
+                        str(SOURCE / 'MusicNetworkState.java'),
                         str(SOURCE / 'YouTubeMusicClient.java'), str(SOURCE / 'YouTubeMusicDataSource.java'),
                         str(SOURCE / 'wave/InnerTubeClient.java'),
                         str(ROOT / 'TMessagesProj_Modules/media/libraries/datasource/src/main/java/androidx/media3/datasource/ResolvingDataSource.java'),
@@ -223,6 +239,10 @@ public class Parse { public static void main(String[] args) throws Exception {
                    'YouTubeMusicClient.java', 'YouTubeMusicDataSource.java', 'wave/InnerTubeClient.java']]
         callers.append(ROOT / 'TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java')
         callers.append(ROOT / 'TMessagesProj/src/main/java/org/telegram/messenger/MusicPlayerService.java')
+        callers.append(ROOT / 'TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java')
+        callers.append(ROOT / 'TMessagesProj/src/main/java/org/telegram/messenger/NotificationCenter.java')
+        callers.append(SOURCE / 'MusicNetworkHelper.java')
+        callers.append(SOURCE / 'MusicNetworkState.java')
         callers.append(SOURCE / 'MusicResolutionSession.java')
         callers.append(SOURCE / 'MusicTrackIdentity.java')
         callers.append(ROOT / 'TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java')

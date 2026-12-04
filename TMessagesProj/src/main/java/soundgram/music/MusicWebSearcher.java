@@ -1369,67 +1369,7 @@ public class MusicWebSearcher {
     }
 
     public static String fetchHtml(String urlString) throws Exception {
-        try {
-            return fetchHtmlInternal(urlString);
-        } catch (javax.net.ssl.SSLException e) {
-            // Certificate and hostname failures must never weaken TLS verification.
-            throw e;
-        } catch (java.net.SocketTimeoutException | java.net.SocketException e) {
-            return fetchHtmlDirect(urlString);
-        } catch (java.net.UnknownHostException e) {
-            try {
-                return fetchHtmlViaSystemProxy(urlString);
-            } catch (Exception retryError) {
-                return fetchHtmlDirect(urlString);
-            }
-        }
-    }
-
-    /** Прямое соединение через MusicNetworkHelper */
-    private static String fetchHtmlDirect(String urlString) throws Exception {
-        URL url = new URL(urlString);
-        HttpURLConnection conn = MusicNetworkHelper.openConnection(url);
-        applyStandardHeaders(conn);
-        conn.setConnectTimeout(12000);
-        conn.setReadTimeout(12000);
-        conn.setInstanceFollowRedirects(true);
-        int code = conn.getResponseCode();
-        if (code == 200 || code == 201 || code == 202) {
-            java.io.InputStream raw = conn.getInputStream();
-            String encoding = conn.getContentEncoding();
-            java.io.InputStream is = "gzip".equalsIgnoreCase(encoding)
-                    ? new java.util.zip.GZIPInputStream(raw) : new BufferedInputStream(raw);
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            byte[] b = new byte[8192]; int len;
-            while ((len = is.read(b)) != -1) bos.write(b, 0, len);
-            is.close();
-            return bos.toString("UTF-8");
-        }
-        return "";
-    }
-
-    /**
-     * Фоллбек: запрос через MusicNetworkHelper.
-     */
-    private static String fetchHtmlViaSystemProxy(String urlString) throws Exception {
-        URL url = new URL(urlString);
-        HttpURLConnection conn = MusicNetworkHelper.openConnection(url);
-        applyStandardHeaders(conn);
-        conn.setConnectTimeout(12000);
-        conn.setReadTimeout(12000);
-        conn.setInstanceFollowRedirects(true);
-
-        int code = conn.getResponseCode();
-        if (code == 200 || code == 201) {
-            java.io.InputStream is = conn.getInputStream();
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            byte[] b = new byte[8192];
-            int len;
-            while ((len = is.read(b)) != -1) bos.write(b, 0, len);
-            is.close();
-            return bos.toString("UTF-8");
-        }
-        return "";
+        return fetchHtmlInternal(urlString);
     }
 
     private static void applyStandardHeaders(HttpURLConnection conn) {
@@ -1460,35 +1400,43 @@ public class MusicWebSearcher {
 
     private static String fetchHtmlInternal(String urlString) throws Exception {
         URL url = new URL(urlString);
-        HttpURLConnection conn = MusicNetworkHelper.openConnection(url);
-
-        applyStandardHeaders(conn);
-        conn.setConnectTimeout(15000);
-        conn.setReadTimeout(15000);
-        conn.setInstanceFollowRedirects(true);
-
-        int responseCode = conn.getResponseCode();
-        if (responseCode == 200 || responseCode == 201 || responseCode == 202) {
+        long epoch = MusicNetworkState.epoch();
+        HttpURLConnection conn = null;
+        try {
+            MusicNetworkState.requireAvailable(url.getHost());
+            if (Thread.currentThread().isInterrupted()) return "";
+            conn = MusicNetworkHelper.openConnection(url);
+            applyStandardHeaders(conn);
+            conn.setConnectTimeout(5000);
+            conn.setReadTimeout(5000);
+            conn.setInstanceFollowRedirects(true);
+            int code = conn.getResponseCode();
+            if (code < 200 || code > 202) {
+                MusicNetworkState.response(url.getHost(), code, epoch);
+                return "";
+            }
             String finalUrl = conn.getURL() != null ? conn.getURL().toString() : "";
-            if (urlString.contains("/artist/") && !finalUrl.contains("/artist/")) {
-                return "";
-            }
-            if (urlString.contains("/album/") && !finalUrl.contains("/album/")) {
-                return "";
-            }
-            // Автоматическая распаковка gzip если сервер вернул его
+            if (urlString.contains("/artist/") && !finalUrl.contains("/artist/")) return "";
+            if (urlString.contains("/album/") && !finalUrl.contains("/album/")) return "";
             java.io.InputStream raw = conn.getInputStream();
-            String encoding = conn.getContentEncoding();
-            java.io.InputStream is = "gzip".equalsIgnoreCase(encoding)
+            try (java.io.InputStream input = "gzip".equalsIgnoreCase(conn.getContentEncoding())
                     ? new java.util.zip.GZIPInputStream(raw) : new BufferedInputStream(raw);
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            byte[] b = new byte[8192];
-            int len;
-            while ((len = is.read(b)) != -1) bos.write(b, 0, len);
-            is.close();
-            return bos.toString("UTF-8");
-        }
-        return "";
+                 ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                long deadline = System.nanoTime() + 12_000_000_000L;
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    if (Thread.currentThread().isInterrupted() || epoch != MusicNetworkState.epoch()
+                            || System.nanoTime() > deadline) return "";
+                    output.write(buffer, 0, count);
+                }
+                MusicNetworkState.response(url.getHost(), code, epoch);
+                return epoch == MusicNetworkState.epoch() ? output.toString("UTF-8") : "";
+            }
+        } catch (Exception e) {
+            MusicNetworkState.failure(url.getHost(), e, epoch);
+            throw e;
+        } finally { if (conn != null) conn.disconnect(); }
     }
     public static String transliteratePublic(String input) {
         return transliterate(input);

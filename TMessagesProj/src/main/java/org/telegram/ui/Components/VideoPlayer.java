@@ -103,8 +103,6 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.security.SecureRandom;
-import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -113,10 +111,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLSocketFactory;
-import javax.net.ssl.TrustManager;
-import javax.net.ssl.X509TrustManager;
 
 
 
@@ -215,29 +209,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
         this(true, false);
     }
 
-    // ==========================================
-    // VPN FIX: SSL-tolerant DataSource factory
-    // ==========================================
-    private static SSLSocketFactory vpnSslSocketFactory;
-    private static X509TrustManager vpnTrustManager;
-
-    private static void ensureVpnSsl() {
-        if (vpnSslSocketFactory != null) return;
-        try {
-            vpnTrustManager = new X509TrustManager() {
-                public void checkClientTrusted(X509Certificate[] chain, String authType) {}
-                public void checkServerTrusted(X509Certificate[] chain, String authType) {}
-                public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
-            };
-            SSLContext sc = SSLContext.getInstance("TLS");
-            sc.init(null, new TrustManager[]{vpnTrustManager}, new SecureRandom());
-            vpnSslSocketFactory = sc.getSocketFactory();
-        } catch (Exception e) {
-            FileLog.e("VideoPlayer VPN SSL init: " + e);
-        }
-    }
     private static DataSource.Factory createVpnAwareDataSourceFactory(String userAgent, Uri uri) {
-        ensureVpnSsl();
         soundgram.music.MusicNetworkHelper.init();
         // ИСПРАВЛЕНИЕ: СТРОГО ЕДИНЫЙ USER-AGENT как в MusicWebSearcher для обхода защиты Cloudflare/Hitmos
         String unifiedUserAgent = "Mozilla/5.0 (Android 14; Mobile; rv:124.0) Gecko/124.0 Firefox/124.0";
@@ -262,13 +234,6 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
         headers.put("Icy-MetaData", "1");
         httpFactory.setDefaultRequestProperties(headers);
 
-        // Обходим TLS-проблемы при перехвате трафика VPN'ом (для зеркал с нестандартными сертификатами)
-        if (vpnSslSocketFactory != null) {
-            try {
-                javax.net.ssl.HttpsURLConnection.setDefaultSSLSocketFactory(vpnSslSocketFactory);
-                javax.net.ssl.HttpsURLConnection.setDefaultHostnameVerifier((hostname, session) -> true);
-            } catch (Exception ignore) {}
-        }
         return new androidx.media3.datasource.DefaultDataSource.Factory(
                 ApplicationLoader.applicationContext, httpFactory);
     }

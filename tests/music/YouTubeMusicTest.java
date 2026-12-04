@@ -126,6 +126,7 @@ public final class YouTubeMusicTest {
         check(!MusicNetworkHelper.requestHeaders.containsKey("Cookie"));
         check(MusicNetworkHelper.requestHeaders.get("User-Agent").get(0).equals(InnerTubeClient.AUDIO_USER_AGENT));
         for (int code : new int[]{401,403,404,429,500}) {
+            MusicNetworkState.update("independent-http-status-" + code, true);
             MusicNetworkHelper.youtubeCode = code;
             check(InnerTubeClient.requestAudioPlayer(ID).isEmpty());
         }
@@ -133,6 +134,7 @@ public final class YouTubeMusicTest {
         MusicNetworkHelper.fail = true;
         check(InnerTubeClient.requestAudioPlayer(ID).isEmpty());
         MusicNetworkHelper.fail = false;
+        MusicNetworkState.update("restored-source-fixture", true);
         InnerTubeClient.RawTrack candidate = new InnerTubeClient.RawTrack(ID, "Song", "Artist", 200);
         MusicWebSearcher.WebTrack track = MusicSourceResolver.resolveYouTubeCandidate(candidate);
         check(track != null && track.downloadUrl.equals(ref));

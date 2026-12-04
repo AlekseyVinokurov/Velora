@@ -15,15 +15,20 @@ public final class MusicResolutionSession {
         public final String artist, title, reference;
         public final int duration;
         public final Set<String> excluded;
-        public final boolean refreshYouTube;
+        public final boolean refreshYouTube, retryReference;
         public Request(String artist, String title, int duration, String reference,
                        Set<String> excluded, boolean refreshYouTube) {
+            this(artist, title, duration, reference, excluded, refreshYouTube, false);
+        }
+        public Request(String artist, String title, int duration, String reference,
+                       Set<String> excluded, boolean refreshYouTube, boolean retryReference) {
             this.artist = artist;
             this.title = title;
             this.duration = duration;
             this.reference = reference;
             this.excluded = Collections.unmodifiableSet(new HashSet<>(excluded));
             this.refreshYouTube = refreshYouTube;
+            this.retryReference = retryReference;
         }
     }
     public static final class Result {
@@ -55,6 +60,7 @@ public final class MusicResolutionSession {
 
     private static final class Ticket {
         final AtomicBoolean done = new AtomicBoolean();
+        final long networkEpoch = MusicNetworkState.epoch();
         volatile Future<?> task, deadline;
         void cancel() {
             done.set(true);
@@ -73,6 +79,7 @@ public final class MusicResolutionSession {
         cancel();
         Ticket ticket = current = new Ticket();
         ticket.deadline = timer.schedule(() -> {
+            if (ticket.networkEpoch != MusicNetworkState.epoch()) { ticket.cancel(); return; }
             if (!ticket.done.compareAndSet(false, true)) return;
             if (ticket.task != null) ticket.task.cancel(true);
             callback.accept(new Result(Status.TIMEOUT, null));
@@ -80,8 +87,10 @@ public final class MusicResolutionSession {
         try {
             ticket.task = workers.submit(() -> {
                 MusicWebSearcher.WebTrack track;
-                try { track = resolver.resolve(request, () -> ticket.done.get() || Thread.currentThread().isInterrupted()); }
+                try { track = resolver.resolve(request, () -> ticket.done.get() || ticket.networkEpoch != MusicNetworkState.epoch()
+                        || Thread.currentThread().isInterrupted()); }
                 catch (RuntimeException e) { track = null; }
+                if (ticket.networkEpoch != MusicNetworkState.epoch()) { ticket.cancel(); return; }
                 if (!ticket.done.compareAndSet(false, true)) return;
                 ticket.deadline.cancel(false);
                 callback.accept(new Result(track == null ? Status.UNAVAILABLE : Status.READY, track));

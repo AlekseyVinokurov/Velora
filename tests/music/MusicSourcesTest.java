@@ -75,6 +75,7 @@ public class MusicSourcesTest {
         check(MusicNetworkHelper.requested.getQuery().contains("Artist+%2B+Song"));
         check(MusicNetworkHelper.disconnected);
         for (int code : new int[]{401,403,404,429,500}) {
+            MusicNetworkState.update("independent-http-status-" + code, true);
             MusicNetworkHelper.code = code;
             check(AudiusClient.search("Artist", 1).isEmpty());
             check(MusicNetworkHelper.disconnected);

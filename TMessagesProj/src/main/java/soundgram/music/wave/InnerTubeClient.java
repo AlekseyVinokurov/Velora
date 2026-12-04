@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import soundgram.music.MusicNetworkHelper;
+import soundgram.music.MusicNetworkState;
 
 public final class InnerTubeClient {
 
@@ -78,14 +79,15 @@ public final class InnerTubeClient {
             "https://api.piped.private.coffee",
             "https://pipedapi.ducks.party"
     };
-    private static volatile long sLastDirectFailTime = 0;
-    private static final long DIRECT_RETRY_INTERVAL = 15 * 60 * 1000L; // 15 min
 
     private static String post(String endpoint, String jsonBody, AtomicBoolean cancelFlag) {
         if (cancelFlag != null && cancelFlag.get()) return "";
+        long epoch = MusicNetworkState.epoch();
+        HttpURLConnection conn = null;
         try {
+            MusicNetworkState.requireAvailable("music.youtube.com");
             URL url = new URL(BASE_URL + endpoint);
-            HttpURLConnection conn = MusicNetworkHelper.openConnection(url);
+            conn = MusicNetworkHelper.openConnection(url);
 
             conn.setRequestMethod("POST");
             conn.setDoOutput(true);
@@ -108,27 +110,35 @@ public final class InnerTubeClient {
 
             int code = conn.getResponseCode();
             if (code / 100 != 2) {
+                MusicNetworkState.response("music.youtube.com", code, epoch);
                 FileLog.w(TAG + " " + endpoint + " returned HTTP " + code);
                 return "";
             }
 
+            long deadline = System.nanoTime() + 10_000_000_000L;
             try (InputStream is = conn.getInputStream();
                  ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
                 byte[] buf = new byte[8192];
                 int len;
                 while ((len = is.read(buf)) != -1) {
-                    if (cancelFlag != null && cancelFlag.get()) return "";
+                    if (Thread.currentThread().isInterrupted() || epoch != MusicNetworkState.epoch()
+                            || cancelFlag != null && cancelFlag.get()) return "";
+                    if (System.nanoTime() > deadline) throw new java.net.SocketTimeoutException("Music metadata deadline exceeded");
+                    if (bos.size() + len > 2 * 1024 * 1024) return "";
                     bos.write(buf, 0, len);
                 }
-                return bos.toString("UTF-8");
+                MusicNetworkState.response("music.youtube.com", code, epoch);
+                return epoch == MusicNetworkState.epoch() ? bos.toString("UTF-8") : "";
             }
         } catch (Exception e) {
+            MusicNetworkState.failure("music.youtube.com", e, epoch);
             FileLog.w(TAG + " post " + endpoint + " error: " + e.getMessage());
             return "";
-        }
+        } finally { if (conn != null) conn.disconnect(); }
     }
 
-    // Direct-only playback subset. Profile parameters were checked against InnerTubeX
+    // Anonymous playback subset; transport follows MusicNetworkHelper routing.
+    // Profile parameters were checked against InnerTubeX
     // e4fb0003ce092beb71f3de464c661bf9f3f54c7f (YouTubeClient.ANDROID_VR_NO_AUTH).
     // No extractor/cipher implementation is copied; no cookies or attestation are requested.
     public static final String AUDIO_USER_AGENT = "com.google.android.apps.youtube.vr.oculus/1.61.48 "
@@ -163,7 +173,10 @@ public final class InnerTubeClient {
     private static String postPlaybackRequest(String endpoint, JSONObject body, String clientId,
                                                String clientVersion, String userAgent) {
         HttpURLConnection connection = null;
+        long epoch = MusicNetworkState.epoch();
         try {
+            MusicNetworkState.requireAvailable("music.youtube.com");
+            if (Thread.currentThread().isInterrupted()) return "";
             connection = MusicNetworkHelper.openConnection(new URL(BASE_URL + endpoint));
             connection.setRequestMethod("POST");
             connection.setDoOutput(true);
@@ -180,18 +193,28 @@ public final class InnerTubeClient {
             connection.setFixedLengthStreamingMode(bytes.length);
             long deadline = System.nanoTime() + 3_000_000_000L;
             try (OutputStream output = connection.getOutputStream()) { output.write(bytes); }
-            if (connection.getResponseCode() != 200) return "";
+            int status = connection.getResponseCode();
+            if (status != 200) {
+                MusicNetworkState.response("music.youtube.com", status, epoch);
+                return "";
+            }
             try (InputStream input = connection.getInputStream();
                  ByteArrayOutputStream output = new ByteArrayOutputStream()) {
                 byte[] buffer = new byte[4096];
                 int count;
                 while ((count = input.read(buffer)) != -1) {
-                    if (System.nanoTime() > deadline || output.size() + count > 1024 * 1024) return "";
+                    if (Thread.currentThread().isInterrupted() || epoch != MusicNetworkState.epoch()
+                            || System.nanoTime() > deadline || output.size() + count > 1024 * 1024) return "";
                     output.write(buffer, 0, count);
                 }
-                return new String(output.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+                MusicNetworkState.response("music.youtube.com", status, epoch);
+                return epoch == MusicNetworkState.epoch()
+                        ? new String(output.toByteArray(), java.nio.charset.StandardCharsets.UTF_8) : "";
             }
-        } catch (Exception ignored) { return ""; }
+        } catch (Exception error) {
+            MusicNetworkState.failure("music.youtube.com", error, epoch);
+            return "";
+        }
         finally { if (connection != null) connection.disconnect(); }
     }
 
@@ -199,9 +222,12 @@ public final class InnerTubeClient {
         if (cancelFlag != null && cancelFlag.get()) return "";
         for (String base : RELAY_BASES) {
             if (cancelFlag != null && cancelFlag.get()) return "";
+            long epoch = MusicNetworkState.epoch();
+            HttpURLConnection conn = null;
+            String host = java.net.URI.create(base).getHost();
             try {
-                URL url = new URL(base + path);
-                HttpURLConnection conn = MusicNetworkHelper.openConnection(url);
+                MusicNetworkState.requireAvailable(host);
+                conn = MusicNetworkHelper.openConnection(new URL(base + path));
                 conn.setRequestMethod("GET");
                 conn.setConnectTimeout(4000);
                 conn.setReadTimeout(6000);
@@ -209,21 +235,28 @@ public final class InnerTubeClient {
                         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36");
 
                 int code = conn.getResponseCode();
+                if (code != 200) MusicNetworkState.response(host, code, epoch);
                 if (code == 200) {
+                    long deadline = System.nanoTime() + 10_000_000_000L;
                     try (InputStream is = conn.getInputStream();
                          ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
                         byte[] buf = new byte[8192];
                         int len;
                         while ((len = is.read(buf)) != -1) {
-                            if (cancelFlag != null && cancelFlag.get()) return "";
+                            if (Thread.currentThread().isInterrupted() || epoch != MusicNetworkState.epoch()
+                                    || cancelFlag != null && cancelFlag.get()) return "";
+                            if (System.nanoTime() > deadline) throw new java.net.SocketTimeoutException("Music relay deadline exceeded");
+                            if (bos.size() + len > 2 * 1024 * 1024) return "";
                             bos.write(buf, 0, len);
                         }
-                        return bos.toString("UTF-8");
+                        MusicNetworkState.response(host, code, epoch);
+                        return epoch == MusicNetworkState.epoch() ? bos.toString("UTF-8") : "";
                     }
                 }
             } catch (Exception e) {
+                MusicNetworkState.failure(host, e, epoch);
                 FileLog.w(TAG + " relay " + base + path + " error: " + e.getMessage());
-            }
+            } finally { if (conn != null) conn.disconnect(); }
         }
         return "";
     }
@@ -321,40 +354,35 @@ public final class InnerTubeClient {
      */
     public static NextResult fetchRadioBatch(String videoId, String continuationToken, AtomicBoolean cancelFlag) {
         try {
-            boolean shouldTryDirect = (System.currentTimeMillis() - sLastDirectFailTime) > DIRECT_RETRY_INTERVAL;
-            if (shouldTryDirect) {
-                JSONObject body = new JSONObject();
-                body.put("context", buildContext());
+            JSONObject body = new JSONObject();
+            body.put("context", buildContext());
 
-                if (continuationToken != null && !continuationToken.isEmpty()) {
-                    body.put("continuation", continuationToken);
-                } else if (videoId != null && !videoId.isEmpty()) {
-                    body.put("videoId", videoId);
-                    body.put("playlistId", "RDAMVM" + videoId);
-                    body.put("isAudioOnly", true);
-                } else {
-                    return new NextResult(null, null);
+            if (continuationToken != null && !continuationToken.isEmpty()) {
+                body.put("continuation", continuationToken);
+            } else if (videoId != null && !videoId.isEmpty()) {
+                body.put("videoId", videoId);
+                body.put("playlistId", "RDAMVM" + videoId);
+                body.put("isAudioOnly", true);
+            } else {
+                return new NextResult(null, null);
+            }
+
+            String resp = post("next", body.toString(), cancelFlag);
+            if (!resp.isEmpty()) {
+                JSONObject json = new JSONObject(resp);
+                List<RawTrack> tracks = new ArrayList<>();
+                collectPanelVideos(json, tracks);
+                if (tracks.isEmpty()) {
+                    collectSearchSongs(json, tracks, 25);
                 }
-
-                String resp = post("next", body.toString(), cancelFlag);
-                if (!resp.isEmpty()) {
-                    JSONObject json = new JSONObject(resp);
-                    List<RawTrack> tracks = new ArrayList<>();
-                    collectPanelVideos(json, tracks);
-                    if (tracks.isEmpty()) {
-                        collectSearchSongs(json, tracks, 25);
-                    }
-                    String nextContinuation = findContinuationToken(json);
-                    if (!tracks.isEmpty()) {
-                        return new NextResult(tracks, nextContinuation);
-                    }
-                } else {
-                    sLastDirectFailTime = System.currentTimeMillis();
+                String nextContinuation = findContinuationToken(json);
+                if (!tracks.isEmpty()) {
+                    return new NextResult(tracks, nextContinuation);
                 }
             }
+
         } catch (Exception e) {
             FileLog.e(TAG + " fetchRadioBatch direct error: " + e);
-            sLastDirectFailTime = System.currentTimeMillis();
         }
 
         if (videoId != null && !videoId.isEmpty()) {
@@ -370,41 +398,36 @@ public final class InnerTubeClient {
         List<RawTrack> results = new ArrayList<>();
         if (query == null || query.trim().isEmpty()) return results;
         try {
-            boolean shouldTryDirect = (System.currentTimeMillis() - sLastDirectFailTime) > DIRECT_RETRY_INTERVAL;
-            if (shouldTryDirect) {
-                JSONObject body = new JSONObject();
-                body.put("context", buildContext());
-                body.put("query", query.trim());
-                // Songs filter params for music.youtube.com (Треки)
-                body.put("params", "EgWKAQIIAWoSEAUQAxAJEAQQChAQEBUQDhAR");
+            JSONObject body = new JSONObject();
+            body.put("context", buildContext());
+            body.put("query", query.trim());
+            // Songs filter params for music.youtube.com (Треки)
+            body.put("params", "EgWKAQIIAWoSEAUQAxAJEAQQChAQEBUQDhAR");
 
-                String resp = post("search", body.toString(), cancelFlag);
-                if (resp.isEmpty()) {
-                    // Fallback without songs filter
-                    body.remove("params");
-                    resp = post("search", body.toString(), cancelFlag);
-                }
-                if (!resp.isEmpty()) {
-                    JSONObject json = new JSONObject(resp);
-                    collectSearchSongs(json, results, limit);
-                }
-                if (results.isEmpty() && body.has("params")) {
-                    body.remove("params");
-                    String respNoParams = post("search", body.toString(), cancelFlag);
-                    if (!respNoParams.isEmpty()) {
-                        JSONObject jsonNoParams = new JSONObject(respNoParams);
-                        collectSearchSongs(jsonNoParams, results, limit);
-                    }
-                }
-                if (!results.isEmpty()) {
-                    return results;
-                } else {
-                    sLastDirectFailTime = System.currentTimeMillis();
+            String resp = post("search", body.toString(), cancelFlag);
+            if (resp.isEmpty()) {
+                // Fallback without songs filter
+                body.remove("params");
+                resp = post("search", body.toString(), cancelFlag);
+            }
+            if (!resp.isEmpty()) {
+                JSONObject json = new JSONObject(resp);
+                collectSearchSongs(json, results, limit);
+            }
+            if (results.isEmpty() && body.has("params")) {
+                body.remove("params");
+                String respNoParams = post("search", body.toString(), cancelFlag);
+                if (!respNoParams.isEmpty()) {
+                    JSONObject jsonNoParams = new JSONObject(respNoParams);
+                    collectSearchSongs(jsonNoParams, results, limit);
                 }
             }
+            if (!results.isEmpty()) {
+                return results;
+            }
+
         } catch (Exception e) {
             FileLog.e(TAG + " searchSongs direct error: " + e);
-            sLastDirectFailTime = System.currentTimeMillis();
         }
         return searchSongsViaRelay(query, limit, cancelFlag);
     }

@@ -235,6 +235,7 @@ public class ApplicationLoader extends Application {
 
                     }
 
+                    soundgram.music.MusicNetworkHelper.onNetworkChanged();
                     boolean isSlow = isConnectionSlow() || app.nimarkogram.messenger.NimarkoConfig.slowNetworkMode;
                     for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                         ConnectionsManager.getInstance(a).checkConnection();
@@ -601,11 +602,27 @@ public class ApplicationLoader extends Application {
                             @Override
                             public void onAvailable(@NonNull Network network) {
                                 lastKnownNetworkType = -1;
+                                soundgram.music.MusicNetworkHelper.onNetworkChanged();
                             }
 
                             @Override
                             public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities networkCapabilities) {
                                 lastKnownNetworkType = -1;
+                                soundgram.music.MusicNetworkHelper.onNetworkChanged();
+                            }
+                            @Override
+                            public void onLost(@NonNull Network network) {
+                                soundgram.music.MusicNetworkHelper.onNetworkChanged();
+                            }
+
+                            @Override
+                            public void onBlockedStatusChanged(@NonNull Network network, boolean blocked) {
+                                soundgram.music.MusicNetworkHelper.onNetworkBlocked(network, blocked);
+                            }
+
+                            @Override
+                            public void onLinkPropertiesChanged(@NonNull Network network, @NonNull android.net.LinkProperties properties) {
+                                soundgram.music.MusicNetworkHelper.onNetworkChanged();
                             }
                         };
                         connectivityManager.registerDefaultNetworkCallback(networkCallback);

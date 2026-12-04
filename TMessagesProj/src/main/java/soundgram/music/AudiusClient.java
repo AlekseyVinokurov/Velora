@@ -42,7 +42,10 @@ public final class AudiusClient {
             return new ArrayList<>();
         }
         HttpURLConnection connection = null;
+        long epoch = MusicNetworkState.epoch();
         try {
+            MusicNetworkState.requireAvailable("api.audius.co");
+            if (Thread.currentThread().isInterrupted()) return new ArrayList<>();
             String encoded = URLEncoder.encode(query.trim(), "UTF-8");
             URL url = new URL(BASE + "tracks/search?app_name=Velora&query=" + encoded
                     + "&limit=" + LIMIT + "&offset=" + ((page - 1) * LIMIT));
@@ -54,20 +57,28 @@ public final class AudiusClient {
             // No retry/authentication workaround on 401/403/429 or server errors.
             connection.setInstanceFollowRedirects(false);
             long deadline = System.nanoTime() + 3_000_000_000L;
-            if (connection.getResponseCode() != 200) return new ArrayList<>();
+            int status = connection.getResponseCode();
+            if (status != 200) {
+                MusicNetworkState.response("api.audius.co", status, epoch);
+                return new ArrayList<>();
+            }
             try (InputStream input = connection.getInputStream();
                  ByteArrayOutputStream output = new ByteArrayOutputStream()) {
                 byte[] buffer = new byte[4096];
                 int count;
                 while ((count = input.read(buffer)) != -1) {
-                    if (System.nanoTime() > deadline || output.size() + count > MAX_RESPONSE_BYTES) {
+                    if (Thread.currentThread().isInterrupted() || epoch != MusicNetworkState.epoch()
+                            || System.nanoTime() > deadline || output.size() + count > MAX_RESPONSE_BYTES) {
                         return new ArrayList<>();
                     }
                     output.write(buffer, 0, count);
                 }
-                return parseSearch(new String(output.toByteArray(), StandardCharsets.UTF_8));
+                MusicNetworkState.response("api.audius.co", status, epoch);
+                return epoch == MusicNetworkState.epoch()
+                        ? parseSearch(new String(output.toByteArray(), StandardCharsets.UTF_8)) : new ArrayList<>();
             }
-        } catch (Exception ignored) {
+        } catch (Exception error) {
+            MusicNetworkState.failure("api.audius.co", error, epoch);
             // A source failure is isolated from the existing catalog.
             return new ArrayList<>();
         } finally {
