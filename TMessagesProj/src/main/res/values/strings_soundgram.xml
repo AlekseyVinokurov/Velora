@@ -405,4 +405,23 @@
     <string name="sg_public_library_unpin_warning">Unpinning this track will make your music library private.</string>
     <string name="sg_public_library_keep_public">Keep Public</string>
     <string name="sg_public_library_ok">OK</string>
+    <string name="sg_home_tab">Home</string>
+    <string name="sg_home_title">Music for you</string>
+    <string name="sg_home_search">Search music</string>
+    <string name="sg_home_wave">MY WAVE</string>
+    <string name="sg_home_recent">Recently played</string>
+    <string name="sg_home_recommendations">Picked for you</string>
+    <string name="sg_home_releases">New releases · Deezer</string>
+    <string name="sg_home_popular">Popular · Deezer</string>
+    <string name="sg_home_albums">Albums</string>
+    <string name="sg_home_artists">Artists</string>
+    <string name="sg_home_playlists">Playlists</string>
+    <string name="sg_home_refresh">Refresh selections</string>
+    <string name="sg_home_loading">Loading…</string>
+    <string name="sg_home_retry">Could not load. Tap to retry.</string>
+    <string name="sg_home_empty_recent">Play some music to see your listening history here.</string>
+    <string name="sg_home_empty_recommendations">Recommendations appear when listening history and matching tracks are available.</string>
+    <string name="sg_home_resolving">Finding an audio stream…</string>
+    <string name="sg_home_unavailable">This track is currently unavailable. Try another track.</string>
+    <string name="sg_home_tune">Tune wave</string>
 </resources>

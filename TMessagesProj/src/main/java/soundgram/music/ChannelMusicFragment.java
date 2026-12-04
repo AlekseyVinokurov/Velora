@@ -427,6 +427,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     private RecyclerListView artistRecyclerView;
     private ArtistAdapter artistAdapter;
     private SwipeRefreshLayout swipeRefreshLayout; // ИСПРАВЛЕНИЕ: Сделать переменную глобальной
+    private MusicHomeView musicHome;
+    private final Runnable homeHistoryRefresh = () -> { if (musicHome != null) musicHome.refreshLocal(); };
+    private long musicHomeUserId;
+    private boolean musicHomeActive;
+    private int homePlaybackRequest;
+    private java.util.concurrent.ExecutorService homePlaybackWorker;
+    private java.util.concurrent.Future<?> homePlaybackTask;
     private RecyclerListView listView;
     private RecyclerListView savedAlbumsListView; // Albums grid page
     private TextView albumsHeaderCount;
@@ -447,6 +454,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
     private LinearLayout headerContainer;
 
+    private int searchReturnPage = 1;
+    private TextView homeArtistSearchChip;
     private EditText searchField;
     private ImageView searchBackBtn;
     private ImageView searchIconBtn;
@@ -688,6 +697,12 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
+        musicHomeActive = false;
+        homePlaybackRequest++;
+        if (homePlaybackTask != null) homePlaybackTask.cancel(true);
+        if (homePlaybackWorker != null) homePlaybackWorker.shutdownNow();
+        AndroidUtilities.cancelRunOnUIThread(homeHistoryRefresh);
+        if (musicHome != null) musicHome.dispose();
         AndroidUtilities.cancelRunOnUIThread(waveStatusUpdater);
         waveLiveText = null;
         playWaveBtn = null;
@@ -734,6 +749,9 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     @Override
     public void onPause() {
         super.onPause();
+        musicHomeActive = false;
+        homePlaybackRequest++;
+        if (homePlaybackTask != null) homePlaybackTask.cancel(true);
         if (waveWidget != null) {
             waveWidget.onPause();
             setSphereVisible(false);
@@ -743,6 +761,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     @Override
     public void onResume() {
         super.onResume();
+        musicHomeActive = true;
+        if (musicHome != null && !isForeignLibrary) musicHome.refresh(false);
         checkOrCreateMusicChannel();
         checkImportBannerState();
         if (waveWidget != null) {
@@ -979,19 +999,12 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     }
     private FrameLayout createWavePage(Context context) {
         SmartRadioEngine.restoreSettings(currentAccount);
-        FrameLayout root = new FrameLayout(context);
-        root.setLayoutParams(new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
-
-        android.widget.ScrollView scrollView = new android.widget.ScrollView(context);
-        scrollView.setVerticalScrollBarEnabled(false);
-        scrollView.setFillViewport(true);
-
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setGravity(Gravity.CENTER_HORIZONTAL);
-        content.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(16), AndroidUtilities.dp(20), AndroidUtilities.dp(140));
+        content.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(16), AndroidUtilities.dp(20), AndroidUtilities.dp(8));
+        content.setLayoutParams(new RecyclerView.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        addHomeActions(context, content);
 
         android.graphics.Typeface monoTf = AndroidUtilities.getTypeface("fonts/rmono.ttf");
         if (monoTf == null) monoTf = android.graphics.Typeface.MONOSPACE;
@@ -1009,7 +1022,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         redDot.setBackground(dotBg);
         studioBadge.addView(redDot, LayoutHelper.createLinear(7, 7, 0, 0, 8, 0));
         TextView badgeText = new TextView(context);
-        badgeText.setText("ПОТОКОВАЯ ВОЛНА · STEREO");
+        badgeText.setText(getString(R.string.sg_home_wave));
         badgeText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10);
         badgeText.setTypeface(monoTf);
         badgeText.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
@@ -1025,7 +1038,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         TextView genreTitle = new TextView(context);
         waveGenreTitle = genreTitle;
         genreTitle.setText(SmartRadioEngine.currentConfig.query);
-        genreTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 44);
+        genreTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 28);
         genreTitle.setTypeface(titleTf);
         genreTitle.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_TEXT);
         topGenreRow.addView(genreTitle, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
@@ -1041,18 +1054,22 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         content.addView(topGenreRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 2));
 
         TextView statusCaption = new TextView(context);
+        LinearLayout tuningControls = new LinearLayout(context);
+        tuningControls.setOrientation(LinearLayout.VERTICAL);
+        tuningControls.setVisibility(View.GONE);
+        content.addView(tuningControls, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         statusCaption.setText("тяните шкалу, чтобы сменить жанр");
         statusCaption.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
         statusCaption.setTypeface(monoTf);
         statusCaption.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
         statusCaption.setGravity(Gravity.LEFT);
-        content.addView(statusCaption, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 16));
+        tuningControls.addView(statusCaption, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 16));
 
         // 2. Analog radio genre tuning scale
         soundgram.ui.RadioGenreScaleView scaleView = new soundgram.ui.RadioGenreScaleView(context);
         waveGenreScale = scaleView;
         scaleView.setSelectedGenre(SmartRadioEngine.currentConfig.query);
-        content.addView(scaleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 68, 0, 0, 0, 18));
+        tuningControls.addView(scaleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 68, 0, 0, 0, 18));
 
         final float[] FREQUENCIES = {
                 88.1f, 89.5f, 90.3f, 91.0f, 91.8f, 92.4f, 94.1f, 95.8f, 96.5f, 97.3f,
@@ -1085,7 +1102,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         // 3. Audio waveform visualizer (bars in accent lime) that directly controls the mood
         soundgram.ui.RadioWaveProgressView waveBars = new soundgram.ui.RadioWaveProgressView(context);
         waveBars.setProgress(SmartRadioEngine.currentConfig.moodProgress);
-        content.addView(waveBars, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 46, 0, 4, 0, 8));
+        tuningControls.addView(waveBars, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 46, 0, 4, 0, 8));
 
         // 4. Mood labels row directly controlled by waveform visualizer
         LinearLayout moodLabelsRow = new LinearLayout(context);
@@ -1114,7 +1131,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         moodRight.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
         moodLabelsRow.addView(moodRight, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
-        content.addView(moodLabelsRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 24));
+        tuningControls.addView(moodLabelsRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 24));
 
         waveBars.setOnSeekListener((progress, isFinal) -> {
             int p = (int) (progress * 100);
@@ -1183,12 +1200,165 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             }
         });
 
-        content.addView(liveBtnContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52, 18, 0, 18, 0));
+        content.addView(liveBtnContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52, 0, 0, 0, 0));
+        content.addView(homeAction(context, getString(R.string.sg_home_tune), () ->
+                tuningControls.setVisibility(tuningControls.getVisibility() == View.GONE ? View.VISIBLE : View.GONE)),
+                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, 0, 6, 0, 0));
 
-        scrollView.addView(content);
-        root.addView(scrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        HorizontalScrollView genres = new NestedHorizontalScrollView(context);
+        genres.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = new LinearLayout(context);
+        for (String genre : soundgram.ui.RadioGenreScaleView.GENRES) {
+            TextView chip = homeAction(context, genre, () -> applyWaveGenre(context, genre));
+            chips.addView(chip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 44, 0, 6, 8, 0));
+        }
+        genres.addView(chips);
+        content.addView(genres, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 56));
 
-        return root;
+        if (isForeignLibrary) {
+            FrameLayout root = new FrameLayout(context);
+            ScrollView scroll = new ScrollView(context);
+            scroll.addView(content);
+            root.addView(scroll, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+            return root;
+        }
+        musicHomeUserId = UserConfig.getInstance(currentAccount).getClientUserId();
+        musicHome = new MusicHomeView(context, content, currentAccount, musicHomeUserId,
+                new MusicHomeRepository(musicHomeUserId, getUserStorageDir(currentAccount),
+                        PlaylistSyncManager.getPlaylistsDir(currentAccount)), this::openHomeItem);
+        return musicHome;
+    }
+
+    private TextView homeAction(Context context, String title, Runnable action) {
+        TextView button = new TextView(context);
+        button.setText(title);
+        button.setTextSize(14);
+        button.setTextColor(SoundGramDesignTokens.COLOR_TEXT);
+        button.setGravity(Gravity.CENTER);
+        button.setPadding(AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12), 0);
+        button.setBackground(SoundGramDesignTokens.makeChipDrawable(false));
+        button.setOnClickListener(v -> action.run());
+        return button;
+    }
+
+    private void addHomeActions(Context context, LinearLayout container) {
+        TextView title = new TextView(context);
+        title.setText(getString(R.string.sg_home_title));
+        title.setTextSize(28);
+        title.setTypeface(AndroidUtilities.bold());
+        title.setTextColor(SoundGramDesignTokens.COLOR_TEXT);
+        container.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44));
+        container.addView(homeAction(context, getString(R.string.sg_home_search), this::openSearch),
+                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0, 4, 0, 12));
+        LinearLayout shortcuts = new LinearLayout(context);
+        shortcuts.addView(homeAction(context, getString(R.string.sg_home_albums),
+                this::openHomeLibrary), LayoutHelper.createLinear(0, 44, 1));
+        shortcuts.addView(homeAction(context, getString(R.string.sg_home_artists), () -> {
+            openSearch();
+            if (homeArtistSearchChip != null) homeArtistSearchChip.performClick();
+        }), LayoutHelper.createLinear(0, 44, 1));
+        shortcuts.addView(homeAction(context, getString(R.string.sg_home_playlists),
+                this::openHomeLibrary), LayoutHelper.createLinear(0, 44, 1));
+        container.addView(shortcuts, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44, 0, 0, 0, 12));
+        container.addView(homeAction(context, getString(R.string.sg_home_refresh), () -> {
+            if (musicHome != null) musicHome.refresh(true);
+        }), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36, 0, 0, 0, 16));
+    }
+
+    private void openHomeLibrary() {
+        viewPager.setCurrentItem(1, true);
+        if (listView != null) listView.scrollToPosition(0);
+    }
+
+    private void openHomeItem(MusicHomeRepository.Item item) {
+        if (!musicHomeActive || UserConfig.getInstance(currentAccount).getClientUserId() != musicHomeUserId) return;
+        BaseFragment destination;
+        if (item.kind == MusicHomeRepository.Kind.ALBUM) {
+            destination = new AlbumProfileFragment(item.title, item.artist, item.reference, item.cover);
+        } else if (item.kind == MusicHomeRepository.Kind.ARTIST) {
+            destination = new ArtistProfileFragment(item.title, "", item.cover);
+        } else if (item.kind == MusicHomeRepository.Kind.PLAYLIST) {
+            destination = new PlaylistDetailFragment(new File(item.reference), getTargetChannelId(),
+                    () -> { refreshPlaylistFiles(); if (musicHome != null) musicHome.refresh(true); });
+        } else {
+            resolveHomeTrack(item);
+            return;
+        }
+        destination.setCurrentAccount(currentAccount);
+        presentFragment(destination);
+    }
+
+    private void cancelHomePlayback() {
+        homePlaybackRequest++;
+        if (homePlaybackTask != null) homePlaybackTask.cancel(true);
+    }
+
+    private void resolveHomeTrack(MusicHomeRepository.Item item) {
+        cancelHomePlayback();
+        final int request = homePlaybackRequest;
+        final long waveSession = SmartRadioEngine.getSessionId(currentAccount);
+        // Local/Telegram recordings retain their original identity and offline availability.
+        for (MessageObject message : TextUtils.isEmpty(item.videoId) ? new ArrayList<>(audioMessages) : new ArrayList<MessageObject>()) {
+            if (message.currentAccount == currentAccount
+                    && message.getMusicAuthor().trim().equalsIgnoreCase(item.artist.trim())
+                    && message.getMusicTitle().trim().equalsIgnoreCase(item.title.trim())) {
+                playHomeTrack(message);
+                return;
+            }
+        }
+        if (homePlaybackWorker == null) homePlaybackWorker = java.util.concurrent.Executors.newFixedThreadPool(2);
+        Toast.makeText(getContext(), getString(R.string.sg_home_resolving), Toast.LENGTH_SHORT).show();
+        homePlaybackTask = homePlaybackWorker.submit(() -> {
+            try {
+                MusicWebSearcher.WebTrack track = null;
+                if (!TextUtils.isEmpty(item.videoId)) {
+                    track = MusicSourceResolver.resolveYouTubeCandidate(new soundgram.music.wave.InnerTubeClient.RawTrack(
+                            item.videoId, item.title, item.artist, item.duration));
+                }
+                if (track == null || TextUtils.isEmpty(track.downloadUrl)) {
+                    track = MusicSourceResolver.resolve(item.artist, item.title, item.duration);
+                }
+                final MusicWebSearcher.WebTrack resolved = track;
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!musicHomeActive || request != homePlaybackRequest
+                            || waveSession != SmartRadioEngine.getSessionId(currentAccount)
+                            || UserConfig.getInstance(currentAccount).getClientUserId() != musicHomeUserId) return;
+                    if (resolved == null || TextUtils.isEmpty(resolved.downloadUrl)) {
+                        Toast.makeText(getContext(), getString(R.string.sg_home_unavailable), Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    MessageObject message = createWebMessageObject(currentAccount, resolved.title, resolved.artist,
+                            resolved.downloadUrl, parseDuration(resolved.duration),
+                            -(long) resolved.downloadUrl.hashCode(), resolved.coverUrl);
+                    playHomeTrack(message);
+                });
+            } catch (Exception e) {
+                FileLog.e("Music home stream resolution failed", e);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (musicHomeActive && request == homePlaybackRequest
+                            && UserConfig.getInstance(currentAccount).getClientUserId() == musicHomeUserId) {
+                        Toast.makeText(getContext(), getString(R.string.sg_home_unavailable), Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        });
+    }
+
+    private void playHomeTrack(MessageObject message) {
+        MediaController media = MediaController.getInstance();
+        MessageObject current = media.getPlayingMessageObject();
+        if (current != null && current.currentAccount == message.currentAccount
+                && current.getDialogId() == message.getDialogId() && current.getId() == message.getId()) {
+            if (media.isMessagePaused()) media.playMessage(current);
+            else media.pauseMessage(current);
+            return;
+        }
+        AudioPlayerAlert.currentSource = AudioPlayerAlert.SOURCE_UNTITLED;
+        AudioPlayerAlert.currentSourceLabel = getString(R.string.sg_home_title);
+        ArrayList<MessageObject> queue = new ArrayList<>();
+        queue.add(message);
+        media.setPlaylist(queue, message, -Math.abs((long) "music_home".hashCode()));
+        media.playMessage(message);
     }
 
     @Override
@@ -1257,6 +1427,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 }
             }
             int pad = AndroidUtilities.dp(baseTabs + 88);
+            if (musicHome != null) musicHome.setBottomInset(pad);
             if (listView != null && listView.getPaddingBottom() != pad) {
                 listView.setPadding(0, 0, 0, pad);
             }
@@ -1372,7 +1543,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         // ── TAB STRIP (аналоговая шкала настройки) ──────────────────────────
         radioSectionStrip = new soundgram.ui.RadioSectionStripView(context);
         tabStrip = radioSectionStrip;
-        radioSectionStrip.setSelectedTab(1, false);
+        radioSectionStrip.setSelectedTab(isForeignLibrary ? 1 : 0, false);
         mainColumn.addView(radioSectionStrip, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 46, 12, 4, 12, 6));
 
         // ── VIEW PAGER ────────────────────────────────────────────────────────
@@ -1553,7 +1724,9 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             }
             @Override public void onPageScrollStateChanged(int state) {}
             @Override public void onPageSelected(int position) {
+                if (position != 0) cancelHomePlayback();
                 if (isSearching) return;
+                if (position == 0 && musicHome != null && !isForeignLibrary) musicHome.refresh(false);
                 if (radioSectionStrip != null) {
                     radioSectionStrip.setSelectedTab(position, true);
                 }
@@ -1575,7 +1748,12 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             }
         });
 
-        viewPager.setCurrentItem(1, false);
+        viewPager.setCurrentItem(isForeignLibrary ? 1 : 0, false);
+        if (musicHome != null) {
+            int navDp = (int) Math.ceil(AndroidUtilities.navigationBarHeight / AndroidUtilities.density);
+            musicHome.setBottomInset(AndroidUtilities.dp((isInTabs ? 88 : 0) + navDp + 88));
+            if (!isForeignLibrary) musicHome.refresh(false);
+        }
 
         mainColumn.addView(viewPager, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1.0f));
         content.addView(mainColumn, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
@@ -2060,12 +2238,15 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 else safeNotifyAdapter(adapter, listView);
             }
         } else if (id == NotificationCenter.messagePlayingDidStart) {
+            cancelHomePlayback();
             MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
             if (playing != null && playing.getId() != lastTrackedId) {
                 lastTrackedId = playing.getId();
             }
             safeNotifyAdapter(adapter, listView);
             updateWavePlayButton();
+            AndroidUtilities.cancelRunOnUIThread(homeHistoryRefresh);
+            AndroidUtilities.runOnUIThread(homeHistoryRefresh, 1500);
         }
         else if (id == NotificationCenter.messagePlayingDidReset || id == NotificationCenter.messagePlayingPlayStateChanged) {
             safeNotifyAdapter(adapter, listView);
@@ -2144,6 +2325,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     }
 
     private void openSearch() {
+        cancelHomePlayback();
+        if (!isSearching && viewPager != null) searchReturnPage = viewPager.getCurrentItem();
         isSearching = true;
         // Анимация смены хедеров
         standardHeaderLayout.animate().alpha(0f).scaleX(0.95f).setDuration(150).withEndAction(() -> {
@@ -2229,6 +2412,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         if (webResultTracks != null) webResultTracks.clear();
         if (searchResultMessages != null) searchResultMessages.clear();
         safeNotifyAdapter(adapter, listView);
+        if (viewPager != null) viewPager.setCurrentItem(searchReturnPage, false);
     }
     public static void saveAlbumToLibrary(String title, String url, String cover) {
         File file = new File(getUserStorageDir(UserConfig.selectedAccount), "saved_albums.txt");
@@ -3860,6 +4044,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             };
             updateChipStyle.run();
             chipTv.setTag(updateChipStyle);
+            if (chipIdx == 2) homeArtistSearchChip = chipTv;
             chipTv.setOnClickListener(v -> {
                 applySpringClick(v);
                 currentSearchFilter = chipIdx;

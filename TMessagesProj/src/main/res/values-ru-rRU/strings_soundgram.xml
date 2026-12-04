@@ -336,4 +336,23 @@
     <string name="sg_ta_cursor_smooth">Плавный курсор</string>
     <string name="sg_ta_cursor_liquid">Жидкий курсор</string>
     <string name="TelegramVersion">Velora для Android %1$s</string>
+    <string name="sg_home_tab">Главная</string>
+    <string name="sg_home_title">Музыка для вас</string>
+    <string name="sg_home_search">Поиск музыки</string>
+    <string name="sg_home_wave">МОЯ ВОЛНА</string>
+    <string name="sg_home_recent">Недавно слушали</string>
+    <string name="sg_home_recommendations">Рекомендации для вас</string>
+    <string name="sg_home_releases">Новинки · Deezer</string>
+    <string name="sg_home_popular">Популярное · Deezer</string>
+    <string name="sg_home_albums">Альбомы</string>
+    <string name="sg_home_artists">Исполнители</string>
+    <string name="sg_home_playlists">Плейлисты</string>
+    <string name="sg_home_refresh">Обновить подборки</string>
+    <string name="sg_home_loading">Загрузка…</string>
+    <string name="sg_home_retry">Не удалось загрузить. Нажмите, чтобы повторить.</string>
+    <string name="sg_home_empty_recent">Послушайте музыку — здесь появится ваша история.</string>
+    <string name="sg_home_empty_recommendations">Рекомендации появятся при наличии истории прослушиваний и подходящих треков.</string>
+    <string name="sg_home_resolving">Ищем аудиопоток…</string>
+    <string name="sg_home_unavailable">Трек сейчас недоступен. Попробуйте другой.</string>
+    <string name="sg_home_tune">Настроить волну</string>
 </resources>

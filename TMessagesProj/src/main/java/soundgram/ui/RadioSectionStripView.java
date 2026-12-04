@@ -13,10 +13,12 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
 
 /**
  * RadioSectionStripView:
- * Three text tabs in one line («моя волна», «библиотека», «альбомы»), 14 px,
+ * Two text tabs in one line (home and library), 14 px,
  * active #EEEEEE / 500, inactive #8A8A8A, no background and no borders.
  * Below the tabs is an analog radio dial with 61 tick marks (every 10th is higher),
  * with a sliding accent arrow 2x12 px (#C8F169) moving to the center of the active tab (200 ms ease-out).
@@ -28,7 +30,7 @@ public class RadioSectionStripView extends FrameLayout {
     }
 
     private final TextView[] tabViews = new TextView[2];
-    private final String[] tabTitles = {"Моя волна", "Библиотека"};
+    private final String[] tabTitles = {LocaleController.getString(R.string.sg_home_tab), "Библиотека"};
 
     private int selectedTab = 1; // Default: Библиотека
     private float arrowPositionX = -1f;
