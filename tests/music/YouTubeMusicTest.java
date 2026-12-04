@@ -67,9 +67,10 @@ public final class YouTubeMusicTest {
         check(parse(withFormat(format(now).put("width", 1920), now), now) == null);
         check(parse(withFormat(format(now).put("contentLength", "0"), now), now) == null);
         check(parse(withFormat(format(now).put("audioTrack", new JSONObject().put("audioIsDefault", false)), now), now) == null);
-        for (String mime : new String[]{"video/mp4; codecs=\"avc1\"", "audio/webm; codecs=\"opus\"", "audio/mp4", "audio/mp4; codecs=\"mp4a.40.5\""}) {
+        for (String mime : new String[]{"video/mp4; codecs=\"avc1\"", "audio/mp4", "audio/mp4; codecs=\"mp4a.40.5\""}) {
             check(parse(withFormat(format(now).put("mimeType", mime), now), now) == null);
         }
+        check(parse(withFormat(format(now).put("mimeType", "audio/webm; codecs=\"opus\""), now), now).audio.codec == MusicAudioQuality.Codec.OPUS);
         String direct = format(now).getString("url");
         for (String bad : new String[]{direct + "&n=challenge", direct + "&s=cipher", direct + "&pot=token",
                 direct.replace("https://", "http://"), direct.replace(".googlevideo.com", ".googlevideo.com.attacker.example"),

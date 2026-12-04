@@ -196,6 +196,25 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
     private boolean looping;
     private int repeatCount;
 
+    private volatile soundgram.music.YouTubeMusicClient.Stream musicStream;
+    private boolean monitorMusicQuality;
+    private long musicQualityNetworkEpoch;
+
+    public void setMusicQualityMonitoring(boolean enabled) {
+        monitorMusicQuality = enabled;
+        musicQualityNetworkEpoch = soundgram.music.MusicNetworkState.epoch();
+    }
+
+    public soundgram.music.YouTubeMusicClient.Stream getMusicStream() { return musicStream; }
+    public Format getAudioFormat() { return player == null ? null : player.getAudioFormat(); }
+
+    @Override
+    public void onBandwidthEstimate(AnalyticsListener.EventTime eventTime, int totalLoadTimeMs,
+                                    long totalBytesLoaded, long bitrateEstimate) {
+        if (monitorMusicQuality) soundgram.music.MusicAudioQuality.sample(
+                totalBytesLoaded, totalLoadTimeMs, musicQualityNetworkEpoch);
+    }
+
     private boolean shouldPauseOther;
     MediaSource.Factory dashMediaSourceFactory;
     HlsMediaSource.Factory hlsMediaSourceFactory;
@@ -438,7 +457,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
         boolean isHttp = uri != null && (uri.getScheme() != null) &&
                 (uri.getScheme().startsWith("http"));
         DataSource.Factory factory = uri != null && soundgram.music.YouTubeMusicClient.isReference(uri.toString())
-                ? soundgram.music.YouTubeMusicDataSource.factory()
+                ? soundgram.music.YouTubeMusicDataSource.factory(stream -> musicStream = stream)
                 : isHttp
                 ? createVpnAwareDataSourceFactory("Mozilla/5.0 (X11; Linux x86_64; rv:10.0) Gecko/20150101 Firefox/47.0 (Chrome)", uri)
                 : mediaDataSourceFactory;

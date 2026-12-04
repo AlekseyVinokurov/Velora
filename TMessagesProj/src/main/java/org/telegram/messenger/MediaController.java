@@ -1693,7 +1693,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     private String musicRecoveryKey;
     private int musicRecoveryAttempts;
     private boolean musicYouTubeRefreshed, musicResolutionIsRecovery, waitingMusicNetwork;
-    private Runnable musicNetworkTimeout, musicNetworkRecovery;
+    private Runnable musicNetworkTimeout, musicNetworkRecovery, musicQualityRecovery;
     private long musicNetworkUserId, musicNetworkWaveSession, musicPlaybackNetworkEpoch;
     private final java.util.Set<String> failedMusicStreams = new java.util.HashSet<>();
 
@@ -1704,6 +1704,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     private void cancelMusicResolution() {
+        AndroidUtilities.cancelRunOnUIThread(musicQualityRecovery);
+        musicQualityRecovery = null;
         AndroidUtilities.cancelRunOnUIThread(musicNetworkTimeout);
         AndroidUtilities.cancelRunOnUIThread(musicNetworkRecovery);
         musicNetworkTimeout = musicNetworkRecovery = null;
@@ -1737,6 +1739,51 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         } catch (Throwable e) {
             FileLog.e(e);
         }
+    }
+
+    public String getMusicPlaybackQuality() {
+        if (playingMessageObject == null || !playingMessageObject.isMusic() || audioPlayer == null || CastSync.isActive()) return "";
+        androidx.media3.common.Format format = audioPlayer.getAudioFormat();
+        if (format == null) return "";
+        int bitrate = format.averageBitrate;
+        soundgram.music.YouTubeMusicClient.Stream stream = audioPlayer.getMusicStream();
+        if (bitrate <= 0 && stream != null && ("audio/opus".equals(format.sampleMimeType)
+                && stream.audio.codec == soundgram.music.MusicAudioQuality.Codec.OPUS
+                || "audio/mp4a-latm".equals(format.sampleMimeType)
+                && stream.audio.codec == soundgram.music.MusicAudioQuality.Codec.AAC)) bitrate = stream.audio.bitrate;
+        return soundgram.music.MusicAudioQuality.describe(format.sampleMimeType, bitrate, format.sampleRate,
+                LocaleController.getString(R.string.sg_music_quality_kbps));
+    }
+
+    private boolean recoverMusicPlayback(MessageObject message) {
+        if (isStreamingCurrentAudio) soundgram.music.MusicAudioQuality.instability(musicPlaybackNetworkEpoch);
+        boolean lowerQuality = audioPlayer != null && soundgram.music.YouTubeMusicClient.canDowngrade(audioPlayer.getMusicStream());
+        return resolveMusicPlayback(message, true,
+                lowerQuality || musicPlaybackNetworkEpoch != soundgram.music.MusicNetworkState.epoch());
+    }
+
+    private void updateMusicBuffering(VideoPlayer player, MessageObject message, boolean playing, int state) {
+        AndroidUtilities.cancelRunOnUIThread(musicQualityRecovery);
+        musicQualityRecovery = null;
+        if (player == null || !playing || !isStreamingCurrentAudio || state != ExoPlayer.STATE_BUFFERING || !isResolvableMusic(message)
+                || seekToProgressPending != 0 || message.audioProgress <= 0) return;
+        soundgram.music.MusicAudioQuality.instability(musicPlaybackNetworkEpoch);
+        long userId = UserConfig.getInstance(message.currentAccount).getClientUserId();
+        long waveSession = playlistMergeDialogId == WAVE_CONTEXT_ID
+                ? soundgram.music.SmartRadioEngine.getSessionId(message.currentAccount) : 0;
+        long networkEpoch = musicPlaybackNetworkEpoch;
+        musicQualityRecovery = () -> {
+            if (audioPlayer != player || playingMessageObject != message || isPaused
+                    || networkEpoch != soundgram.music.MusicNetworkState.epoch()
+                    || UserConfig.getInstance(message.currentAccount).getClientUserId() != userId
+                    || waveSession != 0 && soundgram.music.SmartRadioEngine.getSessionId(message.currentAccount) != waveSession
+                    || player.getPlaybackState() != ExoPlayer.STATE_BUFFERING) return;
+            soundgram.music.MusicAudioQuality.instability(musicPlaybackNetworkEpoch);
+            if (soundgram.music.YouTubeMusicClient.canDowngrade(player.getMusicStream())) {
+                resolveMusicPlayback(message, true, true);
+            }
+        };
+        AndroidUtilities.runOnUIThread(musicQualityRecovery, 8000);
     }
 
     private void captureMusicPosition(MessageObject message) {
@@ -4509,6 +4556,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                         if (tag != playerNum) {
                             return;
                         }
+                        updateMusicBuffering(audioPlayer, messageObject, playWhenReady, playbackState);
                         if (playbackState == ExoPlayer.STATE_ENDED || (playbackState == ExoPlayer.STATE_IDLE || playbackState == ExoPlayer.STATE_BUFFERING) && playWhenReady && messageObject.audioProgress >= 0.999f) {
                             finishMusicHistory(playbackState == ExoPlayer.STATE_ENDED ? "natural" : "transition");
                             messageObject.audioProgress = 1f;
@@ -4563,8 +4611,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                                 return;
                             }
                             if (isResolvableMusic(messageObject)) {
-                                if (resolveMusicPlayback(messageObject, true,
-                                        musicPlaybackNetworkEpoch != soundgram.music.MusicNetworkState.epoch())) return;
+                                if (recoverMusicPlayback(messageObject)) return;
                                 finishMusicHistory("error");
                                 cleanupPlayer(true, true, false, false);
                                 android.widget.Toast.makeText(ApplicationLoader.applicationContext,
@@ -4635,6 +4682,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 });
                 if (isHttpUrl) {
                     musicPlaybackNetworkEpoch = soundgram.music.MusicNetworkState.epoch();
+                    audioPlayer.setMusicQualityMonitoring(isResolvableMusic(messageObject));
                     Uri uri = Uri.parse(messageObject.messageOwner.attachPath);
                     audioPlayer.preparePlayer(uri, "other");
                     isStreamingCurrentAudio = true;
@@ -5103,6 +5151,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     public boolean pauseMessage(MessageObject messageObject, boolean smoothFade) {
+        AndroidUtilities.cancelRunOnUIThread(musicQualityRecovery);
+        musicQualityRecovery = null;
         AndroidUtilities.cancelRunOnUIThread(musicNetworkRecovery);
         musicNetworkRecovery = null;
         if (messageObject != null && resolvingMusicMessage == messageObject) {

@@ -19,6 +19,8 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.Switch;
 import android.widget.TextView;
 
@@ -38,6 +40,7 @@ import org.telegram.ui.Components.LayoutHelper;
 import soundgram.music.ChannelMusicFragment;
 import soundgram.music.PublicLibraryManager;
 import soundgram.music.SoundGramConfig;
+import soundgram.music.MusicAudioQuality;
 import soundgram.music.SoundGramEQAlert;
 import soundgram.music.SoundGramStatsManager;
 import org.telegram.messenger.MessagesController;
@@ -143,6 +146,37 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         return true;
     }
 
+    private void addAudioQualitySettings(Context context, LinearLayout content) {
+        content.addView(createSectionHeader(context, getString(R.string.sg_music_quality_title)));
+        FrameLayout card = createMd3Card(context);
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(12), AndroidUtilities.dp(16), AndroidUtilities.dp(12));
+        RadioGroup group = new RadioGroup(context);
+        int[] labels = {R.string.sg_music_quality_auto, R.string.sg_music_quality_maximum, R.string.sg_music_quality_saver};
+        for (MusicAudioQuality.Mode mode : MusicAudioQuality.Mode.values()) {
+            RadioButton option = new RadioButton(context);
+            option.setId(View.generateViewId());
+            option.setTag(mode);
+            option.setText(getString(labels[mode.ordinal()]));
+            option.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            option.setChecked(MusicAudioQuality.mode() == mode);
+            group.addView(option);
+        }
+        group.setOnCheckedChangeListener((parent, id) -> {
+            RadioButton selected = parent.findViewById(id);
+            if (selected != null) SoundGramConfig.setAudioQualityMode((MusicAudioQuality.Mode) selected.getTag());
+        });
+        column.addView(group);
+        TextView description = new TextView(context);
+        description.setText(getString(R.string.sg_music_quality_hint));
+        description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+        description.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        column.addView(description);
+        card.addView(column);
+        content.addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 20));
+    }
+
     @Override
     public View createView(Context context) {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
@@ -157,6 +191,7 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
                 } else if (id == 1) {
                     prefs().edit().clear().apply();
                     SoundGramConfig.setCrossfadeDurationSec(0);
+                    SoundGramConfig.setAudioQualityMode(MusicAudioQuality.Mode.AUTO);
                     notifyStyleChanged();
                     android.widget.Toast.makeText(context, "Настройки сброшены", android.widget.Toast.LENGTH_SHORT).show();
                     presentFragment(new SoundGramStyleSettingsFragment(), true);
@@ -363,6 +398,8 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         pubRow.addView(pubSwitch, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
         pubCard.addView(pubRow);
         content.addView(pubCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 20));
+
+        addAudioQualitySettings(context, content);
 
         // 3. Playback & Crossfade MD3 Card
         content.addView(createSectionHeader(context, "ВОСПРОИЗВЕДЕНИЕ И ПЕРЕХОДЫ"));

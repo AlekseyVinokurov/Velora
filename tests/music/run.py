@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import urllib.request
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'TMessagesProj/src/main/java/soundgram/music'
@@ -153,17 +154,33 @@ public class MessageObject {
  public int getDuration(){return getDocument().attributes.get(0).duration;}
 }'''
 STUBS.update({
- 'android/content/Context.java': 'package android.content;public class Context {}',
+ 'android/content/Context.java': '''package android.content;public class Context {
+ public static final int MODE_PRIVATE=0;public SharedPreferences getSharedPreferences(String key,int mode){return new SharedPreferences(key);}}''',
+ 'android/content/SharedPreferences.java': '''package android.content;import java.util.*;import java.io.*;
+ public class SharedPreferences {
+  final Properties data=new Properties();final File file;
+  public SharedPreferences(String key){file=new File(System.getProperty("velora.music.fixture"),key+".properties");
+   if(file.exists())try(FileInputStream in=new FileInputStream(file)){data.load(in);}catch(IOException e){throw new RuntimeException(e);}}
+  public String getString(String k,String d){return data.getProperty(k,d);}public int getInt(String k,int d){return Integer.parseInt(data.getProperty(k,""+d));}
+  public float getFloat(String k,float d){return Float.parseFloat(data.getProperty(k,""+d));}public boolean getBoolean(String k,boolean d){return Boolean.parseBoolean(data.getProperty(k,""+d));}
+  public Editor edit(){return new Editor();}public class Editor {
+   public Editor putInt(String k,int v){data.setProperty(k,""+v);return this;}public Editor putString(String k,String v){data.setProperty(k,v);return this;}
+   public Editor putFloat(String k,float v){data.setProperty(k,""+v);return this;}public Editor putBoolean(String k,boolean v){data.setProperty(k,""+v);return this;}
+   public void apply(){try(FileOutputStream out=new FileOutputStream(file)){data.store(out,"fixture");}catch(IOException e){throw new RuntimeException(e);}}
+  }
+ }''',
  'android/widget/Toast.java': 'package android.widget;public class Toast {public static final int LENGTH_SHORT=0,LENGTH_LONG=1;public static Toast makeText(android.content.Context c,String s,int d){return new Toast();}public void show(){}}',
  'org/telegram/messenger/ApplicationLoader.java': 'package org.telegram.messenger;public class ApplicationLoader {public static android.content.Context applicationContext=new android.content.Context();public static boolean isNetworkOnline(){return true;}}',
  'org/telegram/messenger/UserConfig.java': 'package org.telegram.messenger;public class UserConfig {public static volatile long userId=101;public static UserConfig getInstance(int a){return new UserConfig();}public long getClientUserId(){return userId;}}',
  'org/telegram/messenger/LocaleController.java': 'package org.telegram.messenger;public class LocaleController {public static String getString(int r){return "fixture";}}',
  'org/telegram/messenger/NotificationCenter.java': 'package org.telegram.messenger;public class NotificationCenter {public static int messagePlayingPlayStateChanged;public static NotificationCenter getInstance(int a){return new NotificationCenter();}public void postNotificationName(int id,Object... args){}}',
- 'org/telegram/messenger/R.java': 'package org.telegram.messenger;public class R {public static class string {public static final int sg_music_resolving=1,sg_music_network_error=2,sg_music_timeout=3,sg_music_unavailable=4;}}',
+ 'org/telegram/messenger/R.java': 'package org.telegram.messenger;public class R {public static class string {public static final int sg_music_resolving=1,sg_music_network_error=2,sg_music_timeout=3,sg_music_unavailable=4,sg_music_quality_kbps=5;}}',
 })
+STUBS['androidx/media3/common/Format.java'] = 'package androidx.media3.common;public class Format {public String sampleMimeType;public int averageBitrate=-1,sampleRate=-1;}'
 media = (ROOT / 'TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java').read_text()
 adapter = '\n'.join(extract_method(media, signature).replace('private ', 'public ', 1) for signature in (
     'private boolean isResolvableMusic(', 'private void cancelMusicResolution(',
+    'private boolean recoverMusicPlayback(', 'private void updateMusicBuffering(', 'public String getMusicPlaybackQuality(',
     'private void captureMusicPosition(', 'private boolean waitForMusicNetwork(', 'private void onMusicNetworkChanged(',
     'private boolean resolveMusicPlayback(MessageObject message, boolean failed, boolean routeChanged)',
     'public void cancelPendingCatalogPlayback(', 'private boolean resolveMusicPlayback('))
@@ -175,11 +192,14 @@ public class MediaResolutionHarness {
  public long playlistMergeDialogId=123,musicResolutionEpoch;public MessageObject resolvingMusicMessage,playingMessageObject,started;
  public String musicRecoveryKey;public int musicRecoveryAttempts,historyEnds,serviceStarts;
  public boolean musicYouTubeRefreshed,musicResolutionIsRecovery,isPaused,isSilent,playMusicAgain,waitingMusicNetwork;
- public Runnable musicNetworkTimeout,musicNetworkRecovery;public long musicNetworkUserId,musicNetworkWaveSession;
+ public Runnable musicNetworkTimeout,musicNetworkRecovery,musicQualityRecovery;public long musicNetworkUserId,musicNetworkWaveSession,musicPlaybackNetworkEpoch;
+ public float seekToProgressPending;
  public VideoPlayer audioPlayer;public boolean isStreamingCurrentAudio=true;
  public static class VideoPlayer {public long position=80000,duration=200000;public int state=3;
+  public YouTubeMusicClient.Stream stream;public androidx.media3.common.Format format;
+  public YouTubeMusicClient.Stream getMusicStream(){return stream;}public androidx.media3.common.Format getAudioFormat(){return format;}
   public long getCurrentPosition(){return position;}public long getDuration(){return duration;}public int getPlaybackState(){return state;}}
- public static class ExoPlayer {public static final int STATE_READY=3;}
+ public static class ExoPlayer {public static final int STATE_READY=3,STATE_BUFFERING=2;}
  public final java.util.Set<String> failedMusicStreams=new java.util.HashSet<>();
  public final MusicResolutionSession musicResolution;public java.util.concurrent.CountDownLatch played;
  public MediaResolutionHarness(MusicResolutionSession.Resolver resolver){musicResolution=new MusicResolutionSession(resolver,1000);}
@@ -210,16 +230,19 @@ def main():
                         *map(str, sources), str(SOURCE / 'AudiusClient.java'),
                         str(SOURCE / 'MusicSourceResolver.java'), str(SOURCE / 'MusicWebSearcher.java'),
                         str(SOURCE / 'MusicTrackIdentity.java'), str(SOURCE / 'MusicResolutionSession.java'),
-                        str(SOURCE / 'MusicNetworkState.java'),
+                        str(SOURCE / 'MusicNetworkState.java'), str(SOURCE / 'MusicAudioQuality.java'), str(SOURCE / 'SoundGramConfig.java'),
                         str(SOURCE / 'YouTubeMusicClient.java'), str(SOURCE / 'YouTubeMusicDataSource.java'),
                         str(SOURCE / 'wave/InnerTubeClient.java'),
                         str(ROOT / 'TMessagesProj_Modules/media/libraries/datasource/src/main/java/androidx/media3/datasource/ResolvingDataSource.java'),
                         str(ROOT / 'tests/music/YouTubeMusicTest.java'),
                         str(ROOT / 'tests/music/MusicSourcesTest.java'),
-                        str(ROOT / 'tests/music/MusicReliabilityTest.java')], check=True)
+                        str(ROOT / 'tests/music/MusicReliabilityTest.java'), str(ROOT / 'tests/music/MusicAudioQualityTest.java')], check=True)
         subprocess.run(['java', '-cp', f'{work}:{jar}', 'soundgram.music.MusicSourcesTest'], check=True, timeout=20)
         subprocess.run(['java', f'-Dvelora.music.fixture={work}', '-cp', f'{work}:{jar}', 'soundgram.music.YouTubeMusicTest'], check=True, timeout=20)
         subprocess.run(['java', f'-Dvelora.music.fixture={work}', '-cp', f'{work}:{jar}', 'soundgram.music.MusicReliabilityTest'], check=True, timeout=25)
+        quality_command = ['java', f'-Dvelora.music.fixture={work}', '-cp', f'{work}:{jar}', 'soundgram.music.MusicAudioQualityTest']
+        subprocess.run(quality_command, check=True, timeout=20)
+        subprocess.run(quality_command + ['restore'], check=True, timeout=20)
         # Syntax-only parsing of all changed Java files, including large Android callers.
         parser = work / 'Parse.java'
         parser.write_text('''import javax.tools.*;import com.sun.source.util.*;
@@ -243,11 +266,23 @@ public class Parse { public static void main(String[] args) throws Exception {
         callers.append(ROOT / 'TMessagesProj/src/main/java/org/telegram/messenger/NotificationCenter.java')
         callers.append(SOURCE / 'MusicNetworkHelper.java')
         callers.append(SOURCE / 'MusicNetworkState.java')
+        callers.append(SOURCE / 'MusicAudioQuality.java')
+        callers.append(SOURCE / 'SoundGramConfig.java')
+        callers.append(ROOT / 'TMessagesProj/src/main/java/soundgram/ui/SoundGramStyleSettingsFragment.java')
         callers.append(SOURCE / 'MusicResolutionSession.java')
         callers.append(SOURCE / 'MusicTrackIdentity.java')
         callers.append(ROOT / 'TMessagesProj/src/main/java/org/telegram/ui/Components/AudioPlayerAlert.java')
         callers.append(ROOT / 'TMessagesProj/src/main/java/org/telegram/ui/Components/VideoPlayer.java')
         subprocess.run(['java', '-cp', str(work), 'Parse', *map(str, callers)], check=True)
+        expected_quality_keys = {'sg_music_quality_' + key for key in ('title', 'auto', 'maximum', 'saver', 'hint', 'kbps')}
+        for language in ('values', 'values-ru-rRU'):
+            resources = ET.parse(ROOT / 'TMessagesProj/src/main/res' / language / 'strings_soundgram.xml').getroot()
+            for key in expected_quality_keys:
+                assert len(resources.findall(f"string[@name='{key}']")) == 1
+        player_source = (ROOT / 'TMessagesProj/src/main/java/org/telegram/ui/Components/VideoPlayer.java').read_text()
+        assert 'onBandwidthEstimate(' in player_source and 'MusicAudioQuality.sample(' in player_source
+        assert 'setMusicQualityMonitoring(isResolvableMusic(messageObject))' in media
+        print('Audio quality RU/EN resources and measured bandwidth wiring: PASS')
 
 
 if __name__ == '__main__':

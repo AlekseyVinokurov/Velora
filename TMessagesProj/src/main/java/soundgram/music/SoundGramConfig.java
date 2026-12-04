@@ -40,6 +40,12 @@ public class SoundGramConfig {
         }
     }
 
+    public static void setAudioQualityMode(MusicAudioQuality.Mode mode) {
+        MusicAudioQuality.setMode(mode);
+        ApplicationLoader.applicationContext.getSharedPreferences(KEY, Context.MODE_PRIVATE)
+                .edit().putInt("audio_quality_mode", MusicAudioQuality.mode().ordinal()).apply();
+    }
+
     public static void load() {
         SharedPreferences prefs = ApplicationLoader.applicationContext.getSharedPreferences(KEY, Context.MODE_PRIVATE);
 
@@ -49,6 +55,7 @@ public class SoundGramConfig {
         chatListWallDimming = prefs.getFloat("chatlist_dimming", 0.0f);
         stealthMode = prefs.getBoolean("stealth_mode", true);
         crossfadeDurationSec = prefs.getInt("crossfade_duration_sec", 0);
+        MusicAudioQuality.setMode(MusicAudioQuality.Mode.fromStored(prefs.getInt("audio_quality_mode", 0)));
 
 
         zeroChatGloballyEnabled = prefs.getBoolean("zc_enabled", false);
@@ -77,6 +84,7 @@ public class SoundGramConfig {
         editor.putFloat("chatlist_dimming", chatListWallDimming);
         editor.putBoolean("stealth_mode", stealthMode);
         editor.putInt("crossfade_duration_sec", crossfadeDurationSec);
+        editor.putInt("audio_quality_mode", MusicAudioQuality.mode().ordinal());
         editor.putBoolean("zc_enabled", zeroChatGloballyEnabled);
         try {
             editor.putString("zc_keys", new JSONObject(zeroChatKeys).toString());

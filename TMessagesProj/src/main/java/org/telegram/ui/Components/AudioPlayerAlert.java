@@ -219,6 +219,7 @@ public class AudioPlayerAlert extends BottomSheet
     private RLottieImageView queueButton;
     private RLottieImageView nextButton;
     private ClippingTextViewSwitcher authorTextView;
+    private TextView audioQualityTextView;
     private ActionBarMenuItem optionsButton;
     private ActionBarMenuItem topOptionsButton;
     private ChooseQualityLayout.QualityIcon optionsIcon;
@@ -1581,6 +1582,13 @@ public class AudioPlayerAlert extends BottomSheet
         textLayout.addView(authorTextView,
                 LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 0));
 
+        audioQualityTextView = new TextView(context);
+        audioQualityTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
+        audioQualityTextView.setTextColor(getThemedColor(Theme.key_player_actionBarSubtitle));
+        audioQualityTextView.setGravity(Gravity.CENTER_HORIZONTAL);
+        textLayout.addView(audioQualityTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        updateAudioQuality();
+
         // Обработчик нажатия на автора — переход в профиль артиста
         authorTextView.setOnClickListener(v -> {
             MessageObject playingMsg = MediaController.getInstance().getPlayingMessageObject();
@@ -2740,6 +2748,7 @@ public class AudioPlayerAlert extends BottomSheet
         if (titleTextView != null) {
             titleTextView.setTextColor(titleColor);
         }
+        if (audioQualityTextView != null) audioQualityTextView.setTextColor(timeColor);
         if (authorTextView != null) {
             authorTextView.setTextColor(timeColor);
         }
@@ -4207,6 +4216,7 @@ public class AudioPlayerAlert extends BottomSheet
                 optionsIcon.setCasting(CastSync.isActive(), true);
             }
         } else if (id == NotificationCenter.messagePlayingProgressDidChanged) {
+            updateAudioQuality();
             MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
             if (messageObject != null && (messageObject.isMusic() || messageObject.isVoice())) {
                 updateProgress(messageObject);
@@ -4695,7 +4705,15 @@ public class AudioPlayerAlert extends BottomSheet
         }
     }
 
+    private void updateAudioQuality() {
+        if (audioQualityTextView == null) return;
+        String quality = MediaController.getInstance().getMusicPlaybackQuality();
+        if (!TextUtils.equals(audioQualityTextView.getText(), quality)) audioQualityTextView.setText(quality);
+        audioQualityTextView.setVisibility(TextUtils.isEmpty(quality) ? View.GONE : View.VISIBLE);
+    }
+
     private void updateTitle(boolean shutdown) {
+        updateAudioQuality();
         MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
         if (messageObject == null && shutdown
                 || messageObject != null && !(messageObject.isMusic() || messageObject.isVoice())) {

@@ -11,7 +11,9 @@ import java.io.IOException;
 public final class YouTubeMusicDataSource {
     private YouTubeMusicDataSource() {}
 
-    public static DataSource.Factory factory() {
+    public static DataSource.Factory factory() { return factory(stream -> {}); }
+
+    public static DataSource.Factory factory(java.util.function.Consumer<YouTubeMusicClient.Stream> selected) {
         MusicNetworkHelper.init();
         DataSource.Factory upstream = new DefaultHttpDataSource.Factory()
                 .setConnectTimeoutMs(8000).setReadTimeoutMs(12000)
@@ -25,9 +27,10 @@ public final class YouTubeMusicDataSource {
             public DataSpec resolveDataSpec(DataSpec spec) throws IOException {
                 if (!YouTubeMusicClient.isReference(spec.uri.toString())) return spec;
                 reference = spec.uri;
-                YouTubeMusicClient.Stream stream = YouTubeMusicClient.resolve(YouTubeMusicClient.videoId(spec.uri.toString()));
+                YouTubeMusicClient.Stream stream = YouTubeMusicClient.resolve(YouTubeMusicClient.videoId(spec.uri.toString()), previous.get());
                 DataSpec resolved = resolveRequest(spec, stream, previous.get());
                 previous.set(stream);
+                selected.accept(stream);
                 return resolved;
             }
 
@@ -48,7 +51,8 @@ public final class YouTubeMusicDataSource {
             throw new IOException("Compatible full YouTube audio is unavailable");
         }
         if (previous != null && (!previous.videoId.equals(stream.videoId)
-                || previous.itag != stream.itag || previous.contentLength != stream.contentLength)) {
+                || previous.itag != stream.itag || previous.contentLength != stream.contentLength
+                || previous.audio.codec != stream.audio.codec)) {
             throw new IOException("YouTube audio format changed during playback");
         }
         // buildUpon retains Range/position/length and the stable key. No cookie/auth propagation.

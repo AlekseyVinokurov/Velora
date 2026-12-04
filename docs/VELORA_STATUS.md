@@ -1,5 +1,59 @@
 # Velora: состояние проекта
 
+## M05.2: качество звука и адаптивный выбор — 2026-12-04
+
+Изменения локально продолжают `feature/music-home` от `54cf7e398`.
+В существующие настройки музыки добавлены Auto (по умолчанию), Maximum
+и Data Saver с RU/EN-локализацией. Режим хранится в прежнем SoundGramConfig;
+перезапуск восстанавливает выбор, сброс возвращает Auto.
+
+YouTube adapter выбирает оригинальные пригодные AAC-LC MP4/Opus WebM
+по реальным metadata player response. Учитываются audioQuality и эффективность
+codec; bitrate не является единственным критерием. Cache хранит доступные форматы,
+а открытый DataSource закрепляет представление и защищает байтовые смещения.
+Auto использует реальные Media3 bytes/time, запас bandwidth, повторную
+буферизацию/ошибки и hysteresis 90 секунд перед повышением качества.
+Maximum не ограничивается бюджетом Auto; Data Saver выбирает меньший известный bitrate.
+
+При длительной буферизации/повторных ошибках Auto может открыть меньший
+доступный формат через прежний recovery M04/M05.1. Очередь, запись и позиция
+сохраняются; новый decoder выполняет seek. Лимит трёх recovery и защита
+от старых сети/user ID/сессии Волны/записи сохраняются. Здоровый трек не меняет
+представление при обновлении настроек или скорости; повышение происходит между треками.
+
+Текущие Audius и Hitmos adapters дают по одному пригодному потоку без лестницы
+качества. Deezer остаётся каталогом; его preview не используется как полное аудио.
+Для этих путей режим не создаёт отсутствующие форматы и не обещает адаптивность.
+Плеер показывает известные codec/bitrate/sample rate из decoder и реально выбранного
+YouTube-представления. Неизвестные поля скрыты, HQ/Lossless не заявляются.
+Нового transcoding, resampling, DSP, providers, движков и зависимостей нет.
+Telegram, proxy, updater и прежние playback paths не перестраивались.
+
+Host PASS:
+- `tests/music/run.py`: 73 M1 + 99 M2 + 69 reliability + 37 quality + 2 quality restore;
+  реальные selection/cache, metadata, byte-offset guards, adaptive recovery,
+  позиция, hysteresis, unknown/single formats, persistence между JVM и отмена;
+  Java syntax, RU/EN XML и measured bandwidth wiring PASS.
+- `tests/music/home_run.py`: 69, production JVM/SQLite/lifecycle/syntax/XML PASS.
+- `tests/music/wave_run.py`: 30 + 18 + 9 + 29, wiring/syntax/XML PASS.
+- `tests/music/history_run.py`: 47 истории + 93 предпочтений, SQLite/migration/restart PASS.
+- `tests/music/network_run.py`: 146, все 12 сочетаний и routing/TLS wiring PASS.
+- `git diff --check`: PASS.
+
+`run.py`/`home_run.py` использовали локальный `VELORA_TEST_JSON_JAR` с прежним
+проверенным SHA-256 org.json 20240303. Зависимости приложения не менялись.
+Реальные capabilities текущих adapters, правила и приёмка описаны в
+[MUSIC_SOURCES.ru.md](MUSIC_SOURCES.ru.md#m052-качество-аудио-и-выбор-представления).
+
+Ограничения: проверялись управляемые HTTP/player responses и host-модели.
+Живые представления, реальный Android bandwidth callback/decoder, слышимое качество,
+UI, фон и системный audio output требуют проверки на устройстве. Codec efficiency
+используется как эвристика выбора, без обещания определённого слышимого качества.
+Прогрессивные файлы не поддерживают бесшовный ABR: необходимый переход использует
+restart/seek. При единственном потоке режим не может изменить его bitrate.
+M05.3/M06 не начинались. Android-сборки, CI, push, merge и публикации не запускались.
+Пользовательские изображения `docs/design` сохранены вне коммита.
+
 ## M05.1: устойчивость музыкальной сети — 2026-12-04
 
 Изменения локально продолжают `feature/music-home` от `1edefec26` перед 0.1.7.

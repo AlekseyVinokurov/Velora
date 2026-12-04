@@ -14,7 +14,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.LongSupplier;
 
-/** Small anonymous direct-AAC subset, not a cipher solver or SABR implementation.
+/** Small anonymous AAC-LC/Opus subset, not a cipher solver or SABR implementation.
  * Design references and pinned upstream revisions are recorded in docs/MUSIC_SOURCES.ru.md.
  * Implemented locally; no Metrolist/InnerTubeX/QuackJS source is vendored.
  */
@@ -28,9 +28,11 @@ public final class YouTubeMusicClient {
         public final int duration, itag;
         public final long expiresAtMs, contentLength;
         public final Map<String, String> headers;
+        public final MusicAudioQuality.Representation audio;
 
         private Stream(String id, String url, String title, String artist, String artwork,
-                       int duration, long expiresAtMs, int itag, long contentLength) {
+                       int duration, long expiresAtMs, int itag, long contentLength,
+                       MusicAudioQuality.Representation audio) {
             this.videoId = id;
             this.url = url;
             this.title = title;
@@ -40,11 +42,12 @@ public final class YouTubeMusicClient {
             this.expiresAtMs = expiresAtMs;
             this.itag = itag;
             this.contentLength = contentLength;
+            this.audio = audio;
             Map<String, String> headers = new LinkedHashMap<>();
             headers.put("User-Agent", InnerTubeClient.AUDIO_USER_AGENT);
             headers.put("Origin", "https://music.youtube.com");
             headers.put("Referer", "https://music.youtube.com/");
-            headers.put("Accept", "audio/mp4");
+            headers.put("Accept", audio.codec == MusicAudioQuality.Codec.OPUS ? "audio/webm" : "audio/mp4");
             headers.put("Accept-Encoding", "identity");
             this.headers = Collections.unmodifiableMap(headers);
         }
@@ -56,39 +59,61 @@ public final class YouTubeMusicClient {
         private final PlayerLoader loader;
         private final LongSupplier clock;
         private long networkEpoch = MusicNetworkState.epoch();
-        private final LinkedHashMap<String, Stream> entries = new LinkedHashMap<>();
-
+        private final LinkedHashMap<String, List<Stream>> entries = new LinkedHashMap<>();
         Cache(PlayerLoader loader, LongSupplier clock) { this.loader = loader; this.clock = clock; }
-
-        void invalidate(String videoId) {
-            synchronized (entries) { entries.remove(videoId); }
-        }
-
-        Stream resolve(String videoId) {
+        void invalidate(String videoId) { synchronized (entries) { entries.remove(videoId); } }
+        Stream resolve(String videoId) { return resolve(videoId, null); }
+        Stream resolve(String videoId, Stream locked) {
             if (!validId(videoId)) return null;
             long requestEpoch = MusicNetworkState.epoch();
             synchronized (entries) {
                 if (networkEpoch != requestEpoch) { entries.clear(); networkEpoch = requestEpoch; }
-                Stream cached = entries.get(videoId);
-                if (cached != null && cached.expiresAtMs > clock.getAsLong() + EXPIRY_MARGIN_MS) return cached;
-                entries.remove(videoId);
+                Stream cached = selectStream(entries.get(videoId), locked, clock.getAsLong());
+                if (cached != null) return cached;
             }
-            // Network outside the cache lock; one slow query must not block a different track.
-            Stream loaded;
-            try { loaded = parsePlayer(loader.load(videoId), videoId, clock.getAsLong()); }
+            List<Stream> loaded;
+            try { loaded = parseRepresentations(loader.load(videoId), videoId, clock.getAsLong()); }
             catch (Exception ignored) { return null; }
             if (requestEpoch != MusicNetworkState.epoch()) return null;
-            if (loaded != null) synchronized (entries) {
+            if (!loaded.isEmpty()) synchronized (entries) {
                 if (entries.size() >= 32) entries.remove(entries.keySet().iterator().next());
                 entries.put(videoId, loaded);
             }
-            return loaded;
+            return selectStream(loaded, locked, clock.getAsLong());
         }
+        boolean canDowngrade(Stream current) {
+            synchronized (entries) {
+                if (networkEpoch != MusicNetworkState.epoch()) return false;
+                Stream next = selectStream(entries.get(current.videoId), null, clock.getAsLong());
+                return next != null && next.itag != current.itag && next.audio.bitrate > 0
+                        && next.audio.bitrate < current.audio.bitrate;
+            }
+        }
+    }
+
+    private static Stream selectStream(List<Stream> streams, Stream locked, long now) {
+        if (streams == null) return null;
+        List<Stream> fresh = new ArrayList<>();
+        List<MusicAudioQuality.Representation> formats = new ArrayList<>();
+        for (Stream stream : streams) {
+            if (stream.expiresAtMs <= now + EXPIRY_MARGIN_MS) continue;
+            if (locked != null) {
+                if (stream.videoId.equals(locked.videoId) && stream.itag == locked.itag
+                        && stream.audio.codec == locked.audio.codec && stream.contentLength == locked.contentLength) return stream;
+            } else { fresh.add(stream); formats.add(stream.audio); }
+        }
+        if (locked != null) return null;
+        int selected = MusicAudioQuality.select(formats, MusicAudioQuality.mode(), MusicAudioQuality.budget());
+        return selected < 0 ? null : fresh.get(selected);
     }
 
     private YouTubeMusicClient() {}
 
     public static Stream resolve(String videoId) { return CACHE.resolve(videoId); }
+    static Stream resolve(String videoId, Stream locked) { return CACHE.resolve(videoId, locked); }
+    public static boolean canDowngrade(Stream current) {
+        return current != null && MusicAudioQuality.mode() == MusicAudioQuality.Mode.AUTO && CACHE.canDowngrade(current);
+    }
 
     public static void invalidate(String reference) { CACHE.invalidate(videoId(reference)); }
 
@@ -133,7 +158,11 @@ public final class YouTubeMusicClient {
     }
 
     static Stream parsePlayer(String body, String requestedId, long nowMs) {
-        if (!validId(requestedId)) return null;
+        return selectStream(parseRepresentations(body, requestedId, nowMs), null, nowMs);
+    }
+
+    private static List<Stream> parseRepresentations(String body, String requestedId, long nowMs) {
+        if (!validId(requestedId)) return Collections.emptyList();
         try {
             JSONObject root = new JSONObject(body);
             JSONObject status = root.optJSONObject("playabilityStatus");
@@ -143,20 +172,31 @@ public final class YouTubeMusicClient {
                     || !requestedId.equals(details.optString("videoId"))
                     || details.optBoolean("isLiveContent", false) || details.optBoolean("isUpcoming", false)
                     || hasProtection(root, "licenseInfos") || hasProtection(root, "drmFamilies")
-                    || hasProtection(data, "licenseInfos") || hasProtection(data, "drmFamilies")) return null;
+                    || hasProtection(data, "licenseInfos") || hasProtection(data, "drmFamilies")) return Collections.emptyList();
             int duration = details.optInt("lengthSeconds", 0);
-            if (duration <= 0) return null;
+            if (duration <= 0) return Collections.emptyList();
             long lifetime = data.optLong("expiresInSeconds", 0);
-            if (lifetime <= 0 || lifetime > Long.MAX_VALUE / 1000 - nowMs / 1000) return null;
+            if (lifetime <= 0 || lifetime > Long.MAX_VALUE / 1000 - nowMs / 1000) return Collections.emptyList();
             long responseExpiry = nowMs + lifetime * 1000;
             JSONArray formats = data.optJSONArray("adaptiveFormats");
-            if (formats == null) return null;
-            JSONObject selected = null;
-            long selectedExpiry = 0;
-            int bestBitrate = -1;
+            if (formats == null) return Collections.emptyList();
+            String cover = "";
+            JSONObject thumbnail = details.optJSONObject("thumbnail");
+            JSONArray images = thumbnail == null ? null : thumbnail.optJSONArray("thumbnails");
+            if (images != null && images.length() > 0) {
+                JSONObject image = images.optJSONObject(images.length() - 1);
+                String value = image == null ? "" : image.optString("url", "");
+                if (value.startsWith("https://") && safeText(value)) cover = value;
+            }
+            List<Stream> streams = new ArrayList<>();
             for (int i = 0; i < Math.min(formats.length(), 100); i++) {
                 JSONObject format = formats.optJSONObject(i);
-                if (format == null || !format.optString("mimeType", "").matches("audio/mp4;\\s*codecs=\"mp4a\\.40\\.2\"")
+                if (format == null) continue;
+                String mime = format.optString("mimeType", "");
+                MusicAudioQuality.Codec codec = mime.matches("audio/mp4;\\s*codecs=\"mp4a\\.40\\.2\"")
+                        ? MusicAudioQuality.Codec.AAC : mime.matches("audio/webm;\\s*codecs=\"opus\"")
+                        ? MusicAudioQuality.Codec.OPUS : null;
+                if (codec == null
                         || format.has("width") || format.has("height")
                         || !format.optString("signatureCipher", "").isEmpty()
                         || !format.optString("cipher", "").isEmpty()
@@ -170,22 +210,18 @@ public final class YouTubeMusicClient {
                 long urlExpiry = mediaUrlExpiry(url);
                 long expiry = Math.min(responseExpiry, urlExpiry);
                 if (expiry <= nowMs + EXPIRY_MARGIN_MS) continue;
-                int bitrate = format.optInt("bitrate", 0);
-                if (bitrate > bestBitrate) { selected = format; selectedExpiry = expiry; bestBitrate = bitrate; }
+                int bitrate = format.optInt("averageBitrate", 0);
+                if (bitrate <= 0) bitrate = format.optInt("bitrate", 0);
+                String quality = format.optString("audioQuality", "");
+                int tier = "AUDIO_QUALITY_HIGH".equals(quality) ? 3 : "AUDIO_QUALITY_MEDIUM".equals(quality)
+                        ? 2 : "AUDIO_QUALITY_LOW".equals(quality) ? 1 : 0;
+                MusicAudioQuality.Representation audio = new MusicAudioQuality.Representation(codec, bitrate,
+                        format.optInt("audioSampleRate", 0), format.optInt("audioChannels", 0), tier);
+                streams.add(new Stream(requestedId, url, details.optString("title", ""), details.optString("author", ""),
+                        cover, duration, expiry, format.getInt("itag"), format.getLong("contentLength"), audio));
             }
-            if (selected == null) return null;
-            String cover = "";
-            JSONObject thumbnail = details.optJSONObject("thumbnail");
-            JSONArray images = thumbnail == null ? null : thumbnail.optJSONArray("thumbnails");
-            if (images != null && images.length() > 0) {
-                JSONObject image = images.optJSONObject(images.length() - 1);
-                String value = image == null ? "" : image.optString("url", "");
-                if (value.startsWith("https://") && safeText(value)) cover = value;
-            }
-            return new Stream(requestedId, selected.getString("url"), details.optString("title", ""),
-                    details.optString("author", ""), cover, duration, selectedExpiry,
-                    selected.getInt("itag"), selected.getLong("contentLength"));
-        } catch (Exception ignored) { return null; }
+            return streams;
+        } catch (Exception ignored) { return Collections.emptyList(); }
     }
 
     private static long mediaUrlExpiry(String value) {

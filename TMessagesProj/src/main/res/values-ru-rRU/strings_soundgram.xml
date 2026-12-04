@@ -364,4 +364,10 @@
     <string name="sg_music_no_results">Нет результатов или каталог сейчас недоступен.</string>
     <string name="sg_music_catalog_notice">Результаты каталога. Доступность полного аудио проверяется при запуске трека.</string>
     <string name="sg_music_catalog_only">Запись каталога</string>
+    <string name="sg_music_quality_title">Качество звука</string>
+    <string name="sg_music_quality_auto">Авто</string>
+    <string name="sg_music_quality_maximum">Максимальное</string>
+    <string name="sg_music_quality_saver">Экономия трафика</string>
+    <string name="sg_music_quality_hint">Применяется со следующего трека. Авто учитывает измеренную скорость соединения. Доступные форматы зависят от источника.</string>
+    <string name="sg_music_quality_kbps">кбит/с</string>
 </resources>

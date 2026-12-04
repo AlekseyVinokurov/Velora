@@ -433,4 +433,10 @@
     <string name="sg_music_no_results">No results or the catalog is currently unavailable.</string>
     <string name="sg_music_catalog_notice">Catalog results. Full audio availability is checked when you play a track.</string>
     <string name="sg_music_catalog_only">Catalog entry</string>
+    <string name="sg_music_quality_title">Audio quality</string>
+    <string name="sg_music_quality_auto">Auto</string>
+    <string name="sg_music_quality_maximum">Maximum</string>
+    <string name="sg_music_quality_saver">Data Saver</string>
+    <string name="sg_music_quality_hint">Applies to the next track. Auto adapts to measured connection performance. Available formats depend on the source.</string>
+    <string name="sg_music_quality_kbps">kbps</string>
 </resources>
