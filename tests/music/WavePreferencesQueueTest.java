@@ -34,6 +34,36 @@ public class WavePreferencesQueueTest {
         e.hash = TrackSanitizer.generateHash(artist, title);e.startedAt = System.currentTimeMillis() - 10_000;
         e.completedAt = e.listenedAt = System.currentTimeMillis();return e;
     }
+    static void sessionDiscovery() throws Exception {
+        WaveQueueManager first = manager(3), second = manager(3), other = manager(4);
+        try {
+            InnerTubeClient.RawTrack repeated = song("Artist", "first");
+            repeated.downloadUrl = "https://fixture/first.mp3";
+            field("isRunning").setBoolean(first, true);
+            check(call(first, "resolveSingleCandidate", new Class<?>[]{InnerTubeClient.RawTrack.class}, repeated) != null,
+                    "usable recommendation is prepared without adding a listening fact");
+            add(second, "discoveryPool", song("Artist", "first"), song("Artist", "fresh"));
+            check(next(second).title.equals("fresh"), "next session suppresses the previous session exposure");
+            check(next(second).title.equals("first"), "limited pool eventually reuses the exposed track");
+            add(other, "discoveryPool", song("Artist", "first"), song("Artist", "fresh"));
+            check(next(other).title.equals("first"), "exposure memory is isolated by stable account ID");
+            field("waveMode").setInt(second, WaveQueueManager.MODE_ARTIST);
+            add(second, "anchorPool", repeated);
+            check(next(second) == repeated, "explicit artist mode retains exposed tracks");
+            field("detectedCluster").set(second, "рэп");
+            add(second, "discoveryPool", song("Mozart", "Classical concerto"), song("Unknown", "rap song"));
+            check(pool(second, "discoveryPool").size() == 1, "cold discovery cannot bypass genre isolation");
+            first.stop();
+            call(first, "rememberRecommendation", new Class<?>[]{InnerTubeClient.RawTrack.class}, song("Artist", "late"));
+            add(other, "discoveryPool", song("Artist", "late"));
+            check(next(other) != null, "cancelled session leaves other account usable");
+            WaveQueueManager reopened = manager(3);
+            try {
+                add(reopened, "discoveryPool", song("Artist", "late"), song("Artist", "fresh"));
+                check(next(reopened).title.equals("late"), "cancelled session cannot record late exposure");
+            } finally { reopened.stop(); }
+        } finally { first.stop(); second.stop(); other.stop(); }
+    }
     public static void main(String[] args) throws Exception {
         WaveHistoryDao.histories.put(100L, Arrays.asList(complete("Preferred", "p0"), complete("Preferred", "p1"), complete("Preferred", "p2"),
                 complete("Mozart", "Classical concerto"), complete("Mozart", "m1"), complete("Mozart", "m2")));
@@ -74,6 +104,7 @@ public class WavePreferencesQueueTest {
             call(unavailable, "resolveBatch", new Class<?>[]{int.class}, 1);
             check(Collections.frequency(MusicSourceResolver.attempted, "Preferred/variant") == 2,
                     "same composition with different source IDs retains both resolution alternatives");
+            sessionDiscovery();
         } finally {
             for (WaveQueueManager m : Arrays.asList(personalized, cold, genre, ratio, unavailable)) m.stop();
             SmartRadioEngine.isWaveActive = false;

@@ -86,7 +86,7 @@ public class WavePreferencesTest {
         check(skipped.isEnabled() && skipped.score("Skip", "song0") < accidental.score("Skip", "song0"), "repeated early skips strengthen artist penalty");
         List<InnerTubeClient.RawTrack> negative = Arrays.asList(song("Skip", "song0"), song("Neutral", "new"));
         check(skipped.choose(negative, Collections.emptyList(), 1) == 1, "negative signal lowers priority");
-        check(skipped.choose(negative, Collections.emptyList(), 4) == 0, "negative signal does not ban exploration");
+        check(skipped.choose(negative, Collections.emptyList(), 4) == 1, "exploration prefers an unfamiliar artist");
         check(skipped.choose(Collections.singletonList(negative.get(0)), Arrays.asList("skip", "skip"), 1) == 0, "single-artist pool never starves");
         WavePreferences recovered = profile(9005, NOW + WavePreferences.HISTORY_WINDOW_MS);
         check(!recovered.isEnabled() && recovered.score("Skip", "song0") == 0, "old negative preference expires without deleting history");
@@ -117,5 +117,29 @@ public class WavePreferencesTest {
             if (sequence <= 13) check(Collections.frequency(recent, "fav") <= 2, "favorite artist limited to two of five while alternatives exist");
         }
         check(delivered.size() == 22, "finite pool drains completely without hard filtering");
+        discoveryChecks(fav);
+    }
+
+    static void discoveryChecks(WavePreferences fav) {
+        List<InnerTubeClient.RawTrack> tracks = Arrays.asList(song("Fav", "song0"), song("Fav", "fresh"));
+        check(fav.choose(tracks, Collections.emptyList(), 1, Collections.emptySet(), true) == 1,
+                "confirmed recent track loses priority even to a new track by the same artist");
+        check(fav.choose(tracks, Collections.emptyList(), 1, Collections.emptySet(), false) == 0,
+                "explicit artist and album modes can retain exact track preference");
+        check(profile(9001, NOW + WavePreferences.RECENT_WINDOW_MS + 1).choose(
+                tracks, Collections.emptyList(), 1, Collections.emptySet(), true) == 0,
+                "recent suppression expires without permanent exclusion");
+        Set<String> exposure = Collections.singleton(TrackSanitizer.generateHash("Fav", "fresh"));
+        check(fav.choose(Collections.singletonList(tracks.get(1)), Arrays.asList("fav", "fav"), 1, exposure, true) == 0,
+                "single recent exposed track remains eligible");
+        check(fav.choose(Arrays.asList(song("Fav", "fresh"), song("Unknown", "new")),
+                Collections.emptyList(), 4, Collections.emptySet(), true) == 1,
+                "bounded exploration selects unfamiliar music over a positive known artist");
+        WavePreferences cold = WavePreferences.empty();
+        check(cold.choose(Arrays.asList(song("Same", "one"), song("Other", "two")),
+                Collections.singletonList("same"), 1) == 1, "cold start still enforces artist diversity");
+        check(cold.choose(Arrays.asList(song("Same", "one"), song("Other", "two")),
+                Collections.emptyList(), 1, Collections.singleton(TrackSanitizer.generateHash("Same", "one")), true) == 1,
+                "transient exposure also diversifies accounts without listening signals");
     }
 }

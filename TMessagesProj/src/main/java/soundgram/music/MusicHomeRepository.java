@@ -1,5 +1,7 @@
 package soundgram.music;
 
+import org.telegram.messenger.FileLog;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -11,18 +13,23 @@ import soundgram.music.wave.WavePreferences;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
+import java.net.URLEncoder;
+import java.util.Collections;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Read-only home queries. No queue changes, history writes or audio preloading. */
 public final class MusicHomeRepository {
     public static final int LIMIT = 12;
-    public enum Section { RECENT, RECOMMENDATIONS, RELEASES, POPULAR, ALBUMS, ARTISTS, PLAYLISTS }
+    public enum Section { RECENT, RECOMMENDATIONS, RELEASES, POPULAR, ALBUMS, ARTISTS, SIMILAR_ARTISTS, PLAYLISTS }
     public enum Kind { TRACK, ALBUM, ARTIST, PLAYLIST }
 
     public static final class Item {
@@ -44,6 +51,9 @@ public final class MusicHomeRepository {
 
     private final long userId;
     private final File storage, playlists;
+    private final AtomicInteger recommendationRequest = new AtomicInteger();
+    private Set<String> previousRecommendations = Collections.emptySet();
+    private List<Item> previousRecommendationItems = Collections.emptyList();
 
     public MusicHomeRepository(long userId, File storage, File playlists) {
         this.userId = userId;
@@ -57,14 +67,14 @@ public final class MusicHomeRepository {
             case RECENT: return recent(history());
             case RECOMMENDATIONS: return recommendations(history(), cancelled);
             case ARTISTS: return artists(history());
+            case SIMILAR_ARTISTS: return discoverArtists(history(), cancelled);
             case ALBUMS: return albums();
             case PLAYLISTS: return playlists();
             case POPULAR:
                 return parseCatalog(MusicWebSearcher.fetchHtml(
                         "https://api.deezer.com/chart/0/tracks?limit=12"), false, LocalDate.now());
             case RELEASES:
-                return parseCatalog(MusicWebSearcher.fetchHtml(
-                        "https://api.deezer.com/editorial/0/releases?limit=12"), true, LocalDate.now());
+                return releases(history(), cancelled);
             default: throw new IllegalArgumentException("Unknown home section");
         }
     }
@@ -96,59 +106,191 @@ public final class MusicHomeRepository {
         return items;
     }
 
-    private List<Item> recommendations(List<WaveHistoryDao.HistoryEntry> history,
-                                       AtomicBoolean cancelled) {
+    private List<WaveHistoryDao.HistoryEntry> preferredSeeds(List<WaveHistoryDao.HistoryEntry> history) {
         WavePreferences preferences = WavePreferences.fromHistory(history, System.currentTimeMillis());
-        if (!preferences.isEnabled()) return new ArrayList<>();
-        WaveHistoryDao.HistoryEntry seed = null;
+        List<WaveHistoryDao.HistoryEntry> seeds = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
         for (WaveHistoryDao.HistoryEntry entry : history) {
-            if (!valid(entry.title, entry.artist) || (entry.listenedAt <= 0 && entry.completedAt <= 0)
-                    || preferences.score(entry.artist, entry.title) <= 0) continue;
-            if (seed == null || preferences.score(entry.artist, entry.title)
-                    > preferences.score(seed.artist, seed.title)) seed = entry;
+            if (entry.startedAt > 0 && valid(entry.title, entry.artist)
+                    && (entry.listenedAt > 0 || entry.completedAt > 0)
+                    && preferences.score(entry.artist, entry.title) > 0 && seen.add(entry.hash)) seeds.add(entry);
         }
-        if (seed == null || cancelled.get()) return new ArrayList<>();
-        List<InnerTubeClient.RawTrack> matches = InnerTubeClient.searchSongs(
-                seed.artist + " " + seed.title, 5, cancelled);
-        String seedHash = TrackSanitizer.generateHash(seed.artist, seed.title);
-        for (InnerTubeClient.RawTrack match : matches) {
-            // Do not turn an unrelated search hit into a personalized radio seed.
-            if (cancelled.get()) break;
-            if (match.videoId == null || match.videoId.isEmpty()
-                    || !MusicSourceResolver.matches(seed.artist, seed.title, (int) (seed.durationMs / 1000),
-                            match.artist, match.title, match.durationSec)) continue;
-            return rankRecommendations(InnerTubeClient.fetchRadioBatch(match.videoId, null, cancelled).tracks,
-                    preferences, seedHash);
+        seeds.sort(Comparator.comparingDouble((WaveHistoryDao.HistoryEntry e) ->
+                preferences.score(e.artist, e.title)).reversed());
+        return new ArrayList<>(seeds.subList(0, Math.min(6, seeds.size())));
+    }
+
+    private List<Item> recommendations(List<WaveHistoryDao.HistoryEntry> history, AtomicBoolean cancelled) {
+        int request = recommendationRequest.incrementAndGet();
+        WavePreferences preferences = WavePreferences.fromHistory(history, System.currentTimeMillis());
+        List<WaveHistoryDao.HistoryEntry> seeds = preferredSeeds(history);
+        Collections.rotate(seeds, -(request - 1));
+        List<InnerTubeClient.RawTrack> candidates = radioCandidates(seeds, cancelled);
+        Map<String, Item> catalogItems = new HashMap<>();
+        if (candidates.isEmpty() && !cancelled.get()) {
+            try {
+                for (Item item : parseCatalog(MusicWebSearcher.fetchHtml(
+                        "https://api.deezer.com/chart/0/tracks?limit=48"), false, LocalDate.now(), 48)) {
+                    candidates.add(new InnerTubeClient.RawTrack(null, item.title, item.artist, item.duration,
+                            null, item.cover));
+                    catalogItems.put(TrackSanitizer.generateHash(item.artist, item.title), item);
+                }
+            } catch (Exception e) { FileLog.e("Music recommendation fallback unavailable", e); }
         }
-        return new ArrayList<>();
+        Set<String> previous;
+        synchronized (this) { previous = new HashSet<>(previousRecommendations); }
+        Collections.rotate(candidates, -(request - 1) * 3);
+        List<Item> items = rankRecommendations(candidates, preferences, "", previous);
+        return acceptRecommendations(items, catalogItems, request, cancelled);
+    }
+
+    private List<InnerTubeClient.RawTrack> radioCandidates(List<WaveHistoryDao.HistoryEntry> seeds,
+                                                          AtomicBoolean cancelled) {
+        List<InnerTubeClient.RawTrack> candidates = new ArrayList<>();
+        for (int i = 0; i < Math.min(2, seeds.size()) && !cancelled.get(); i++) {
+            WaveHistoryDao.HistoryEntry seed = seeds.get(i);
+            for (InnerTubeClient.RawTrack match : InnerTubeClient.searchSongs(
+                    seed.artist + " " + seed.title, 5, cancelled)) {
+                if (cancelled.get()) return new ArrayList<>();
+                if (match == null || match.videoId == null || match.videoId.isEmpty()
+                        || !MusicSourceResolver.matches(seed.artist, seed.title, (int) (seed.durationMs / 1000),
+                                match.artist, match.title, match.durationSec)) continue;
+                candidates.addAll(InnerTubeClient.fetchRadioBatch(match.videoId, null, cancelled).tracks);
+                break;
+            }
+        }
+        return candidates;
+    }
+
+    private synchronized List<Item> acceptRecommendations(List<Item> items, Map<String, Item> catalogItems,
+                                                          int request, AtomicBoolean cancelled) {
+        if (cancelled.get() || request != recommendationRequest.get()) return new ArrayList<>();
+        if (items.isEmpty()) return new ArrayList<>(previousRecommendationItems);
+        Set<String> hashes = new HashSet<>();
+        for (int i = 0; i < items.size(); i++) {
+            Item item = items.get(i);
+            String hash = TrackSanitizer.generateHash(item.artist, item.title);
+            hashes.add(hash);
+            if (catalogItems.containsKey(hash)) items.set(i, catalogItems.get(hash));
+        }
+        previousRecommendations = hashes;
+        previousRecommendationItems = new ArrayList<>(items);
+        return items;
     }
 
     static List<Item> rankRecommendations(List<InnerTubeClient.RawTrack> candidates,
                                          WavePreferences preferences, String seedHash) {
-        List<InnerTubeClient.RawTrack> ranked = new ArrayList<>(candidates);
-        ranked.sort(Comparator.comparingDouble((InnerTubeClient.RawTrack t) ->
-                preferences.score(t.artist, t.title)).reversed());
-        List<Item> items = new ArrayList<>();
+        return rankRecommendations(candidates, preferences, seedHash, Collections.emptySet());
+    }
+
+    static List<Item> rankRecommendations(List<InnerTubeClient.RawTrack> candidates,
+                                         WavePreferences preferences, String seedHash, Set<String> previous) {
+        List<InnerTubeClient.RawTrack> remaining = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         seen.add(seedHash);
-        for (InnerTubeClient.RawTrack track : ranked) {
-            if (!valid(track.title, track.artist)
-                    || !seen.add(TrackSanitizer.generateHash(track.artist, track.title))) continue;
+        for (InnerTubeClient.RawTrack track : candidates) {
+            if (track != null && valid(track.title, track.artist)
+                    && seen.add(TrackSanitizer.generateHash(track.artist, track.title))) remaining.add(track);
+        }
+        List<Item> items = new ArrayList<>();
+        List<String> artists = new ArrayList<>();
+        while (!remaining.isEmpty() && items.size() < LIMIT) {
+            InnerTubeClient.RawTrack track = remaining.remove(preferences.choose(
+                    remaining, artists, items.size() + 1, previous, true));
             items.add(new Item(Kind.TRACK, track.title, track.artist, track.coverUrl, "",
                     track.videoId, track.durationSec));
-            if (items.size() == LIMIT) break;
+            artists.add(WavePreferences.normalizeArtist(track.artist));
+            if (artists.size() > WavePreferences.ARTIST_WINDOW) artists.remove(0);
         }
         return items;
     }
 
+    private List<Item> discoverArtists(List<WaveHistoryDao.HistoryEntry> history, AtomicBoolean cancelled) {
+        List<Item> items = new ArrayList<>();
+        List<WaveHistoryDao.HistoryEntry> seeds = preferredSeeds(history);
+        Set<String> seen = new HashSet<>();
+        for (Item item : artists(history)) seen.add(WavePreferences.normalizeArtist(item.title));
+        for (String name : preferredArtistNames(seeds)) {
+            if (cancelled.get()) return new ArrayList<>();
+            try {
+                long id = artistId(name);
+                if (id <= 0 || cancelled.get()) continue;
+                JSONArray data = new JSONObject(MusicWebSearcher.fetchHtml(
+                        "https://api.deezer.com/artist/" + id + "/related?limit=6")).getJSONArray("data");
+                for (int i = 0; i < data.length() && items.size() < LIMIT; i++) {
+                    JSONObject artist = data.optJSONObject(i);
+                    String related = artist == null ? "" : artist.optString("name", "").trim();
+                    if (!related.isEmpty() && seen.add(WavePreferences.normalizeArtist(related))) {
+                        items.add(new Item(Kind.ARTIST, related, "", image(artist, "picture_medium"), "", "", 0));
+                    }
+                }
+            } catch (Exception e) { FileLog.e("Similar artists unavailable", e); }
+        }
+        return cancelled.get() ? new ArrayList<>() : items;
+    }
+
+    private List<Item> releases(List<WaveHistoryDao.HistoryEntry> history, AtomicBoolean cancelled) throws Exception {
+        List<Item> items = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (String name : preferredArtistNames(preferredSeeds(history))) {
+            if (cancelled.get()) return new ArrayList<>();
+            try {
+                long id = artistId(name);
+                if (id <= 0 || cancelled.get()) continue;
+                JSONObject response = new JSONObject(MusicWebSearcher.fetchHtml(
+                        "https://api.deezer.com/artist/" + id + "/albums?limit=24"));
+                JSONArray data = response.getJSONArray("data");
+                // Artist album listings may omit the artist object. The verified endpoint supplies it.
+                for (int i = 0; i < data.length(); i++) {
+                    JSONObject album = data.optJSONObject(i);
+                    if (album != null && !album.has("artist")) album.put("artist", new JSONObject().put("name", name));
+                }
+                List<Item> albums = parseCatalog(response.toString(), true, LocalDate.now(), 24);
+                for (Item album : albums) {
+                    if (WavePreferences.normalizeArtist(album.artist).equals(WavePreferences.normalizeArtist(name))
+                            && seen.add(album.reference) && items.size() < LIMIT) items.add(album);
+                }
+            } catch (Exception e) { FileLog.e("Preferred artist releases unavailable", e); }
+        }
+        if (!items.isEmpty() || cancelled.get()) return items;
+        return parseCatalog(MusicWebSearcher.fetchHtml(
+                "https://api.deezer.com/editorial/0/releases?limit=12"), true, LocalDate.now());
+    }
+
+    private static List<String> preferredArtistNames(List<WaveHistoryDao.HistoryEntry> seeds) {
+        List<String> names = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (WaveHistoryDao.HistoryEntry seed : seeds) {
+            if (seen.add(WavePreferences.normalizeArtist(seed.artist))) names.add(seed.artist);
+            if (names.size() == 2) break;
+        }
+        return names;
+    }
+
+    private static long artistId(String name) throws Exception {
+        JSONArray data = new JSONObject(MusicWebSearcher.fetchHtml(
+                "https://api.deezer.com/search/artist?q=" + URLEncoder.encode(name, "UTF-8") + "&limit=5"))
+                .getJSONArray("data");
+        for (int i = 0; i < data.length(); i++) {
+            JSONObject artist = data.optJSONObject(i);
+            if (artist != null && WavePreferences.normalizeArtist(name).equals(
+                    WavePreferences.normalizeArtist(artist.optString("name", "")))) return artist.optLong("id");
+        }
+        return 0;
+    }
+
     /** Catalog order is provider order. Missing dates never become claimed new releases. */
     static List<Item> parseCatalog(String response, boolean releases, LocalDate today) throws Exception {
+        return parseCatalog(response, releases, today, LIMIT);
+    }
+
+    private static List<Item> parseCatalog(String response, boolean releases, LocalDate today, int limit) throws Exception {
         JSONObject root = new JSONObject(response);
         if (root.has("error")) throw new IllegalStateException("Deezer catalog unavailable");
         JSONArray data = root.getJSONArray("data");
         List<Item> items = new ArrayList<>();
         Set<Long> seen = new HashSet<>();
-        for (int i = 0; i < data.length() && items.size() < LIMIT; i++) {
+        for (int i = 0; i < data.length() && items.size() < limit; i++) {
             JSONObject value = data.optJSONObject(i);
             if (value == null) continue;
             JSONObject artist = value.optJSONObject("artist");

@@ -88,7 +88,8 @@ media = (SRC / 'org/telegram/messenger/MediaController.java').read_text()
 queue = (SRC / 'soundgram/music/wave/WaveQueueManager.java').read_text()
 assert 'markAsPlayed' not in queue
 assert 'sessionPreparedKeys' in queue
-assert 'historyDb.isRecentlyPlayed(historyAccountId, hash)' in queue
+assert 'historyDb.readHistory(historyAccountId, WavePreferences.HISTORY_LIMIT)' in queue
+assert 'recentRecommendations(historyAccountId), waveMode != MODE_ALBUM && waveMode != MODE_ARTIST' in queue
 assert 'SmartRadioEngine.reportTrackPlayed(messageObject);' not in media
 assert 'playingMessageObject.audioProgressSec * 1000' not in media
 assert 'Utilities.globalQueue.postRunnable(() -> soundgram.music.wave.WaveHistoryDao.getInstance().recordPlayback(snapshot))' in media

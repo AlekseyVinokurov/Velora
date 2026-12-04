@@ -17,6 +17,7 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -47,6 +48,33 @@ public final class WaveQueueManager {
     private static final int BATCH_SIZE = 8;
     private static final int RE_SEED_INTERVAL = 8;
     private static final Random sRandom = new Random();
+    private static final int RECENT_RECOMMENDATION_LIMIT = 64, ACCOUNT_MEMORY_LIMIT = 8;
+    // Bounded, transient exposure memory. Prepared tracks are never listening facts.
+    private static final Map<Long, LinkedHashMap<String, Long>> recentRecommendations =
+            new LinkedHashMap<>();
+
+    private static synchronized Set<String> recentRecommendations(long userId) {
+        LinkedHashMap<String, Long> tracks = recentRecommendations.get(userId);
+        if (tracks == null) return Collections.emptySet();
+        long cutoff = System.currentTimeMillis() - WavePreferences.RECENT_WINDOW_MS;
+        tracks.values().removeIf(time -> time < cutoff);
+        return new HashSet<>(tracks.keySet());
+    }
+
+    private void rememberRecommendation(InnerTubeClient.RawTrack track) {
+        if (historyAccountId <= 0 || cancelFlag.get()) return;
+        synchronized (WaveQueueManager.class) {
+            LinkedHashMap<String, Long> tracks = recentRecommendations.computeIfAbsent(
+                    historyAccountId, key -> new LinkedHashMap<>());
+            String hash = TrackSanitizer.generateHash(track.artist, track.title);
+            tracks.remove(hash);
+            tracks.put(hash, System.currentTimeMillis());
+            while (tracks.size() > RECENT_RECOMMENDATION_LIMIT) tracks.remove(tracks.keySet().iterator().next());
+            while (recentRecommendations.size() > ACCOUNT_MEMORY_LIMIT) {
+                recentRecommendations.remove(recentRecommendations.keySet().iterator().next());
+            }
+        }
+    }
 
     public static final int MODE_GENRE = 0;
     public static final int MODE_ARTIST = 1;
@@ -388,6 +416,7 @@ public final class WaveQueueManager {
                 if (cancelFlag.get() || !isRunning) return;
 
                 List<InnerTubeClient.RawTrack> initialPool = interleaveBatches(batches);
+                if (waveMode == MODE_GENRE || waveMode == MODE_PLAYLIST) Collections.shuffle(initialPool, sRandom);
                 addCandidatesFiltered(discoveryPool, initialPool);
 
                 int totalCandidates;
@@ -550,8 +579,8 @@ public final class WaveQueueManager {
     private void refreshPreferences() {
         long now = SystemClock.uptimeMillis();
         if (cancelFlag.get() || now < nextPreferenceRefreshMs) return;
-        WavePreferences snapshot = WavePreferences.fromHistory(
-                historyDb.readHistory(historyAccountId, WavePreferences.HISTORY_LIMIT), System.currentTimeMillis());
+        List<WaveHistoryDao.HistoryEntry> history = historyDb.readHistory(historyAccountId, WavePreferences.HISTORY_LIMIT);
+        WavePreferences snapshot = WavePreferences.fromHistory(history, System.currentTimeMillis());
         if (cancelFlag.get()) return;
         preferences = snapshot;
         nextPreferenceRefreshMs = now + 60_000L;
@@ -559,9 +588,9 @@ public final class WaveQueueManager {
 
     // Keep the discovery/anchor ratio and all source resolution after this selection.
     private InnerTubeClient.RawTrack pollRankedCandidate(Deque<InnerTubeClient.RawTrack> pool, int sequence) {
-        if (!preferences.isEnabled()) return pool.pollFirst();
         List<InnerTubeClient.RawTrack> candidates = new ArrayList<>(pool);
-        int index = preferences.choose(candidates, new ArrayList<>(recentCandidateArtists), sequence);
+        int index = preferences.choose(candidates, new ArrayList<>(recentCandidateArtists), sequence,
+                recentRecommendations(historyAccountId), waveMode != MODE_ALBUM && waveMode != MODE_ARTIST);
         if (index < 0) return null;
         InnerTubeClient.RawTrack chosen = candidates.get(index);
         pool.removeFirstOccurrence(chosen);
@@ -611,19 +640,6 @@ public final class WaveQueueManager {
             return null;
         }
 
-        // В режимах Альбома и Артиста НЕ фильтруем историю
-        if (waveMode != MODE_ALBUM && waveMode != MODE_ARTIST) {
-            String hash = TrackSanitizer.generateHash(cleanArtist, cleanTitle);
-            boolean poolPlentiful;
-            synchronized (discoveryPool) {
-                poolPlentiful = (discoveryPool.size() + anchorPool.size()) >= 15;
-            }
-            if (poolPlentiful && historyDb.isRecentlyPlayed(historyAccountId, hash)) {
-                sessionPreparedKeys.add(candidateKey);
-                return null;
-            }
-        }
-
         // Если у кандидата уже есть прямой downloadUrl — создаем MessageObject мгновенно
         if (candidate.downloadUrl != null && !candidate.downloadUrl.isEmpty()) {
             int dur = candidate.durationSec > 0 ? candidate.durationSec : 180;
@@ -632,6 +648,7 @@ public final class WaveQueueManager {
                     -(long) candidate.downloadUrl.hashCode(), candidate.coverUrl);
 
             sessionPreparedKeys.add(candidateKey);
+            rememberRecommendation(candidate);
             return msg;
         }
 
@@ -668,6 +685,7 @@ public final class WaveQueueManager {
 
         sessionPreparedKeys.add(candidateKey);
         sessionPreparedKeys.add(resolvedKey);
+        rememberRecommendation(candidate);
 
         return msg;
     }

@@ -58,7 +58,10 @@ public final class MusicHomeTest {
             check(picks.get(0).artist.equals("Fav"), "existing preferences order real candidates");
             check(picks.get(0).videoId.equals("b"), "provider identity preserved");
             InnerTubeClient.search = List.of(new InnerTubeClient.RawTrack("wrong", "unrelated", "Fav", 180));
-            check(own.load(MusicHomeRepository.Section.RECOMMENDATIONS, cancelled).isEmpty(), "unrelated search hit cannot seed picks");
+            check(new MusicHomeRepository(101, storage, playlists).load(MusicHomeRepository.Section.RECOMMENDATIONS,
+                    cancelled).isEmpty(), "unrelated search hit cannot seed picks");
+            check(own.load(MusicHomeRepository.Section.RECOMMENDATIONS, cancelled).size() == 2,
+                    "provider outage retains the last usable shelf");
             cancelled.set(true);
             int calls = InnerTubeClient.calls;
             check(own.load(MusicHomeRepository.Section.RECOMMENDATIONS, cancelled).isEmpty(), "cancelled request");
@@ -88,10 +91,82 @@ public final class MusicHomeTest {
             Files.writeString(new File(playlists, "one.txt").toPath(), "My playlist");
             check(own.load(MusicHomeRepository.Section.PLAYLISTS, cancelled).get(0).reference.endsWith("one.txt"), "playlist opens original account file");
             check(new MusicHomeRepository(0, storage, playlists).load(MusicHomeRepository.Section.POPULAR, cancelled).isEmpty(), "logged out account does not load data");
+            discoveryHome(storage, playlists, cancelled);
             uiLifecycle(own);
             homeQueue();
         } finally { WaveHistoryDao.getInstance().close(); }
         System.out.println("Music home checks passed: " + checks);
+    }
+    static String chart(int count) {
+        List<String> rows = new ArrayList<>();
+        for (int i = 0; i < count; i++) rows.add("{\"id\":" + (i + 1) + ",\"title\":\"Track" + i
+                + "\",\"duration\":180,\"artist\":{\"name\":\"Artist" + (i % 6) + "\"}}");
+        return "{\"data\":[" + String.join(",", rows) + "]}";
+    }
+    static void discoveryHome(File storage, File playlists, AtomicBoolean cancelled) throws Exception {
+        String chartUrl = "https://api.deezer.com/chart/0/tracks?limit=48";
+        MusicWebSearcher.responses.put(chartUrl, chart(30));
+        MusicHomeRepository cold = new MusicHomeRepository(303, storage, playlists);
+        List<MusicHomeRepository.Item> first = cold.load(MusicHomeRepository.Section.RECOMMENDATIONS, cancelled);
+        List<MusicHomeRepository.Item> second = cold.load(MusicHomeRepository.Section.RECOMMENDATIONS, cancelled);
+        check(first.size() == 12 && second.size() == 12, "cold start returns bounded catalog recommendations");
+        check(first.stream().allMatch(t -> t.reference.startsWith("deezer:")), "cold catalog identities survive ranking");
+        Set<String> previous = new HashSet<>();
+        for (MusicHomeRepository.Item item : first) previous.add(item.title);
+        check(second.stream().noneMatch(t -> previous.contains(t.title)), "refresh replaces exposed tracks when alternatives suffice");
+        for (int i = 1; i < first.size(); i++) check(!first.get(i).artist.equals(first.get(i - 1).artist),
+                "cold shelf distributes artists");
+        check(WaveHistoryDao.getInstance().readHistory(303, 500).isEmpty(), "catalog discovery never fabricates listening history");
+        List<MusicHomeRepository.Item> isolated = new MusicHomeRepository(404, storage, playlists).load(
+                MusicHomeRepository.Section.RECOMMENDATIONS, cancelled);
+        check(isolated.get(0).title.equals(first.get(0).title), "refresh exposures stay within the account repository");
+        MusicWebSearcher.responses.put(chartUrl, chart(1));
+        MusicHomeRepository limited = new MusicHomeRepository(505, storage, playlists);
+        check(limited.load(MusicHomeRepository.Section.RECOMMENDATIONS, cancelled).size() == 1,
+                "singleton cold catalog is usable");
+        check(limited.load(MusicHomeRepository.Section.RECOMMENDATIONS, cancelled).size() == 1,
+                "singleton survives repeated refreshes");
+        MusicWebSearcher.failChart = true;
+        check(cold.load(MusicHomeRepository.Section.RECOMMENDATIONS, cancelled).size() == 12,
+                "failed provider retains a usable account shelf");
+        MusicWebSearcher.failChart = false;
+        MusicWebSearcher.responses.remove(chartUrl);
+        String search = "https://api.deezer.com/search/artist?q=Fav&limit=5";
+        MusicWebSearcher.responses.put(search, "{\"data\":[{\"id\":7,\"name\":\"Unrelated\"},{\"id\":8,\"name\":\"Fav\"}]}");
+        MusicWebSearcher.responses.put("https://api.deezer.com/artist/8/related?limit=6",
+                "{\"data\":[{\"id\":9,\"name\":\"Similar\"},{\"id\":9,\"name\":\"Similar\"}]}");
+        MusicWebSearcher.responses.put("https://api.deezer.com/artist/8/albums?limit=24",
+                "{\"data\":[{\"id\":91,\"title\":\"Fresh album\",\"release_date\":\"" + LocalDate.now()
+                        + "\"},{\"id\":92,\"title\":\"Old album\",\"release_date\":\"2000-01-01\"}]}");
+        MusicHomeRepository personalized = new MusicHomeRepository(101, storage, playlists);
+        List<MusicHomeRepository.Item> artists = personalized.load(MusicHomeRepository.Section.SIMILAR_ARTISTS, cancelled);
+        check(artists.size() == 1 && artists.get(0).title.equals("Similar"), "provider related artists augment and deduplicate preferred artists");
+        List<MusicHomeRepository.Item> releases = personalized.load(MusicHomeRepository.Section.RELEASES, cancelled);
+        check(releases.size() == 1 && releases.get(0).artist.equals("Fav") && releases.get(0).title.equals("Fresh album"),
+                "verified preferred artist endpoint supplies dated recent releases");
+        MusicWebSearcher.responses.put(search, "{\"data\":[{\"id\":7,\"name\":\"Unrelated\"}]}");
+        check(personalized.load(MusicHomeRepository.Section.RELEASES, cancelled).isEmpty(),
+                "unrelated artist search cannot become a preferred release source");
+        MusicWebSearcher.responses.clear();
+        InnerTubeClient.search = List.of(new InnerTubeClient.RawTrack("seed1", "one", "Fav", 180),
+                new InnerTubeClient.RawTrack("seed2", "two", "Fav", 180),
+                new InnerTubeClient.RawTrack("seed3", "three", "Fav", 180));
+        List<InnerTubeClient.RawTrack> radio = new ArrayList<>();
+        for (int i = 0; i < 30; i++) radio.add(new InnerTubeClient.RawTrack("id" + i, "Discovery" + i, "Artist" + (i % 6), 180));
+        InnerTubeClient.radio = radio;
+        InnerTubeClient.queries.clear();
+        List<MusicHomeRepository.Item> picks = personalized.load(MusicHomeRepository.Section.RECOMMENDATIONS, cancelled);
+        String seedQuery = InnerTubeClient.queries.get(0);
+        InnerTubeClient.queries.clear();
+        List<MusicHomeRepository.Item> refreshed = personalized.load(MusicHomeRepository.Section.RECOMMENDATIONS, cancelled);
+        check(!seedQuery.equals(InnerTubeClient.queries.get(0)), "personalized refresh rotates confirmed listening seeds");
+        Set<String> exposed = new HashSet<>();
+        for (MusicHomeRepository.Item item : picks) exposed.add(item.title);
+        check(refreshed.stream().noneMatch(item -> exposed.contains(item.title)), "personalized refresh changes membership with sufficient radio candidates");
+        check(refreshed.stream().allMatch(item -> item.videoId.startsWith("id")), "similar-track discovery preserves playback provider IDs");
+        cancelled.set(true);
+        check(cold.load(MusicHomeRepository.Section.RECOMMENDATIONS, cancelled).isEmpty(), "cancelled refresh cannot return cached shelf");
+        cancelled.set(false);
     }
     static void homeQueue() {
         HomeQueueHarness home = new HomeQueueHarness();
@@ -142,6 +217,29 @@ public final class MusicHomeTest {
             check((boolean) field(states.get(MusicHomeRepository.Section.POPULAR), "failed"), "section error isolated");
             check(!((List<?>) field(states.get(MusicHomeRepository.Section.RECENT), "items")).isEmpty(), "history survives independent catalog error");
             MusicWebSearcher.failChart = false;
+            String chartUrl = "https://api.deezer.com/chart/0/tracks?limit=12";
+            MusicWebSearcher.responses.put(chartUrl, chart(1).replace("Track0", "Old response"));
+            MusicWebSearcher.gateUrl = chartUrl;
+            MusicWebSearcher.gate = new java.util.concurrent.CountDownLatch(1);
+            MusicWebSearcher.entered = new java.util.concurrent.CountDownLatch(1);
+            view.refresh(true);
+            check(MusicWebSearcher.entered.await(3, java.util.concurrent.TimeUnit.SECONDS), "old catalog request entered");
+            java.util.concurrent.CountDownLatch oldResponse = MusicWebSearcher.gate;
+            MusicWebSearcher.gate = null;
+            MusicWebSearcher.responses.put(chartUrl, chart(1));
+            view.refresh(true);
+            for (int i = 0; i < 30; i++) {
+                settle();
+                if (!(boolean) field(states.get(MusicHomeRepository.Section.POPULAR), "loading")) break;
+            }
+            oldResponse.countDown();
+            settle();
+            List<?> active = (List<?>) field(states.get(MusicHomeRepository.Section.POPULAR), "items");
+            check(active.size() == 1 && ((MusicHomeRepository.Item) active.get(0)).title.equals("Track0"),
+                    "late previous refresh cannot replace the active home generation");
+            MusicWebSearcher.responses.remove(chartUrl);
+            MusicWebSearcher.gateUrl = null;
+            MusicWebSearcher.entered = null;
             MusicWebSearcher.gate = new java.util.concurrent.CountDownLatch(1);
             view.refresh(true);
             org.telegram.messenger.UserConfig.user = 202;
@@ -156,7 +254,10 @@ public final class MusicHomeTest {
             check(((java.util.concurrent.ExecutorService) field(view, "workers")).isShutdown(), "destroy releases workers");
         } finally {
             view.dispose();
+            if (MusicWebSearcher.gate != null) MusicWebSearcher.gate.countDown();
             MusicWebSearcher.gate = null;
+            MusicWebSearcher.gateUrl = null;
+            MusicWebSearcher.entered = null;
         }
     }
 }

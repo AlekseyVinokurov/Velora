@@ -414,13 +414,14 @@
     <string name="sg_home_releases">New releases · Deezer</string>
     <string name="sg_home_popular">Popular · Deezer</string>
     <string name="sg_home_albums">Albums</string>
+    <string name="sg_home_similar_artists">Similar artists</string>
     <string name="sg_home_artists">Artists</string>
     <string name="sg_home_playlists">Playlists</string>
     <string name="sg_home_refresh">Refresh selections</string>
     <string name="sg_home_loading">Loading…</string>
     <string name="sg_home_retry">Could not load. Tap to retry.</string>
     <string name="sg_home_empty_recent">Play some music to see your listening history here.</string>
-    <string name="sg_home_empty_recommendations">Recommendations appear when listening history and matching tracks are available.</string>
+    <string name="sg_home_empty_recommendations">No recommendations are available. Try refreshing later.</string>
     <string name="sg_home_resolving">Finding an audio stream…</string>
     <string name="sg_home_unavailable">This track is currently unavailable. Try another track.</string>
     <string name="sg_home_tune">Tune wave</string>

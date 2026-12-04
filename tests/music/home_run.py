@@ -29,12 +29,20 @@ STUBS.update({
 'soundgram/music/MusicSourceResolver.java': 'package soundgram.music;import java.util.Locale;import java.text.Normalizer;public class MusicSourceResolver {' + method(resolver, '    static boolean matches(') + method(resolver, '    private static String normalize(') + '}',
 'soundgram/music/MusicWebSearcher.java': '''package soundgram.music;
 public class MusicWebSearcher {
- public static volatile boolean failChart; public static volatile java.util.concurrent.CountDownLatch gate;
+ public static volatile boolean failChart;
+ public static final java.util.Map<String,String> responses = new java.util.concurrent.ConcurrentHashMap<>();
+ public static volatile java.util.concurrent.CountDownLatch gate, entered;
+ public static volatile String gateUrl;
  public static String fetchHtml(String url) throws Exception {
-  java.util.concurrent.CountDownLatch captured=gate;
-  if(captured!=null)captured.await(3,java.util.concurrent.TimeUnit.SECONDS);
+  String response=responses.getOrDefault(url, "{\\"data\\":[]}");
+  java.util.concurrent.CountDownLatch captured=gateUrl==null || gateUrl.equals(url) ? gate : null;
+  if(captured!=null){
+   if(entered!=null)entered.countDown();
+   boolean waiting=true;
+   while(waiting)try{captured.await(3,java.util.concurrent.TimeUnit.SECONDS);waiting=false;}catch(InterruptedException ignored){}
+  }
   if(failChart && url.contains("chart"))throw new java.io.IOException("Catalog fixture unavailable");
-  return "{\\"data\\":[]}";
+  return response;
  }
 }''',
 'soundgram/music/PlaylistSyncManager.java': '''package soundgram.music;import java.io.*;import java.nio.file.*;
@@ -44,11 +52,13 @@ public class PlaylistSyncManager {
 }''',
 'soundgram/music/wave/InnerTubeClient.java': '''package soundgram.music.wave;import java.util.*;import java.util.concurrent.atomic.AtomicBoolean;
 public class InnerTubeClient {
+ public static final List<String> queries=java.util.Collections.synchronizedList(new ArrayList<>());
  public static int calls; public static List<RawTrack> search=List.of(),radio=List.of();
  public static class RawTrack {public String videoId,title,artist,downloadUrl,coverUrl;public int durationSec;
- public RawTrack(String id,String title,String artist,int duration){videoId=id;this.title=title;this.artist=artist;durationSec=duration;}}
+ public RawTrack(String id,String title,String artist,int duration){videoId=id;this.title=title;this.artist=artist;durationSec=duration;}
+ public RawTrack(String id,String title,String artist,int duration,String url,String cover){this(id,title,artist,duration);downloadUrl=url;coverUrl=cover;}}
  public static class NextResult {public List<RawTrack> tracks;NextResult(List<RawTrack> t){tracks=t;}}
- public static List<RawTrack> searchSongs(String q,int n,AtomicBoolean c){calls++;return search;}
+ public static List<RawTrack> searchSongs(String q,int n,AtomicBoolean c){calls++;queries.add(q);return search;}
  public static NextResult fetchRadioBatch(String id,String token,AtomicBoolean c){calls++;return new NextResult(radio);}
 }''',
 'org/telegram/messenger/AndroidUtilities.java': '''package org.telegram.messenger;

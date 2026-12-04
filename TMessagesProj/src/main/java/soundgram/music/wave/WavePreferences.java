@@ -17,16 +17,20 @@ public final class WavePreferences {
     private static final double EARLY_SKIP = 1, REPEATED_SKIP = 2, MAX_AFFINITY = 12;
     public static final int ARTIST_WINDOW = 5;
     private static final int ARTIST_LIMIT = 2, EXPLORE_EVERY = 4;
+    private static final double RECENT_PENALTY = 32;
+    public static final long RECENT_WINDOW_MS = 2L * 60 * 60 * 1000;
 
     private final Map<String, Double> artists, tracks, artistSkips;
     private final int signals;
+    private final Set<String> recentTracks;
 
     private WavePreferences(Map<String, Double> artists, Map<String, Double> tracks,
-                            Map<String, Double> artistSkips, int signals) {
+                            Map<String, Double> artistSkips, int signals, Set<String> recentTracks) {
         this.artists = artists;
         this.tracks = tracks;
         this.artistSkips = artistSkips;
         this.signals = signals;
+        this.recentTracks = recentTracks;
     }
 
     public static WavePreferences empty() {
@@ -36,11 +40,14 @@ public final class WavePreferences {
     /** Caller reads one Telegram user ID through WaveHistoryDao; no global/account-slot cache. */
     public static WavePreferences fromHistory(List<WaveHistoryDao.HistoryEntry> history, long nowMs) {
         Map<String, Double> artists = new HashMap<>(), tracks = new HashMap<>(), skips = new HashMap<>();
-        Set<String> seen = new HashSet<>(), qualified = new HashSet<>();
+        Set<String> seen = new HashSet<>(), qualified = new HashSet<>(), recent = new HashSet<>();
         for (WaveHistoryDao.HistoryEntry e : history) {
             if (e != null && e.startedAt > 0 && (e.completedAt > 0 || e.listenedAt > 0)
                     && Math.max(0, nowMs - Math.max(e.completedAt, e.listenedAt)) < HISTORY_WINDOW_MS) {
                 qualified.add(e.attemptId);
+                if (nowMs - Math.max(e.completedAt, e.listenedAt) < RECENT_WINDOW_MS && e.hash != null) {
+                    recent.add(e.hash);
+                }
             }
         }
         int signals = 0;
@@ -66,7 +73,7 @@ public final class WavePreferences {
                 tracks.put(e.hash, tracks.getOrDefault(e.hash, 0.0) + points * weight);
             }
         }
-        return new WavePreferences(artists, tracks, skips, signals);
+        return new WavePreferences(artists, tracks, skips, signals, recent);
     }
 
     public boolean isEnabled() {
@@ -89,10 +96,15 @@ public final class WavePreferences {
         return bounded(affinity) + bounded(tracks.getOrDefault(TrackSanitizer.generateHash(artist, title), 0.0));
     }
 
-    /** Rank only the genre-filtered pool. Ties/exploration preserve its original order. */
+    /** Rank only the genre-filtered pool. Ties preserve order; exploration favors unfamiliar artists. */
     public int choose(List<InnerTubeClient.RawTrack> candidates, List<String> recentArtists, int sequence) {
+        return choose(candidates, recentArtists, sequence, Collections.emptySet(), false);
+    }
+
+    /** Soft recency penalties reorder candidates; even a singleton remains eligible. */
+    public int choose(List<InnerTubeClient.RawTrack> candidates, List<String> recentArtists, int sequence,
+                      Set<String> exposedTracks, boolean suppressRecent) {
         if (candidates.isEmpty()) return -1;
-        if (!isEnabled()) return 0;
         boolean explore = sequence % EXPLORE_EVERY == 0;
         String last = recentArtists.isEmpty() ? "" : recentArtists.get(recentArtists.size() - 1);
         Map<String, Integer> counts = new HashMap<>();
@@ -108,7 +120,10 @@ public final class WavePreferences {
                     if (pass < 2 && artist.equals(last)) continue;
                     if (pass == 0 && counts.getOrDefault(artist, 0) >= ARTIST_LIMIT) continue;
                 }
-                double value = explore ? 0 : score(candidate.artist, candidate.title);
+                double value = !isEnabled() ? 0 : explore
+                        ? (artists.containsKey(artist) ? 0 : 1) : score(candidate.artist, candidate.title);
+                String hash = TrackSanitizer.generateHash(candidate.artist, candidate.title);
+                if (suppressRecent && (recentTracks.contains(hash) || exposedTracks.contains(hash))) value -= RECENT_PENALTY;
                 if (best == -1 || value > bestScore) {
                     best = i;
                     bestScore = value;

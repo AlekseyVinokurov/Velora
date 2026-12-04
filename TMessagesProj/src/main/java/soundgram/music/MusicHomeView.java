@@ -178,6 +178,7 @@ public final class MusicHomeView extends FrameLayout {
             case POPULAR: return R.string.sg_home_popular;
             case ALBUMS: return R.string.sg_home_albums;
             case ARTISTS: return R.string.sg_home_artists;
+            case SIMILAR_ARTISTS: return R.string.sg_home_similar_artists;
             case PLAYLISTS: return R.string.sg_home_playlists;
             default: throw new IllegalArgumentException("Unknown home section");
         }
