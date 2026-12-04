@@ -137,7 +137,8 @@
     <string name="sg_wave_genre_title">Wave genre</string>
     <string name="sg_wave_apply">Apply</string>
     <string name="sg_wave_generating">Generating wave…</string>
-    <string name="sg_wave_error">Error</string>
+    <string name="sg_wave_error">Could not load the first track. Try starting the wave again.</string>
+    <string name="sg_wave_switching">Switching wave…</string>
     <string name="sg_wave_error_load_tracks">Could not load tracks</string>
     <string name="sg_track_title_unknown">Could not determine track title</string>
     <string name="sg_library_not_found">Library not found</string>

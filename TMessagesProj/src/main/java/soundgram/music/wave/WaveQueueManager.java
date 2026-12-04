@@ -7,6 +7,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.SharedConfig;
+import org.telegram.messenger.UserConfig;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -75,8 +76,8 @@ public final class WaveQueueManager {
 
     private final Deque<MessageObject> playBuffer = new ArrayDeque<>();
 
-    // Сессионная дедупликация: предотвращает повторение треков в одной сессии
-    private final Set<String> sessionPlayedKeys = Collections.synchronizedSet(new HashSet<>());
+    // Prepared/reserved candidate deduplication, separate from delivery and actual listening.
+    private final Set<String> sessionPreparedKeys = Collections.synchronizedSet(new HashSet<>());
 
     // Сиды и continuation-токены YouTube Music
     private final List<String> activeSeedIds = Collections.synchronizedList(new ArrayList<>());
@@ -90,8 +91,14 @@ public final class WaveQueueManager {
     private final AtomicBoolean initialFired = new AtomicBoolean(false);
 
     private final WaveHistoryDao historyDb;
+    private final long historyAccountId;
+    private WavePreferences preferences = WavePreferences.empty();
+    private long nextPreferenceRefreshMs;
+    private final Deque<String> recentCandidateArtists = new ArrayDeque<>();
     private final ExecutorService executor;
     private volatile boolean isRunning = false;
+    private final String sessionMood;
+    private final float sessionMoodProgress;
 
     // ─────────────────────────────────────────────────────────────────────────
     // Adjacent Genre Cluster Matrix (Матрица допустимых смежных поджанров)
@@ -180,10 +187,13 @@ public final class WaveQueueManager {
         CLUSTER_BLOCKED_KEYWORDS.put("электроника", electroBlocked);
     }
 
-    public WaveQueueManager(int account, SmartRadioEngine.WaveCallback callback) {
+    public WaveQueueManager(int account, SmartRadioEngine.WaveCallback callback, String mood, float moodProgress) {
+        this.sessionMood = mood;
+        this.sessionMoodProgress = moodProgress;
         this.currentAccount = account;
         this.callback = callback;
         this.historyDb = WaveHistoryDao.getInstance();
+        this.historyAccountId = UserConfig.getInstance(account).getClientUserId();
         this.executor = Executors.newFixedThreadPool(8, r -> new Thread(r, "wave-queue-worker"));
     }
 
@@ -321,11 +331,12 @@ public final class WaveQueueManager {
             AndroidUtilities.runOnUIThread(() -> {
                 if (callback != null) callback.onError();
             });
+            stop();
             return;
         }
 
+        if (cancelFlag.get()) return;
         isRunning = true;
-        cancelFlag.set(false);
         activeSeedIds.clear();
         activeSeedIds.addAll(seedVideoIds);
         for (String id : seedVideoIds) {
@@ -389,7 +400,7 @@ public final class WaveQueueManager {
                 if (totalCandidates == 0) {
                     FileLog.w(TAG + " candidates pools are empty after start");
                     AndroidUtilities.runOnUIThread(() -> {
-                        if (callback != null && !initialFired.get() && !cancelFlag.get()) {
+                        if (callback != null && !initialFired.get()) {
                             callback.onError();
                         }
                     });
@@ -426,6 +437,7 @@ public final class WaveQueueManager {
                         callback.onError();
                     }
                 });
+                stop();
             }
         });
     }
@@ -435,7 +447,7 @@ public final class WaveQueueManager {
      */
     private void populateInitialAnchors() {
         if (waveMode == MODE_GENRE && !targetName.isEmpty()) {
-            int moodIdx = SeedSelector.parseMoodIndex(SmartRadioEngine.currentConfig.mood, SmartRadioEngine.currentConfig.moodProgress);
+            int moodIdx = SeedSelector.parseMoodIndex(sessionMood, sessionMoodProgress);
             List<SeedSelector.CanonicalSeed> canonicals = SeedSelector.getCanonicalSeedsForGenre(targetName, moodIdx);
             if (canonicals != null && !canonicals.isEmpty()) {
                 List<InnerTubeClient.RawTrack> canonicalTracks = new ArrayList<>();
@@ -505,10 +517,11 @@ public final class WaveQueueManager {
     private void addCandidatesFiltered(Deque<InnerTubeClient.RawTrack> targetQueue, List<InnerTubeClient.RawTrack> tracks) {
         if (tracks == null || tracks.isEmpty()) return;
         synchronized (discoveryPool) {
+            if (cancelFlag.get()) return;
             for (InnerTubeClient.RawTrack t : tracks) {
                 if (t == null) continue;
                 String k = normalizeKey(t.artist, t.title);
-                if (!sessionPlayedKeys.contains(k) && isStylisticallyCoherent(t)) {
+                if (!sessionPreparedKeys.contains(k) && isStylisticallyCoherent(t)) {
                     targetQueue.addLast(t);
                 }
             }
@@ -523,14 +536,38 @@ public final class WaveQueueManager {
             int count = candidateDeliveryCounter.incrementAndGet();
             boolean takeAnchor = (count % 3 == 0);
             if (takeAnchor && !anchorPool.isEmpty()) {
-                return anchorPool.pollFirst();
+                return pollRankedCandidate(anchorPool, count);
             } else if (!discoveryPool.isEmpty()) {
-                return discoveryPool.pollFirst();
+                return pollRankedCandidate(discoveryPool, count);
             } else if (!anchorPool.isEmpty()) {
-                return anchorPool.pollFirst();
+                return pollRankedCandidate(anchorPool, count);
             }
             return null;
         }
+    }
+
+    // Called on the buffering worker, outside the candidate-pool lock. No new persistence.
+    private void refreshPreferences() {
+        long now = SystemClock.uptimeMillis();
+        if (cancelFlag.get() || now < nextPreferenceRefreshMs) return;
+        WavePreferences snapshot = WavePreferences.fromHistory(
+                historyDb.readHistory(historyAccountId, WavePreferences.HISTORY_LIMIT), System.currentTimeMillis());
+        if (cancelFlag.get()) return;
+        preferences = snapshot;
+        nextPreferenceRefreshMs = now + 60_000L;
+    }
+
+    // Keep the discovery/anchor ratio and all source resolution after this selection.
+    private InnerTubeClient.RawTrack pollRankedCandidate(Deque<InnerTubeClient.RawTrack> pool, int sequence) {
+        if (!preferences.isEnabled()) return pool.pollFirst();
+        List<InnerTubeClient.RawTrack> candidates = new ArrayList<>(pool);
+        int index = preferences.choose(candidates, new ArrayList<>(recentCandidateArtists), sequence);
+        if (index < 0) return null;
+        InnerTubeClient.RawTrack chosen = candidates.get(index);
+        pool.removeFirstOccurrence(chosen);
+        recentCandidateArtists.addLast(WavePreferences.normalizeArtist(chosen.artist));
+        while (recentCandidateArtists.size() > WavePreferences.ARTIST_WINDOW) recentCandidateArtists.removeFirst();
+        return chosen;
     }
 
     /**
@@ -570,7 +607,7 @@ public final class WaveQueueManager {
         }
 
         String candidateKey = normalizeKey(cleanArtist, cleanTitle);
-        if (sessionPlayedKeys.contains(candidateKey)) {
+        if (sessionPreparedKeys.contains(candidateKey)) {
             return null;
         }
 
@@ -581,8 +618,8 @@ public final class WaveQueueManager {
             synchronized (discoveryPool) {
                 poolPlentiful = (discoveryPool.size() + anchorPool.size()) >= 15;
             }
-            if (poolPlentiful && historyDb.isRecentlyPlayed(hash)) {
-                sessionPlayedKeys.add(candidateKey);
+            if (poolPlentiful && historyDb.isRecentlyPlayed(historyAccountId, hash)) {
+                sessionPreparedKeys.add(candidateKey);
                 return null;
             }
         }
@@ -594,30 +631,33 @@ public final class WaveQueueManager {
                     currentAccount, cleanTitle, cleanArtist, candidate.downloadUrl, dur,
                     -(long) candidate.downloadUrl.hashCode(), candidate.coverUrl);
 
-            sessionPlayedKeys.add(candidateKey);
-            historyDb.markAsPlayed(TrackSanitizer.generateHash(cleanArtist, cleanTitle));
+            sessionPreparedKeys.add(candidateKey);
             return msg;
         }
 
         // Поиск MP3 потока для воспроизведения
         MusicWebSearcher.WebTrack wt = soundgram.music.MusicSourceResolver.resolveYouTubeCandidate(candidate);
+        if (cancelFlag.get() || !isRunning) return null;
         if (wt == null || wt.downloadUrl == null || wt.downloadUrl.isEmpty()) {
             wt = MusicWebSearcher.searchTrackStrict(cleanArtist, cleanTitle, candidate.durationSec);
         }
+        if (cancelFlag.get() || !isRunning) return null;
         if (wt == null || wt.downloadUrl == null || wt.downloadUrl.isEmpty()) {
             wt = MusicWebSearcher.resolveHitmosSync(cleanTitle, cleanArtist);
         }
+        if (cancelFlag.get() || !isRunning) return null;
         if (wt == null || wt.downloadUrl == null || wt.downloadUrl.isEmpty()) {
             // Cross-catalog matching retains version and featured-artist qualifiers.
             wt = soundgram.music.MusicSourceResolver.resolveAudius(
                     candidate.artist, candidate.title, candidate.durationSec);
         }
+        if (cancelFlag.get() || !isRunning) return null;
         if (wt == null || wt.downloadUrl == null || wt.downloadUrl.isEmpty()) {
             return null;
         }
 
         String resolvedKey = normalizeKey(wt.artist, wt.title);
-        if (sessionPlayedKeys.contains(resolvedKey)) {
+        if (sessionPreparedKeys.contains(resolvedKey)) {
             return null;
         }
 
@@ -626,10 +666,8 @@ public final class WaveQueueManager {
                 currentAccount, wt.title, wt.artist, wt.downloadUrl, dur,
                 -(long) wt.downloadUrl.hashCode(), wt.coverUrl);
 
-        sessionPlayedKeys.add(candidateKey);
-        sessionPlayedKeys.add(resolvedKey);
-        historyDb.markAsPlayed(TrackSanitizer.generateHash(cleanArtist, cleanTitle));
-        historyDb.markAsPlayed(TrackSanitizer.generateHash(wt.artist, wt.title));
+        sessionPreparedKeys.add(candidateKey);
+        sessionPreparedKeys.add(resolvedKey);
 
         return msg;
     }
@@ -643,16 +681,24 @@ public final class WaveQueueManager {
             return resolved;
         }
 
+        refreshPreferences();
+        if (cancelFlag.get() || !isRunning) return resolved;
+
         List<InnerTubeClient.RawTrack> toProcess = new ArrayList<>();
         synchronized (discoveryPool) {
             if (discoveryPool.size() < 20) {
                 executor.execute(this::loadMoreCandidates);
             }
-            int take = Math.min(discoveryPool.size() + anchorPool.size(), Math.max(targetCount * 3, targetCount == 1 ? 6 : 14));
-            for (int i = 0; i < take; i++) {
+            int available = discoveryPool.size() + anchorPool.size();
+            int take = Math.min(available, Math.max(targetCount * 3, targetCount == 1 ? 6 : 14));
+            Set<List<Object>> batchCandidates = new HashSet<>();
+            for (int i = 0; i < available && toProcess.size() < take; i++) {
                 InnerTubeClient.RawTrack c = pollNextCandidate();
                 if (c != null) {
-                    toProcess.add(c);
+                    String key = normalizeKey(c.artist, c.title);
+                    // Different video IDs/URLs/durations may resolve differently; retain those alternatives.
+                    if (!sessionPreparedKeys.contains(key) && batchCandidates.add(Arrays.asList(
+                            c.artist, c.title, c.videoId, c.downloadUrl, c.durationSec))) toProcess.add(c);
                 }
             }
         }
@@ -717,7 +763,7 @@ public final class WaveQueueManager {
 
         if (!initialFired.get()) {
             AndroidUtilities.runOnUIThread(() -> {
-                if (callback != null && !cancelFlag.get()) {
+                if (callback != null) {
                     callback.onError();
                 }
             });
@@ -804,7 +850,7 @@ public final class WaveQueueManager {
 
         if (!initialFired.get() && !cancelFlag.get()) {
             AndroidUtilities.runOnUIThread(() -> {
-                if (callback != null && !cancelFlag.get()) {
+                if (callback != null) {
                     callback.onError();
                 }
             });
@@ -906,7 +952,7 @@ public final class WaveQueueManager {
         // ── 1. РЕЖИМ ЖАНРА ──
         if (waveMode == MODE_GENRE) {
             String g = !targetName.isEmpty() ? targetName : "default";
-            int moodIdx = SeedSelector.parseMoodIndex(SmartRadioEngine.currentConfig.mood, SmartRadioEngine.currentConfig.moodProgress);
+            int moodIdx = SeedSelector.parseMoodIndex(sessionMood, sessionMoodProgress);
 
             // А. Загрузка editorial-плейлистов Deezer по жанру (настоящие студийные хиты жанра)
             String dzQuery = SeedSelector.getDeezerGenreQuery(g);
@@ -981,7 +1027,7 @@ public final class WaveQueueManager {
 
             // Д. Дополнительная порция из корзины эпох YouTube Music если кандидатов всё ещё мало
             if (discoveryPool.size() < 15) {
-                List<String> moreSeeds = SeedSelector.selectSeedsByGenre(g, SmartRadioEngine.currentConfig.mood, cancelFlag);
+                List<String> moreSeeds = SeedSelector.selectSeedsByGenre(g, sessionMood, cancelFlag);
                 for (String sid : moreSeeds) {
                     if (!activeSeedIds.contains(sid)) {
                         activeSeedIds.add(sid);
@@ -1184,11 +1230,15 @@ public final class WaveQueueManager {
      * Фиксация полностью прослушанного трека.
      */
     public void reportTrackPlayed(MessageObject track) {
-        if (track == null) return;
+        if (track == null || cancelFlag.get()) return;
         completedSessionTracks.add(track);
         int total = playedTracksCount.incrementAndGet();
         if (total % RE_SEED_INTERVAL == 0) {
-            executor.execute(this::triggerDynamicReSeeding);
+            try {
+                executor.execute(this::triggerDynamicReSeeding);
+            } catch (java.util.concurrent.RejectedExecutionException ignored) {
+                // Session was stopped between the check and submission.
+            }
         }
     }
 
@@ -1196,7 +1246,7 @@ public final class WaveQueueManager {
      * Фиксация скипа трека пользователем (< 20 сек).
      */
     public void reportSkip(String artist, String title, long playedMs) {
-        if (playedMs < 20_000L && !activeSeedIds.isEmpty()) {
+        if (playedMs < MusicPlaybackTracker.EARLY_SKIP_MS && !activeSeedIds.isEmpty()) {
             synchronized (activeSeedIds) {
                 for (String seedId : activeSeedIds) {
                     AtomicInteger c = seedSkipCounters.get(seedId);
@@ -1216,6 +1266,7 @@ public final class WaveQueueManager {
         synchronized (discoveryPool) {
             discoveryPool.clear();
             anchorPool.clear();
+            recentCandidateArtists.clear();
         }
         synchronized (playBuffer) { playBuffer.clear(); }
         activeSeedIds.clear();

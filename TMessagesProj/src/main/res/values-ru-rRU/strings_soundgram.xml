@@ -139,7 +139,8 @@
     <string name="sg_wave_genre_title">Жанр волны</string>
     <string name="sg_wave_apply">Применить</string>
     <string name="sg_wave_generating">Генерация волны...</string>
-    <string name="sg_wave_error">Ошибка</string>
+    <string name="sg_wave_error">Не удалось загрузить первый трек. Попробуйте запустить волну ещё раз.</string>
+    <string name="sg_wave_switching">Переключаем волну…</string>
     <string name="sg_wave_error_load_tracks">Не удалось загрузить треки</string>
     <string name="sg_track_title_unknown">Не удалось определить название трека</string>
     <string name="sg_library_not_found">Библиотека не найдена</string>
