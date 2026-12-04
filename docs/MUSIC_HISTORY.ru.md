@@ -1,5 +1,11 @@
 # История и локальные музыкальные предпочтения
 
+Wave-1, Wave-2A и Wave-2B перенесены в `feature/music-integration`
+поверх GitHub `main` `db6b83ca2` в рамках M02 (2026-12-04).
+Целевые host-тесты прошли; слияния в `main`, подписанной Android-сборки
+и проверки на устройстве для этой интеграции пока нет.
+Блокер сборки описан в [VELORA_STATUS.md](VELORA_STATUS.md).
+
 ## Wave-2A: факты воспроизведения
 
 Источники: `MediaController`, `wave/MusicPlaybackTracker`, `wave/WaveHistoryDao`.
