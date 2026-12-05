@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import soundgram.music.MusicNetworkHelper;
 import soundgram.music.MusicNetworkState;
+import soundgram.music.MusicDiagnostics;
 
 public final class InnerTubeClient {
 
@@ -174,6 +175,7 @@ public final class InnerTubeClient {
                                                String clientVersion, String userAgent) {
         HttpURLConnection connection = null;
         long epoch = MusicNetworkState.epoch();
+        long started = MusicDiagnostics.now();
         try {
             MusicNetworkState.requireAvailable("music.youtube.com");
             if (Thread.currentThread().isInterrupted()) return "";
@@ -215,7 +217,11 @@ public final class InnerTubeClient {
             MusicNetworkState.failure("music.youtube.com", error, epoch);
             return "";
         }
-        finally { if (connection != null) connection.disconnect(); }
+        finally {
+            MusicDiagnostics.record(MusicDiagnostics.Event.CATALOG_MS, MusicDiagnostics.Provider.YOUTUBE, 0,
+                    MusicDiagnostics.now() - started, endpoint.equals("player") ? 1 : 0);
+            if (connection != null) connection.disconnect();
+        }
     }
 
     private static String getFromRelay(String path, AtomicBoolean cancelFlag) {
@@ -585,6 +591,13 @@ public final class InnerTubeClient {
                                 }
                             }
                         }
+                    }
+
+                    JSONArray fixed = r.optJSONArray("fixedColumns");
+                    if (fixed != null && fixed.length() > 0) {
+                        JSONObject column = fixed.optJSONObject(0);
+                        JSONObject duration = column == null ? null : column.optJSONObject("musicResponsiveListItemFixedColumnRenderer");
+                        if (duration != null) durSec = parseDurationString(getRunsText(duration.optJSONObject("text")));
                     }
 
                     if (vid == null && r.has("navigationEndpoint")) {

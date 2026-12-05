@@ -47,7 +47,7 @@ with tempfile.TemporaryDirectory(prefix='velora-music-network-') as directory:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(source)
     sources = list(work.rglob('*.java')) + [SRC / 'soundgram/music/MusicNetworkHelper.java',
-            SRC / 'soundgram/music/MusicNetworkState.java', SRC / 'soundgram/music/MusicAudioQuality.java', SRC / 'soundgram/music/MusicBufferPolicy.java', ROOT / 'tests/music/MusicNetworkRoutingTest.java']
+            SRC / 'soundgram/music/MusicDiagnostics.java', SRC / 'soundgram/music/MusicNetworkState.java', SRC / 'soundgram/music/MusicAudioQuality.java', SRC / 'soundgram/music/MusicBufferPolicy.java', ROOT / 'tests/music/MusicNetworkRoutingTest.java']
     subprocess.run(['javac', '--release', '17', '-d', str(work), *map(str, sources)], check=True)
     subprocess.run(['java', '-cp', str(work), 'soundgram.music.MusicNetworkRoutingTest'], check=True, timeout=15)
 

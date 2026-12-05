@@ -153,6 +153,7 @@ public final class MusicNetworkHelper {
                 route = info == null ? "offline" : info.getType() + ":" + info.getSubtype() + ":" + online;
             }
             if (MusicNetworkState.update(route + ":" + proxyRevision, online)) {
+                recordDiagnosticRoute();
                 org.telegram.messenger.NotificationCenter.getGlobalInstance().postNotificationName(
                         org.telegram.messenger.NotificationCenter.musicNetworkChanged, online);
             }
@@ -160,6 +161,29 @@ public final class MusicNetworkHelper {
             // An observation failure does not authorize a different network or a direct connection.
             FileLog.e("Music connectivity observation failed: " + e.getClass().getSimpleName());
         }
+    }
+
+    /** Export route categories only. Addresses, credentials and Android network identities stay private. */
+    public static void recordDiagnosticRoute() {
+        if (!MusicDiagnostics.enabled()) return;
+        try {
+            android.net.ConnectivityManager manager = (android.net.ConnectivityManager)
+                    org.telegram.messenger.ApplicationLoader.applicationContext.getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+            android.net.NetworkCapabilities caps = manager.getNetworkCapabilities(manager.getActiveNetwork());
+            int flags = caps == null ? 0 : (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ? 1 : 0)
+                    | (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) ? 2 : 0)
+                    | (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN) ? 4 : 0);
+            int proxy = 0;
+            if (SharedConfig.isProxyEnabled() && SharedConfig.currentProxy != null) {
+                SharedConfig.ProxyInfo info = SharedConfig.currentProxy;
+                proxy = !TextUtils.isEmpty(info.secret) ? 3 : getActiveProxy() != Proxy.NO_PROXY ? 1 : 2;
+            }
+            if (systemProxySelector != null) {
+                List<Proxy> proxies = systemProxySelector.select(URI.create("https://music.youtube.com"));
+                if (proxies != null && proxies.stream().anyMatch(item -> item != null && item.type() != Proxy.Type.DIRECT)) proxy |= 4;
+            }
+            MusicDiagnostics.record(MusicDiagnostics.Event.ROUTE, flags, proxy);
+        } catch (RuntimeException e) { MusicDiagnostics.record(MusicDiagnostics.Event.ROUTE, -1, -1); }
     }
 
     public static void ensureBypassServiceRunning() {

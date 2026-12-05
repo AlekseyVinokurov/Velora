@@ -58,14 +58,16 @@ public final class MusicMetadataCache {
                     entry = new Entry(created, new String(bytes, StandardCharsets.UTF_8));
                 } catch (IOException e) { file.delete(); }
             }
-            if (entry == null) return null;
+            if (entry == null) { cacheEvent(MusicDiagnostics.Event.CACHE_MISS, 0, entries.size()); return null; }
             if (entry.created > clock.getAsLong() || clock.getAsLong() - entry.created >= ttl) {
                 entries.remove(key);
+                cacheEvent(MusicDiagnostics.Event.CACHE_MISS, 0, entries.size());
                 if (file != null) file.delete();
                 return null;
             }
             entries.put(key, entry);
             trimMemory();
+            cacheEvent(MusicDiagnostics.Event.CACHE_HIT, entry.bytes(), entries.size());
             return entry.value;
         }
     }
@@ -107,7 +109,10 @@ public final class MusicMetadataCache {
             for (File file : files) {
                 if (total <= maxBytes && count <= maxEntries && !file.getName().endsWith(".tmp")) continue;
                 long size = file.length();
-                if (file.delete()) { total -= size; count--; }
+                if (file.delete()) {
+                    total -= size; count--;
+                    cacheEvent(MusicDiagnostics.Event.CACHE_EVICT, size, count);
+                }
             }
         } catch (IOException e) { temporary.delete(); }
     }
@@ -167,11 +172,18 @@ public final class MusicMetadataCache {
         } catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
 
+    private void cacheEvent(MusicDiagnostics.Event event, long bytes, int count) {
+        MusicDiagnostics.record(event, directory == null ? MusicDiagnostics.Provider.DEEZER : MusicDiagnostics.Provider.OTHER,
+                0, bytes, count);
+    }
+
     private void trimMemory() {
         long bytes = 0; for (Entry entry : entries.values()) bytes += entry.bytes();
         Iterator<Entry> iterator = entries.values().iterator();
         while (iterator.hasNext() && (bytes > maxBytes || entries.size() > maxEntries)) {
             bytes -= iterator.next().bytes(); iterator.remove();
+            cacheEvent(MusicDiagnostics.Event.CACHE_EVICT, bytes, entries.size());
         }
+        cacheEvent(MusicDiagnostics.Event.CACHE_SIZE, bytes, entries.size());
     }
 }

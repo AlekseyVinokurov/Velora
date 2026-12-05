@@ -155,7 +155,7 @@ public class MessageObject {
 }'''
 STUBS.update({
  'android/content/Context.java': '''package android.content;public class Context {
- public static final int MODE_PRIVATE=0;public SharedPreferences getSharedPreferences(String key,int mode){return new SharedPreferences(key);}}''',
+ public java.io.File getFilesDir(){return new java.io.File(System.getProperty("velora.music.fixture"));} public static final int MODE_PRIVATE=0;public SharedPreferences getSharedPreferences(String key,int mode){return new SharedPreferences(key);}}''',
  'android/content/SharedPreferences.java': '''package android.content;import java.util.*;import java.io.*;
  public class SharedPreferences {
   final Properties data=new Properties();final File file;
@@ -189,6 +189,7 @@ STUBS['soundgram/music/MediaResolutionHarness.java'] = '''package soundgram.musi
 import org.telegram.messenger.*;
 public class MediaResolutionHarness {
  public static final long WAVE_CONTEXT_ID=-999999999L;
+ public MusicDiagnostics.Playback musicDiagnostics;
  public long playlistMergeDialogId=123,musicResolutionEpoch;public MessageObject resolvingMusicMessage,playingMessageObject,started;
  public String musicRecoveryKey;public int musicRecoveryAttempts,historyEnds,serviceStarts;
  public boolean musicYouTubeRefreshed,musicResolutionIsRecovery,isPaused,isSilent,playMusicAgain,waitingMusicNetwork;
@@ -231,17 +232,18 @@ def main():
                         *map(str, sources), str(SOURCE / 'AudiusClient.java'),
                         str(SOURCE / 'MusicSourceResolver.java'), str(SOURCE / 'MusicWebSearcher.java'),
                         str(SOURCE / 'MusicTrackIdentity.java'), str(SOURCE / 'MusicResolutionSession.java'),
-                        str(SOURCE / 'MusicMetadataCache.java'), str(SOURCE / 'MusicBufferPolicy.java'), str(SOURCE / 'MusicNextTrackPreparation.java'), str(SOURCE / 'MusicNetworkState.java'), str(SOURCE / 'MusicAudioQuality.java'), str(SOURCE / 'SoundGramConfig.java'),
+                        str(SOURCE / 'MusicDiagnostics.java'), str(SOURCE / 'MusicPlaybackDataSource.java'), str(SOURCE / 'MusicMetadataCache.java'), str(SOURCE / 'MusicBufferPolicy.java'), str(SOURCE / 'MusicNextTrackPreparation.java'), str(SOURCE / 'MusicNetworkState.java'), str(SOURCE / 'MusicAudioQuality.java'), str(SOURCE / 'SoundGramConfig.java'),
                         str(SOURCE / 'YouTubeMusicClient.java'), str(SOURCE / 'YouTubeMusicDataSource.java'),
                         str(SOURCE / 'wave/InnerTubeClient.java'),
                         str(ROOT / 'TMessagesProj_Modules/media/libraries/datasource/src/main/java/androidx/media3/datasource/ResolvingDataSource.java'),
                         str(ROOT / 'tests/music/YouTubeMusicTest.java'),
                         str(ROOT / 'tests/music/MusicSourcesTest.java'),
-                        str(ROOT / 'tests/music/MusicReliabilityTest.java'), str(ROOT / 'tests/music/MusicAudioQualityTest.java'), str(ROOT / 'tests/music/MusicCachingTest.java')], check=True)
+                        str(ROOT / 'tests/music/MusicReliabilityTest.java'), str(ROOT / 'tests/music/MusicAudioQualityTest.java'), str(ROOT / 'tests/music/MusicCachingTest.java'), str(ROOT / 'tests/music/MusicPerformanceTest.java')], check=True)
         subprocess.run(['java', '-cp', f'{work}:{jar}', 'soundgram.music.MusicSourcesTest'], check=True, timeout=20)
         subprocess.run(['java', f'-Dvelora.music.fixture={work}', '-cp', f'{work}:{jar}', 'soundgram.music.YouTubeMusicTest'], check=True, timeout=20)
         subprocess.run(['java', f'-Dvelora.music.fixture={work}', '-cp', f'{work}:{jar}', 'soundgram.music.MusicReliabilityTest'], check=True, timeout=25)
         subprocess.run(['java', '-cp', f'{work}:{jar}', 'soundgram.music.MusicCachingTest'], check=True, timeout=20)
+        subprocess.run(['java', f'-Dvelora.music.fixture={work}', '-cp', f'{work}:{jar}', 'soundgram.music.MusicPerformanceTest'], check=True, timeout=25)
         quality_command = ['java', f'-Dvelora.music.fixture={work}', '-cp', f'{work}:{jar}', 'soundgram.music.MusicAudioQualityTest']
         subprocess.run(quality_command, check=True, timeout=20)
         subprocess.run(quality_command + ['restore'], check=True, timeout=20)
@@ -295,6 +297,18 @@ public class Parse { public static void main(String[] args) throws Exception {
         assert 'openConnection' not in prefetch and 'getInputStream' not in prefetch
         assert 'canPrepareNextTrack()' in prefetch and 'networkEpoch ==' in prefetch
         assert 'musicBuffer.maxBytes' in player_source and 'monitorMusicQuality ? musicBuffer' in player_source
+        diagnostics_state = player_source[player_source.rindex('public void onPlayerStateChanged('):]
+        assert 'musicDiagnostics.buffering(' in extract_method(diagnostics_state, 'public void onPlayerStateChanged(')
+        for callback in ('onAudioPositionAdvancing(', 'onAudioInputFormatChanged('):
+            assert callback in player_source
+        settings = (ROOT / 'TMessagesProj/src/main/java/soundgram/ui/SoundGramStyleSettingsFragment.java').read_text()
+        assert 'ACTION_CREATE_DOCUMENT' in settings and 'MusicDiagnostics.export(report ->' in settings
+        assert 'MusicDiagnostics.clear(' in settings and 'MusicDiagnostics.setEnabled(' in settings
+        for language in ('values', 'values-ru'):
+            resources = ET.parse(ROOT / 'TMessagesProj/src/main/res' / language / 'strings_soundgram.xml').getroot()
+            for suffix in ('', '_enabled', '_hint', '_export', '_clear', '_done', '_failed'):
+                assert len(resources.findall(f"string[@name='sg_music_diagnostics{suffix}']")) == 1
+        print('Music diagnostic playback callbacks, TXT/cleanup and RU/EN wiring: PASS')
         print('Music caching RU/EN, buffer and cancellation wiring: PASS')
         print('Audio quality RU/EN resources and measured bandwidth wiring: PASS')
 

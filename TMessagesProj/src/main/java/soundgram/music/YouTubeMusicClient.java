@@ -76,7 +76,11 @@ public final class YouTubeMusicClient {
             synchronized (entries) {
                 if (networkEpoch != requestEpoch) { entries.clear(); requests.clear(); networkEpoch = requestEpoch; revision++; }
                 Stream cached = selectStream(entries.get(videoId), locked, clock.getAsLong());
-                if (cached != null) return cached;
+                if (cached != null) {
+                    MusicDiagnostics.record(MusicDiagnostics.Event.CACHE_HIT, MusicDiagnostics.Provider.YOUTUBE, 0, entries.size(), 0);
+                    return cached;
+                }
+                MusicDiagnostics.record(MusicDiagnostics.Event.CACHE_MISS, MusicDiagnostics.Provider.YOUTUBE, 0, entries.size(), 0);
                 expectedRevision = revision;
                 task = requests.get(videoId);
                 owner = task == null;
@@ -96,7 +100,10 @@ public final class YouTubeMusicClient {
                     if (requestEpoch != MusicNetworkState.epoch() || expectedRevision != revision
                             || Thread.currentThread().isInterrupted()) return null;
                     if (!loaded.isEmpty()) {
-                        if (!entries.containsKey(videoId) && entries.size() >= 32) entries.remove(entries.keySet().iterator().next());
+                        if (!entries.containsKey(videoId) && entries.size() >= 32) {
+                            entries.remove(entries.keySet().iterator().next());
+                            MusicDiagnostics.record(MusicDiagnostics.Event.CACHE_EVICT, MusicDiagnostics.Provider.YOUTUBE, 0, 1, 0);
+                        }
                         entries.put(videoId, loaded);
                     }
                 }
@@ -114,6 +121,12 @@ public final class YouTubeMusicClient {
             }
             finally {
                 if (owner) synchronized (entries) { if (requests.get(videoId) == task) requests.remove(videoId); }
+            }
+        }
+        boolean has(String videoId) {
+            synchronized (entries) {
+                return networkEpoch == MusicNetworkState.epoch()
+                        && selectStream(entries.get(videoId), null, clock.getAsLong()) != null;
             }
         }
         boolean canDowngrade(Stream current) {
@@ -149,6 +162,8 @@ public final class YouTubeMusicClient {
     public static boolean canDowngrade(Stream current) {
         return current != null && MusicAudioQuality.mode() == MusicAudioQuality.Mode.AUTO && CACHE.canDowngrade(current);
     }
+
+    public static boolean isPrepared(String videoId) { return CACHE.has(videoId); }
 
     public static void clearCache() { CACHE.clear(); }
 
@@ -192,6 +207,24 @@ public final class YouTubeMusicClient {
             if (track != null) results.add(track);
         }
         return results;
+    }
+
+    /** Reject unrelated catalog candidates before requesting full audio descriptors. */
+    static MusicWebSearcher.WebTrack searchMatch(String artist, String title, int duration) {
+        MusicWebSearcher.WebTrack match = null;
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        long deadline = System.nanoTime() + 8_000_000_000L;
+        for (InnerTubeClient.RawTrack candidate : InnerTubeClient.searchSongsForPlayback(artist + " " + title, 3)) {
+            if (Thread.currentThread().isInterrupted() || System.nanoTime() >= deadline) return null;
+            if (!seen.add(candidate.videoId) || !MusicSourceResolver.matches(artist, title, duration,
+                    candidate.artist, candidate.title, candidate.durationSec > 0 ? candidate.durationSec : duration)) continue;
+            MusicWebSearcher.WebTrack track = candidate(candidate);
+            if (track == null || !MusicSourceResolver.matches(artist, title, duration, track.artist, track.title,
+                    ChannelMusicFragment.parseDuration(track.duration))) continue;
+            if (match != null) return null;
+            match = track;
+        }
+        return Thread.currentThread().isInterrupted() ? null : match;
     }
 
     static Stream parsePlayer(String body, String requestedId, long nowMs) {

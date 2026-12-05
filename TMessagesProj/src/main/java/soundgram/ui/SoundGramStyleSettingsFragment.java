@@ -195,6 +195,79 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         content.addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 20));
     }
 
+    private static final int EXPORT_MUSIC_DIAGNOSTICS = 504;
+
+    private void addMusicDiagnostics(Context context, LinearLayout content) {
+        content.addView(createSectionHeader(context, getString(R.string.sg_music_diagnostics)));
+        FrameLayout card = createMd3Card(context);
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(12), AndroidUtilities.dp(16), AndroidUtilities.dp(12));
+        Switch enabled = new Switch(context);
+        enabled.setText(getString(R.string.sg_music_diagnostics_enabled));
+        enabled.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        enabled.setChecked(soundgram.music.MusicDiagnostics.enabled());
+        enabled.setOnCheckedChangeListener((button, checked) -> {
+            context.getSharedPreferences(SoundGramConfig.KEY, Context.MODE_PRIVATE).edit()
+                    .putBoolean("music_diagnostics", checked).apply();
+            soundgram.music.MusicDiagnostics.setEnabled(checked, success -> {
+                if (!success) diagnosticResult(context, false);
+            });
+            soundgram.music.MusicNetworkHelper.recordDiagnosticRoute();
+        });
+        column.addView(enabled);
+        TextView hint = new TextView(context);
+        hint.setText(getString(R.string.sg_music_diagnostics_hint));
+        hint.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        column.addView(hint);
+        TextView export = new TextView(context);
+        export.setText(getString(R.string.sg_music_diagnostics_export));
+        export.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+        export.setPadding(0, AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16));
+        export.setOnClickListener(view -> {
+            android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
+            intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+            intent.setType("text/plain");
+            intent.putExtra(android.content.Intent.EXTRA_TITLE, "velora-music-diagnostics.txt");
+            try { startActivityForResult(intent, EXPORT_MUSIC_DIAGNOSTICS); }
+            catch (RuntimeException e) { diagnosticResult(context, false); }
+        });
+        column.addView(export);
+        TextView clear = new TextView(context);
+        clear.setText(getString(R.string.sg_music_diagnostics_clear));
+        clear.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+        clear.setPadding(0, AndroidUtilities.dp(8), 0, AndroidUtilities.dp(16));
+        clear.setOnClickListener(view -> soundgram.music.MusicDiagnostics.clear(success -> diagnosticResult(context, success)));
+        column.addView(clear);
+        card.addView(column);
+        content.addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 20));
+    }
+
+    private void diagnosticResult(Context context, boolean success) {
+        AndroidUtilities.runOnUIThread(() -> android.widget.Toast.makeText(context,
+                getString(success ? R.string.sg_music_diagnostics_done : R.string.sg_music_diagnostics_failed),
+                android.widget.Toast.LENGTH_SHORT).show());
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResultFragment(requestCode, resultCode, data);
+        if (requestCode != EXPORT_MUSIC_DIAGNOSTICS || resultCode != android.app.Activity.RESULT_OK
+                || data == null || data.getData() == null || getParentActivity() == null) return;
+        android.net.Uri destination = data.getData();
+        Context context = getParentActivity().getApplicationContext();
+        soundgram.music.MusicNetworkHelper.recordDiagnosticRoute();
+        soundgram.music.MusicDiagnostics.export(report -> {
+            boolean success = false;
+            if (report != null) try (java.io.OutputStream output = context.getContentResolver().openOutputStream(destination, "w")) {
+                if (output == null) throw new java.io.IOException("No diagnostic destination");
+                output.write(report.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                success = true;
+            } catch (Exception e) { /* The user receives a failure; destination details stay private. */ }
+            diagnosticResult(context, success);
+        });
+    }
+
     @Override
     public View createView(Context context) {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
@@ -418,6 +491,7 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         content.addView(pubCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 20));
 
         addAudioQualitySettings(context, content);
+        addMusicDiagnostics(context, content);
 
         // 3. Playback & Crossfade MD3 Card
         content.addView(createSectionHeader(context, "ВОСПРОИЗВЕДЕНИЕ И ПЕРЕХОДЫ"));

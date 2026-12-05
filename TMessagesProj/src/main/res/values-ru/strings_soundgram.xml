@@ -412,4 +412,11 @@
     <string name="sg_music_cache_clear">Очистить кэш метаданных музыки</string>
     <string name="sg_music_cache_cleared">Кэш метаданных музыки очищен</string>
     <string name="sg_music_cache_clear_failed">Не удалось очистить кэш метаданных музыки. Нажмите для повтора.</string>
+    <string name="sg_music_diagnostics">Диагностика музыки</string>
+    <string name="sg_music_diagnostics_enabled">Записывать диагностику музыки</string>
+    <string name="sg_music_diagnostics_hint">По умолчанию выключено. Записываются длительности, типы маршрутов и числовые счётчики. Лимит журнала: 64 КиБ. Включение и выключение очищает предыдущие события.</string>
+    <string name="sg_music_diagnostics_export">Экспорт диагностики музыки (TXT)</string>
+    <string name="sg_music_diagnostics_clear">Очистить журнал диагностики музыки</string>
+    <string name="sg_music_diagnostics_done">Операция с диагностикой выполнена</string>
+    <string name="sg_music_diagnostics_failed">Не удалось выполнить операцию с диагностикой. Повторите попытку.</string>
 </resources>

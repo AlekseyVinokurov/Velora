@@ -1689,6 +1689,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
 
     private final soundgram.music.MusicResolutionSession musicResolution = new soundgram.music.MusicResolutionSession();
     private MessageObject resolvingMusicMessage;
+    private soundgram.music.MusicDiagnostics.Playback musicDiagnostics;
     private long musicResolutionEpoch;
     private String musicRecoveryKey;
     private int musicRecoveryAttempts;
@@ -1705,6 +1706,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
 
     private void cancelMusicResolution() {
         cancelNextMusicPreparation();
+        if (resolvingMusicMessage != null && musicDiagnostics != null) musicDiagnostics.stop();
+        musicDiagnostics = null;
         AndroidUtilities.cancelRunOnUIThread(musicQualityRecovery);
         musicQualityRecovery = null;
         AndroidUtilities.cancelRunOnUIThread(musicNetworkTimeout);
@@ -1876,6 +1879,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 && (routeChanged || !musicYouTubeRefreshed);
         if (refresh) musicYouTubeRefreshed = true;
         else if (failed && !routeChanged) failedMusicStreams.add(reference);
+        soundgram.music.MusicDiagnostics.Playback diagnostics = soundgram.music.MusicDiagnostics.enabled()
+                ? new soundgram.music.MusicDiagnostics.Playback() : null;
+        soundgram.music.MusicDiagnostics.record(soundgram.music.MusicDiagnostics.Event.RECOVERY, failed ? 1 : 0, routeChanged ? 1 : 0);
         captureMusicPosition(message);
         float progress = message.audioProgress;
         if (playingMessageObject != null && !musicHistoryKey(playingMessageObject).equals(key)) finishMusicHistory("replaced");
@@ -1884,6 +1890,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         playingMessageObject = message;
         isPaused = true;
         resolvingMusicMessage = message;
+        musicDiagnostics = diagnostics;
         musicResolutionIsRecovery = failed;
         startMusicResolutionService();
         final long epoch = ++musicResolutionEpoch;
@@ -1904,6 +1911,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     || UserConfig.getInstance(message.currentAccount).getClientUserId() != userId) return;
             resolvingMusicMessage = null;
             if (result.status != soundgram.music.MusicResolutionSession.Status.READY) {
+                if (musicDiagnostics != null) musicDiagnostics.stop();
                 finishMusicHistory("error");
                 cleanupPlayer(true, true, false, false);
                 int error = !ApplicationLoader.isNetworkOnline() ? R.string.sg_music_network_error
@@ -3580,7 +3588,12 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             if (isPaused || audioPlayer == null || audioPlayer.getDuration() <= 0
                     || audioPlayer.getDuration() - audioPlayer.getCurrentPosition() > 20000) return;
             String videoId = soundgram.music.YouTubeMusicClient.videoId(reference);
-            if (videoId == null) return;
+            if (videoId == null || !soundgram.music.MusicNetworkState.isAvailable("music.youtube.com")) return;
+            if (soundgram.music.YouTubeMusicClient.isPrepared(videoId)) {
+                preloadingNextTrackId = next.getId();
+                isPreloadingNextTrack = true;
+                return;
+            }
             preloadingNextTrackId = next.getId();
             isPreloadingNextTrack = true;
             long networkEpoch = soundgram.music.MusicNetworkState.epoch();
@@ -4314,6 +4327,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         if (!messageObject.isOut() && (messageObject.isContentUnread())) {
             MessagesController.getInstance(messageObject.currentAccount).markMessageContentAsRead(messageObject);
         }
+        final soundgram.music.MusicDiagnostics.Playback diagnostics = isResolvableMusic(messageObject)
+                && soundgram.music.MusicDiagnostics.enabled() ? playMusicAgain && musicDiagnostics != null
+                ? musicDiagnostics : new soundgram.music.MusicDiagnostics.Playback() : null;
         boolean saved = false;
         boolean notify = !playMusicAgain;
         MessageObject oldMessageObject = playingMessageObject;
@@ -4686,6 +4702,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 if (isHttpUrl) {
                     musicPlaybackNetworkEpoch = soundgram.music.MusicNetworkState.epoch();
                     audioPlayer.setMusicQualityMonitoring(isResolvableMusic(messageObject));
+                    audioPlayer.setMusicDiagnostics(diagnostics);
                     Uri uri = Uri.parse(messageObject.messageOwner.attachPath);
                     audioPlayer.preparePlayer(uri, "other");
                     isStreamingCurrentAudio = true;

@@ -198,11 +198,34 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
 
     private volatile soundgram.music.YouTubeMusicClient.Stream musicStream;
     private boolean monitorMusicQuality;
+    private soundgram.music.MusicDiagnostics.Playback musicDiagnostics;
+    private int musicDiagnosticQuality;
+
+    public void setMusicDiagnostics(soundgram.music.MusicDiagnostics.Playback diagnostics) { musicDiagnostics = diagnostics; }
     private long musicQualityNetworkEpoch;
 
     public void setMusicQualityMonitoring(boolean enabled) {
         monitorMusicQuality = enabled;
         musicQualityNetworkEpoch = soundgram.music.MusicNetworkState.epoch();
+        musicDiagnosticQuality = soundgram.music.MusicAudioQuality.mode().ordinal();
+    }
+
+    @Override
+    public void onAudioPositionAdvancing(AnalyticsListener.EventTime eventTime, long playoutStartSystemTimeMs) {
+        if (musicDiagnostics != null) musicDiagnostics.advancing();
+    }
+
+    @Override
+    public void onAudioInputFormatChanged(AnalyticsListener.EventTime eventTime, Format format,
+                                         androidx.media3.exoplayer.DecoderReuseEvaluation evaluation) {
+        if (musicDiagnostics == null) return;
+        int bitrate = format.averageBitrate;
+        soundgram.music.YouTubeMusicClient.Stream stream = musicStream;
+        if (bitrate <= 0 && stream != null && ("audio/opus".equals(format.sampleMimeType)
+                && stream.audio.codec == soundgram.music.MusicAudioQuality.Codec.OPUS
+                || "audio/mp4a-latm".equals(format.sampleMimeType)
+                && stream.audio.codec == soundgram.music.MusicAudioQuality.Codec.AAC)) bitrate = stream.audio.bitrate;
+        musicDiagnostics.format(format.sampleMimeType, bitrate, musicDiagnosticQuality);
     }
 
     public soundgram.music.YouTubeMusicClient.Stream getMusicStream() { return musicStream; }
@@ -454,14 +477,19 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
     }
 
     private MediaSource mediaSourceFromUri(Uri uri, long videoByteOffset, String type) {
+        if (musicDiagnostics != null && uri != null) {
+            musicDiagnostics.selected(soundgram.music.MusicPlaybackDataSource.provider(uri.toString()));
+        }
         final MediaItem mediaItem = new MediaItem.Builder().setUri(uri).build();
         // VPN FIX: для HTTP/HTTPS стриминга используем SSL-tolerant фабрику
         boolean isHttp = uri != null && (uri.getScheme() != null) &&
                 (uri.getScheme().startsWith("http"));
         DataSource.Factory factory = uri != null && soundgram.music.YouTubeMusicClient.isReference(uri.toString())
-                ? soundgram.music.YouTubeMusicDataSource.factory(stream -> musicStream = stream)
+                ? soundgram.music.YouTubeMusicDataSource.factory(stream -> musicStream = stream, musicDiagnostics)
                 : isHttp
-                ? createVpnAwareDataSourceFactory("Mozilla/5.0 (X11; Linux x86_64; rv:10.0) Gecko/20150101 Firefox/47.0 (Chrome)", uri)
+                ? soundgram.music.MusicPlaybackDataSource.factory(
+                        createVpnAwareDataSourceFactory("Mozilla/5.0 (X11; Linux x86_64; rv:10.0) Gecko/20150101 Firefox/47.0 (Chrome)", uri),
+                        monitorMusicQuality ? musicDiagnostics : null)
                 : mediaDataSourceFactory;
         if (videoByteOffset != 0) {
             return new ProgressiveMediaSource.Factory(
@@ -1436,6 +1464,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
     }
 
     public void releasePlayer(boolean async) {
+        if (musicDiagnostics != null) musicDiagnostics.stop();
         activePlayers.remove(playerId);
         if (player != null) {
             player.release();
@@ -1776,6 +1805,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
 
     @Override
     public void onPlayerStateChanged(boolean playWhenReady, int playbackState) {
+        if (musicDiagnostics != null) musicDiagnostics.buffering(playWhenReady && playbackState == Player.STATE_BUFFERING);
         maybeReportPlayerState();
         if (playWhenReady && playbackState == Player.STATE_READY && !isMuted() && shouldPauseOther) {
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.playerDidStartPlaying, this);
@@ -1801,6 +1831,7 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
 
     @Override
     public void onPlayerError(PlaybackException error) {
+        if (musicDiagnostics != null) musicDiagnostics.buffering(false);
         AndroidUtilities.runOnUIThread(() -> {
             Throwable cause = error.getCause();
             if (cause instanceof MediaCodecDecoderException) {

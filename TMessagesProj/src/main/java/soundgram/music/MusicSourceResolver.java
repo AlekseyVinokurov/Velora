@@ -23,9 +23,13 @@ public final class MusicSourceResolver {
                     String.format(Locale.US, "%d:%02d", request.duration / 60, request.duration % 60), "");
         }
         if (YouTubeMusicClient.isReference(request.reference) && !request.excluded.contains(request.reference)) {
+            long started = MusicDiagnostics.now();
+            MusicDiagnostics.record(MusicDiagnostics.Event.PROVIDER_ATTEMPT, MusicDiagnostics.Provider.YOUTUBE, 0, -1, 0);
             if (request.refreshYouTube) YouTubeMusicClient.invalidate(request.reference);
             MusicWebSearcher.WebTrack direct = resolveYouTubeCandidate(new soundgram.music.wave.InnerTubeClient.RawTrack(
                     YouTubeMusicClient.videoId(request.reference), request.title, request.artist, request.duration));
+            MusicDiagnostics.record(MusicDiagnostics.Event.PROVIDER_RESULT, MusicDiagnostics.Provider.YOUTUBE, 0,
+                    MusicDiagnostics.now() - started, direct == null ? 0 : 1);
             if (direct != null && !cancelled.getAsBoolean()) return direct;
         }
         if (request.duration <= 0 || normalize(request.artist).isEmpty() || normalize(request.title).isEmpty()) return null;
@@ -42,8 +46,14 @@ public final class MusicSourceResolver {
                     : source == 2 ? YouTubeMusicClient.isReference(url)
                     : !AudiusClient.isStreamUrl(url) && !YouTubeMusicClient.isReference(url));
             if (excludedSource) continue;
+            MusicDiagnostics.Provider provider = i == 0 ? MusicDiagnostics.Provider.HITMOS
+                    : i == 1 ? MusicDiagnostics.Provider.AUDIUS : MusicDiagnostics.Provider.YOUTUBE;
+            long started = MusicDiagnostics.now();
+            MusicDiagnostics.record(MusicDiagnostics.Event.PROVIDER_ATTEMPT, provider, 0, i, 0);
             try {
                 MusicWebSearcher.WebTrack track = sources[i].find();
+                MusicDiagnostics.record(MusicDiagnostics.Event.PROVIDER_RESULT, provider, 0,
+                        MusicDiagnostics.now() - started, track == null ? 0 : 1);
                 if (!cancelled.getAsBoolean() && track != null && track.downloadUrl != null
                         && !track.downloadUrl.isEmpty() && !request.excluded.contains(track.downloadUrl)
                         && matches(request.artist, request.title, request.duration, track.artist, track.title,
@@ -73,14 +83,7 @@ public final class MusicSourceResolver {
 
     private static MusicWebSearcher.WebTrack resolveYouTubeMatch(String artist, String title, int duration) {
         if (duration <= 0 || normalize(artist).isEmpty() || normalize(title).isEmpty()) return null;
-        MusicWebSearcher.WebTrack match = null;
-        for (MusicWebSearcher.WebTrack track : YouTubeMusicClient.search(artist + " " + title)) {
-            int actualDuration = ChannelMusicFragment.parseDuration(track.duration);
-            if (!matches(artist, title, duration, track.artist, track.title, actualDuration)) continue;
-            if (match != null) return null;
-            match = track;
-        }
-        return match;
+        return YouTubeMusicClient.searchMatch(artist, title, duration);
     }
 
     /** M1/M2 stream-only sources must never enter legacy offline/export or name-based matching paths. */

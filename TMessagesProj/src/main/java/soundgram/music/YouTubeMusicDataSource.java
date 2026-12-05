@@ -14,13 +14,18 @@ public final class YouTubeMusicDataSource {
     public static DataSource.Factory factory() { return factory(stream -> {}); }
 
     public static DataSource.Factory factory(java.util.function.Consumer<YouTubeMusicClient.Stream> selected) {
+        return factory(selected, null);
+    }
+
+    public static DataSource.Factory factory(java.util.function.Consumer<YouTubeMusicClient.Stream> selected,
+                                             MusicDiagnostics.Playback playback) {
         MusicNetworkHelper.init();
         DataSource.Factory upstream = new DefaultHttpDataSource.Factory()
                 .setConnectTimeoutMs(8000).setReadTimeoutMs(12000)
                 .setAllowCrossProtocolRedirects(false);
         java.util.concurrent.atomic.AtomicReference<YouTubeMusicClient.Stream> previous =
                 new java.util.concurrent.atomic.AtomicReference<>();
-        return () -> new ResolvingDataSource(upstream.createDataSource(), new ResolvingDataSource.Resolver() {
+        return () -> new ResolvingDataSource(MusicPlaybackDataSource.factory(upstream, playback).createDataSource(), new ResolvingDataSource.Resolver() {
             private Uri reference;
 
             @Override

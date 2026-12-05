@@ -442,4 +442,11 @@
     <string name="sg_music_cache_clear">Clear music metadata cache</string>
     <string name="sg_music_cache_cleared">Music metadata cache cleared</string>
     <string name="sg_music_cache_clear_failed">Could not clear the music metadata cache. Tap to retry.</string>
+    <string name="sg_music_diagnostics">Music diagnostics</string>
+    <string name="sg_music_diagnostics_enabled">Record music diagnostics</string>
+    <string name="sg_music_diagnostics_hint">Off by default. Records timing, route categories and numeric counters only. Log limit: 64 KiB. Enabling or disabling clears previous events.</string>
+    <string name="sg_music_diagnostics_export">Export music diagnostics (TXT)</string>
+    <string name="sg_music_diagnostics_clear">Clear music diagnostic log</string>
+    <string name="sg_music_diagnostics_done">Diagnostic operation completed</string>
+    <string name="sg_music_diagnostics_failed">Diagnostic operation failed. Please retry.</string>
 </resources>

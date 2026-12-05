@@ -1,5 +1,35 @@
 # Velora: состояние проекта
 
+## M05.4: производительность и диагностика музыки — 2026-12-05
+
+Локальная реализация продолжает `feature/music-home` от `a53c394ee`.
+Строгий YouTube fallback отбрасывает неподходящие search metadata до player-запросов.
+Неизвестная длительность всё равно проверяется по descriptor; quality/matching сохраняются.
+HTTP 429/503 сразу включают прежний provider cooldown; route epoch сбрасывает его.
+Next-track preparation пропускает готовые descriptors и охлаждённый provider.
+Число сетевых workers не увеличено; новых проб доступности и audio-body downloads нет.
+Общий metadata HTTP helper ограничивает response body 2 МиБ.
+Timeouts не сокращены без подтверждения на устройстве.
+
+В настройках музыки добавлены opt-in diagnostics, TXT через системный выбор файла
+и ручная очистка. По умолчанию выключены. Журнал приватный, до 64 КиБ,
+один асинхронный writer и очередь 128 задач; overflow виден в `dropped`.
+Записываются только фиксированные события, категории маршрута и числовые значения.
+URL, credentials, account ID, названия треков и содержимое сообщений исключены.
+Измеряются catalog/source resolution, HTTP open, первые bytes, buffering,
+первый audio playout; формат/bitrate/quality, failures/cooldown, cache и preparation.
+DNS/TCP/TLS внутри open отдельно не измеряются. Device-visible startup не подтверждён.
+
+Host: sources 73; YouTube 107; reliability 69; cache 38; quality 37 + restore 2;
+Home 81; routing 146 проверок/12 сочетаний; Wave и SQLite history/preferences.
+52 performance/diagnostics проверки подтверждают timings, ограничения, redaction,
+отмену, cooldown/route invalidation и количество player-запросов.
+Синтаксис production Java, callbacks, TXT/cleanup, RU/EN и diff проверяются локально.
+Инструкция диагностики и матрица физических измерений — `docs/MUSIC_SOURCES.ru.md`, M05.4.
+Все device-ячейки помечены «не измерено». Измеренного ускорения не заявлено.
+Android builds, CI, push, merge и release не выполнялись.
+M05.5, M06, lyrics и offline downloads не начинались.
+
 ## M05.3: кэш музыки и буферизация — 2026-12-05
 
 Локальная реализация продолжает `feature/music-home` от `0284e2e6a`.

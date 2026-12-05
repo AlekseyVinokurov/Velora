@@ -1369,6 +1369,12 @@ public class MusicWebSearcher {
     }
 
     public static String fetchHtml(String urlString) throws Exception {
+        long started = MusicDiagnostics.now();
+        try { return fetchMetadata(urlString); }
+        finally { MusicDiagnostics.record(MusicDiagnostics.Event.CATALOG_LOOKUP_MS, MusicDiagnostics.now() - started, 0); }
+    }
+
+    private static String fetchMetadata(String urlString) throws Exception {
         java.net.URI uri = java.net.URI.create(urlString);
         if (!isCacheableCatalogUrl(uri)) return fetchHtmlInternal(urlString);
         long ttl = uri.getPath().startsWith("/search") ? 5 * 60_000L : 30 * 60_000L;
@@ -1420,6 +1426,7 @@ public class MusicWebSearcher {
     private static String fetchHtmlInternal(String urlString) throws Exception {
         URL url = new URL(urlString);
         long epoch = MusicNetworkState.epoch();
+        long started = MusicDiagnostics.now();
         HttpURLConnection conn = null;
         try {
             MusicNetworkState.requireAvailable(url.getHost());
@@ -1446,7 +1453,7 @@ public class MusicWebSearcher {
                 int count;
                 while ((count = input.read(buffer)) != -1) {
                     if (Thread.currentThread().isInterrupted() || epoch != MusicNetworkState.epoch()
-                            || System.nanoTime() > deadline) return "";
+                            || System.nanoTime() > deadline || output.size() + count > 2 * 1024 * 1024) return "";
                     output.write(buffer, 0, count);
                 }
                 MusicNetworkState.response(url.getHost(), code, epoch);
@@ -1455,7 +1462,11 @@ public class MusicWebSearcher {
         } catch (Exception e) {
             MusicNetworkState.failure(url.getHost(), e, epoch);
             throw e;
-        } finally { if (conn != null) conn.disconnect(); }
+        } finally {
+            MusicDiagnostics.record(MusicDiagnostics.Event.CATALOG_MS, MusicNetworkState.provider(url.getHost()),
+                    0, MusicDiagnostics.now() - started, 0);
+            if (conn != null) conn.disconnect();
+        }
     }
     public static String transliteratePublic(String input) {
         return transliterate(input);

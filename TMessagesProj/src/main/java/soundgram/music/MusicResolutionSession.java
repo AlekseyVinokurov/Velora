@@ -59,11 +59,13 @@ public final class MusicResolutionSession {
     }
 
     private static final class Ticket {
+        final long started = MusicDiagnostics.now();
         final AtomicBoolean done = new AtomicBoolean();
         final long networkEpoch = MusicNetworkState.epoch();
         volatile Future<?> task, deadline;
         void cancel() {
-            done.set(true);
+            if (done.compareAndSet(false, true)) MusicDiagnostics.record(MusicDiagnostics.Event.RESOLUTION_CANCEL,
+                    MusicDiagnostics.now() - started, 0);
             if (task != null) task.cancel(true);
             if (deadline != null) deadline.cancel(false);
         }
@@ -82,6 +84,7 @@ public final class MusicResolutionSession {
             if (ticket.networkEpoch != MusicNetworkState.epoch()) { ticket.cancel(); return; }
             if (!ticket.done.compareAndSet(false, true)) return;
             if (ticket.task != null) ticket.task.cancel(true);
+            MusicDiagnostics.record(MusicDiagnostics.Event.RESOLUTION_TIMEOUT, MusicDiagnostics.now() - ticket.started, 0);
             callback.accept(new Result(Status.TIMEOUT, null));
         }, timeoutMs, TimeUnit.MILLISECONDS);
         try {
@@ -93,6 +96,7 @@ public final class MusicResolutionSession {
                 if (ticket.networkEpoch != MusicNetworkState.epoch()) { ticket.cancel(); return; }
                 if (!ticket.done.compareAndSet(false, true)) return;
                 ticket.deadline.cancel(false);
+                MusicDiagnostics.record(MusicDiagnostics.Event.RESOLUTION_MS, MusicDiagnostics.now() - ticket.started, track == null ? 0 : 1);
                 callback.accept(new Result(track == null ? Status.UNAVAILABLE : Status.READY, track));
             });
             if (ticket.done.get()) ticket.task.cancel(true);

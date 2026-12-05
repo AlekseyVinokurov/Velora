@@ -16,11 +16,20 @@ public final class MusicNextTrackPreparation {
 
     public synchronized void prepare(Runnable loader) {
         cancel();
-        request = worker.submit(loader);
+        MusicDiagnostics.record(MusicDiagnostics.Event.PREPARE, 0, 0);
+        request = worker.submit(() -> {
+            long started = MusicDiagnostics.now();
+            try { loader.run(); }
+            finally { MusicDiagnostics.record(MusicDiagnostics.Event.PREPARE_DONE, MusicDiagnostics.now() - started,
+                    Thread.currentThread().isInterrupted() ? 0 : 1); }
+        });
     }
 
     public synchronized void cancel() {
-        if (request != null) request.cancel(true);
+        if (request != null && !request.isDone()) {
+            request.cancel(true);
+            MusicDiagnostics.record(MusicDiagnostics.Event.PREPARE_CANCEL, 0, 0);
+        }
         request = null;
         worker.getQueue().clear();
     }

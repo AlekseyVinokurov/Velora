@@ -43,6 +43,7 @@ public final class AudiusClient {
         }
         HttpURLConnection connection = null;
         long epoch = MusicNetworkState.epoch();
+        long started = MusicDiagnostics.now();
         try {
             MusicNetworkState.requireAvailable("api.audius.co");
             if (Thread.currentThread().isInterrupted()) return new ArrayList<>();
@@ -82,6 +83,7 @@ public final class AudiusClient {
             // A source failure is isolated from the existing catalog.
             return new ArrayList<>();
         } finally {
+            MusicDiagnostics.record(MusicDiagnostics.Event.CATALOG_MS, MusicDiagnostics.Provider.AUDIUS, 0, MusicDiagnostics.now() - started, 0);
             if (connection != null) connection.disconnect();
         }
     }

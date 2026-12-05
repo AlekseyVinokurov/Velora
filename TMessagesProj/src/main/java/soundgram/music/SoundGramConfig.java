@@ -49,6 +49,9 @@ public class SoundGramConfig {
     public static void load() {
         SharedPreferences prefs = ApplicationLoader.applicationContext.getSharedPreferences(KEY, Context.MODE_PRIVATE);
 
+        MusicDiagnostics.configure(new java.io.File(ApplicationLoader.applicationContext.getFilesDir(),
+                "music-diagnostics.log"), prefs.getBoolean("music_diagnostics", false));
+
         chatListWallPath = prefs.getString("chatlist_path", "");
         chatListWallVideoPath = prefs.getString("chatlist_video_path", "");
         chatVideoPath = prefs.getString("video_path", "");
