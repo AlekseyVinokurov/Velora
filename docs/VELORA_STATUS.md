@@ -1,5 +1,50 @@
 # Velora: состояние проекта
 
+## R017: Velora 0.1.7 / 100007 для приёмки — 2026-12-05
+
+Подготовлен universal acceptance-кандидат с накопленными M03–M05.5
+из `feature/music-home`, исходный HEAD `659dbe39dd8d3621cac70282a862ec33bd7d1e88`.
+Версия в `gradle.properties`: `0.1.7`, code `100007`.
+RU/EN release notes: `release/notes-v0.1.7.md`.
+
+Включены музыкальная главная с изоляцией аккаунтов, общая каталожная очередь,
+персонализация и разнообразие Волны, bounded recovery при ошибках/смене маршрута,
+режимы качества, кэш metadata, буферизация, подготовка YouTube descriptors,
+opt-in TXT diagnostics и Apply/Cancel жанра без немедленного прерывания записи.
+Доступность аудио и форматов ограничена providers; Deezer остаётся каталогом.
+Нового persistent audio cache, offline downloads, gapless или гарантии HQ/Lossless нет.
+Измеренного ускорения startup на устройстве не заявлено.
+
+`origin/main` после fetch — `b0b9dee88`; он является предком музыкального HEAD.
+Все восемь накопленных музыкальных коммитов и upstream-изменения сохраняются.
+Локальный `main` содержал старый Wave-1 `8e5137e25`: все десять его code/test blobs
+совпадают с перенесённым `3992d57b2`, уже входящим в историю кандидата;
+старый текст статуса также сохранён. Merge `411f6318e` сохраняет эту дополнительную
+родительскую историю с деревом, идентичным проверенному `659dbe39d`.
+История не переписана. Интеграция не меняет реализацию музыки;
+завершённые music host suites повторно не запускались.
+
+Проверен существующий `.github/workflows/android-release.yml`:
+ручной `workflow_dispatch` из `main`, `abi=universal`, GitHub-hosted runner,
+checkout точного `github.sha`, protected environment `velora-release`, прежний
+постоянный ключ, certificate pin и applicationId. Workflow загружает APK и
+`stable-build.json` в GitHub Artifacts на 7 дней и не создаёт GitHub Release.
+Публикация остаётся отдельным ручным `publish-existing-release.yml`.
+Signing infrastructure, Telegram, proxy и updater не изменены.
+
+Состояние в этом подготовительном коммите: кандидат готов к интеграции в `main`,
+push и ручному dispatch точного отправленного коммита; факт dispatch сообщается
+отдельно после ответа GitHub. Успех Android CI, наличие APK и физическая приёмка
+пока не подтверждены. После dispatch workflow не ожидается и не опрашивается.
+Локальные Android builds не запускались. Публичный Release не публиковался.
+
+Для приёмки установить APK поверх 0.1.6 без удаления приложения и проверить
+сохранение данных/авторизации, Telegram, proxy, updater, EQ, очередь, жанры,
+Pause/Next/Stop, recovery и фон. Матрицы Wi-Fi/mobile/VPN/proxy, измерения
+startup/memory/traffic и M05.5 regression приведены в `docs/MUSIC_SOURCES.ru.md`.
+Диагностику включать явно в настройках музыки и экспортировать TXT после сценария.
+M06/M07 не начинались. Пользовательские файлы `docs/design` исключены.
+
 ## M05.5: выбор жанра без прерывания Волны — 2026-12-05
 
 Локальная реализация продолжает `feature/music-home` от `cc330e8cd`.
