@@ -1704,6 +1704,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     private void cancelMusicResolution() {
+        cancelNextMusicPreparation();
         AndroidUtilities.cancelRunOnUIThread(musicQualityRecovery);
         musicQualityRecovery = null;
         AndroidUtilities.cancelRunOnUIThread(musicNetworkTimeout);
@@ -1820,6 +1821,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     private void onMusicNetworkChanged(boolean online) {
+        cancelNextMusicPreparation();
         MessageObject message = playingMessageObject;
         if (!isResolvableMusic(message) || resolvingMusicMessage == null && (isPaused || !isStreamingCurrentAudio)) return;
         if (waitingMusicNetwork && (UserConfig.getInstance(message.currentAccount).getClientUserId() != musicNetworkUserId
@@ -2117,6 +2119,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     private void clearPlaylist() {
+        cancelNextMusicPreparation();
         currentSavedMusicList = null;
         playlist.clear();
         playlistMap.clear();
@@ -3559,35 +3562,35 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     private boolean isPreloadingNextTrack = false;
     private int preloadingNextTrackId = 0;
 
+    private final soundgram.music.MusicNextTrackPreparation nextMusicPreparation = new soundgram.music.MusicNextTrackPreparation();
+
+    private void cancelNextMusicPreparation() {
+        nextMusicPreparation.cancel();
+        preloadingNextTrackId = 0;
+        isPreloadingNextTrack = false;
+    }
+
     private void preloadNextTrack() {
         MessageObject next = getNextMessage();
-        if (next == null || next.getId() == preloadingNextTrackId) {
-            return;
-        }
-        preloadingNextTrackId = next.getId();
-        isPreloadingNextTrack = true;
-        if (next.messageOwner != null && next.messageOwner.attachPath != null && (next.messageOwner.attachPath.startsWith("http://") || next.messageOwner.attachPath.startsWith("https://"))) {
-            final String urlStr = next.messageOwner.attachPath;
-            Utilities.globalQueue.postRunnable(() -> {
-                try {
-                    java.net.URL url = new java.net.URL(urlStr);
-                    java.net.HttpURLConnection conn = (java.net.HttpURLConnection) url.openConnection();
-                    conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Android 14; Mobile; rv:124.0) Gecko/124.0 Firefox/124.0");
-                    conn.setRequestProperty("Range", "bytes=0-131071");
-                    conn.setConnectTimeout(5000);
-                    conn.setReadTimeout(5000);
-                    conn.connect();
-                    java.io.InputStream in = conn.getInputStream();
-                    byte[] buf = new byte[8192];
-                    int read = 0;
-                    while (read < 131072 && in.read(buf) != -1) {
-                        read += buf.length;
-                    }
-                    in.close();
-                    conn.disconnect();
-                } catch (Throwable ignore) {}
+        if (next == null || next.getId() == preloadingNextTrackId) return;
+        String reference = next.messageOwner == null ? null : next.messageOwner.attachPath;
+        if (reference != null && (reference.startsWith("http://") || reference.startsWith("https://"))) {
+            // Provider audio retention rights are not established. Prepare only an expiring descriptor.
+            if (!isResolvableMusic(next) || !soundgram.music.MusicNetworkHelper.canPrepareNextTrack()) return;
+            if (isPaused || audioPlayer == null || audioPlayer.getDuration() <= 0
+                    || audioPlayer.getDuration() - audioPlayer.getCurrentPosition() > 20000) return;
+            String videoId = soundgram.music.YouTubeMusicClient.videoId(reference);
+            if (videoId == null) return;
+            preloadingNextTrackId = next.getId();
+            isPreloadingNextTrack = true;
+            long networkEpoch = soundgram.music.MusicNetworkState.epoch();
+            nextMusicPreparation.prepare(() -> {
+                if (!Thread.currentThread().isInterrupted() && networkEpoch == soundgram.music.MusicNetworkState.epoch()
+                        && soundgram.music.MusicNetworkHelper.canPrepareNextTrack()) soundgram.music.YouTubeMusicClient.resolve(videoId);
             });
-        } else if (next.getDocument() != null) {
+        } else if (next.getDocument() != null && DownloadController.getInstance(next.currentAccount).canDownloadNextTrack()) {
+            preloadingNextTrackId = next.getId();
+            isPreloadingNextTrack = true;
             FileLoader.getInstance(next.currentAccount).loadFile(next.getDocument(), next, FileLoader.PRIORITY_LOW, next.shouldEncryptPhotoOrVideo() ? 2 : 0);
         }
     }
@@ -5113,6 +5116,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     public void setPlaybackOrderType(int type) {
+        cancelNextMusicPreparation();
         boolean oldShuffle = SharedConfig.shuffleMusic;
         SharedConfig.setPlaybackOrderType(type);
         if (oldShuffle != SharedConfig.shuffleMusic) {
@@ -5151,6 +5155,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     public boolean pauseMessage(MessageObject messageObject, boolean smoothFade) {
+        cancelNextMusicPreparation();
         AndroidUtilities.cancelRunOnUIThread(musicQualityRecovery);
         musicQualityRecovery = null;
         AndroidUtilities.cancelRunOnUIThread(musicNetworkRecovery);

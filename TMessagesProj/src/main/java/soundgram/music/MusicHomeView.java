@@ -134,6 +134,11 @@ public final class MusicHomeView extends FrameLayout {
         final AtomicBoolean cancellation = cancelled;
         requests.removeIf(Future::isDone);
         requests.add(workers.submit(() -> {
+            List<MusicHomeRepository.Item> cached = repository.cached(section);
+            if (!cached.isEmpty()) AndroidUtilities.runOnUIThread(() -> {
+                if (!isCurrentAccount() || expectedGeneration != generation || cancellation.get() || requestId != state.requestId) return;
+                if (state.items.isEmpty()) { state.items = cached; updateRows(); }
+            });
             List<MusicHomeRepository.Item> items;
             boolean failed = false;
             try {
@@ -147,7 +152,7 @@ public final class MusicHomeView extends FrameLayout {
             final boolean error = failed;
             AndroidUtilities.runOnUIThread(() -> {
                 if (!isCurrentAccount() || expectedGeneration != generation || cancellation.get() || requestId != state.requestId) return;
-                state.items = result;
+                if (!MusicHomeRepository.isRemote(section) || !error && !result.isEmpty() || state.items.isEmpty()) state.items = result;
                 state.loading = false;
                 state.failed = error;
                 updateRows();

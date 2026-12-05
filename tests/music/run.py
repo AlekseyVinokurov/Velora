@@ -204,6 +204,7 @@ public class MediaResolutionHarness {
  public final MusicResolutionSession musicResolution;public java.util.concurrent.CountDownLatch played;
  public MediaResolutionHarness(MusicResolutionSession.Resolver resolver){musicResolution=new MusicResolutionSession(resolver,1000);}
  public String musicHistoryKey(MessageObject m){return m.currentAccount+":"+m.getId()+":"+m.getDocument().id;}
+ public void cancelNextMusicPreparation(){}
  public void finishMusicHistory(String reason){historyEnds++;}
  public void startMusicResolutionService(){serviceStarts++;}
  public void cleanupPlayer(boolean notify,boolean stop){cleanupPlayer(notify,stop,false,false);}
@@ -230,16 +231,17 @@ def main():
                         *map(str, sources), str(SOURCE / 'AudiusClient.java'),
                         str(SOURCE / 'MusicSourceResolver.java'), str(SOURCE / 'MusicWebSearcher.java'),
                         str(SOURCE / 'MusicTrackIdentity.java'), str(SOURCE / 'MusicResolutionSession.java'),
-                        str(SOURCE / 'MusicNetworkState.java'), str(SOURCE / 'MusicAudioQuality.java'), str(SOURCE / 'SoundGramConfig.java'),
+                        str(SOURCE / 'MusicMetadataCache.java'), str(SOURCE / 'MusicBufferPolicy.java'), str(SOURCE / 'MusicNextTrackPreparation.java'), str(SOURCE / 'MusicNetworkState.java'), str(SOURCE / 'MusicAudioQuality.java'), str(SOURCE / 'SoundGramConfig.java'),
                         str(SOURCE / 'YouTubeMusicClient.java'), str(SOURCE / 'YouTubeMusicDataSource.java'),
                         str(SOURCE / 'wave/InnerTubeClient.java'),
                         str(ROOT / 'TMessagesProj_Modules/media/libraries/datasource/src/main/java/androidx/media3/datasource/ResolvingDataSource.java'),
                         str(ROOT / 'tests/music/YouTubeMusicTest.java'),
                         str(ROOT / 'tests/music/MusicSourcesTest.java'),
-                        str(ROOT / 'tests/music/MusicReliabilityTest.java'), str(ROOT / 'tests/music/MusicAudioQualityTest.java')], check=True)
+                        str(ROOT / 'tests/music/MusicReliabilityTest.java'), str(ROOT / 'tests/music/MusicAudioQualityTest.java'), str(ROOT / 'tests/music/MusicCachingTest.java')], check=True)
         subprocess.run(['java', '-cp', f'{work}:{jar}', 'soundgram.music.MusicSourcesTest'], check=True, timeout=20)
         subprocess.run(['java', f'-Dvelora.music.fixture={work}', '-cp', f'{work}:{jar}', 'soundgram.music.YouTubeMusicTest'], check=True, timeout=20)
         subprocess.run(['java', f'-Dvelora.music.fixture={work}', '-cp', f'{work}:{jar}', 'soundgram.music.MusicReliabilityTest'], check=True, timeout=25)
+        subprocess.run(['java', '-cp', f'{work}:{jar}', 'soundgram.music.MusicCachingTest'], check=True, timeout=20)
         quality_command = ['java', f'-Dvelora.music.fixture={work}', '-cp', f'{work}:{jar}', 'soundgram.music.MusicAudioQualityTest']
         subprocess.run(quality_command, check=True, timeout=20)
         subprocess.run(quality_command + ['restore'], check=True, timeout=20)
@@ -282,6 +284,18 @@ public class Parse { public static void main(String[] args) throws Exception {
         player_source = (ROOT / 'TMessagesProj/src/main/java/org/telegram/ui/Components/VideoPlayer.java').read_text()
         assert 'onBandwidthEstimate(' in player_source and 'MusicAudioQuality.sample(' in player_source
         assert 'setMusicQualityMonitoring(isResolvableMusic(messageObject))' in media
+        for language in ('values', 'values-ru'):
+            resources = ET.parse(ROOT / 'TMessagesProj/src/main/res' / language / 'strings_soundgram.xml').getroot()
+            for key in ('sg_music_cache_clear', 'sg_music_cache_cleared', 'sg_music_cache_clear_failed'):
+                assert len(resources.findall(f"string[@name='{key}']")) == 1
+        cache_media = (ROOT / 'TMessagesProj/src/main/java/org/telegram/messenger/MediaController.java').read_text()
+        for signature in ('private void onMusicNetworkChanged(', 'private void clearPlaylist(', 'public void setPlaybackOrderType(', 'private void cancelMusicResolution(', 'public boolean pauseMessage(MessageObject messageObject, boolean smoothFade)'):
+            assert 'cancelNextMusicPreparation();' in extract_method(cache_media, signature)
+        prefetch = extract_method(cache_media, 'private void preloadNextTrack(')
+        assert 'openConnection' not in prefetch and 'getInputStream' not in prefetch
+        assert 'canPrepareNextTrack()' in prefetch and 'networkEpoch ==' in prefetch
+        assert 'musicBuffer.maxBytes' in player_source and 'monitorMusicQuality ? musicBuffer' in player_source
+        print('Music caching RU/EN, buffer and cancellation wiring: PASS')
         print('Audio quality RU/EN resources and measured bandwidth wiring: PASS')
 
 

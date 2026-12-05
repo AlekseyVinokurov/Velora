@@ -173,6 +173,24 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         description.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         column.addView(description);
+        TextView cleanup = new TextView(context);
+        cleanup.setText(getString(R.string.sg_music_cache_clear));
+        cleanup.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+        cleanup.setPadding(0, AndroidUtilities.dp(16), 0, AndroidUtilities.dp(8));
+        cleanup.setOnClickListener(view -> {
+            cleanup.setEnabled(false);
+            File cacheDirectory = new File(context.getCacheDir(), "music_home_cache_v1");
+            org.telegram.messenger.Utilities.globalQueue.postRunnable(() -> {
+                boolean cleared = soundgram.music.MusicHomeRepository.clearCache(cacheDirectory);
+                soundgram.music.MusicMetadataCache.CATALOG.clear();
+                soundgram.music.YouTubeMusicClient.clearCache();
+                AndroidUtilities.runOnUIThread(() -> {
+                    cleanup.setEnabled(true);
+                    cleanup.setText(getString(cleared ? R.string.sg_music_cache_cleared : R.string.sg_music_cache_clear_failed));
+                });
+            });
+        });
+        column.addView(cleanup);
         card.addView(column);
         content.addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 20));
     }

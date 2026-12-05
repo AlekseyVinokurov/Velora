@@ -26,7 +26,7 @@ import java.util.HashMap;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Read-only home queries. No queue changes, history writes or audio preloading. */
+/** Home metadata queries. No queue changes, history writes or audio preloading. */
 public final class MusicHomeRepository {
     public static final int LIMIT = 12;
     public enum Section { RECENT, RECOMMENDATIONS, RELEASES, POPULAR, ALBUMS, ARTISTS, SIMILAR_ARTISTS, PLAYLISTS }
@@ -49,19 +49,79 @@ public final class MusicHomeRepository {
         }
     }
 
+    private final MusicMetadataCache cache;
     private final long userId;
     private final File storage, playlists;
+    private final java.util.concurrent.ConcurrentHashMap<Section, AtomicInteger> sectionRequests = new java.util.concurrent.ConcurrentHashMap<>();
     private final AtomicInteger recommendationRequest = new AtomicInteger();
     private Set<String> previousRecommendations = Collections.emptySet();
     private List<Item> previousRecommendationItems = Collections.emptyList();
 
     public MusicHomeRepository(long userId, File storage, File playlists) {
+        this(userId, storage, playlists, new File(storage, "music_home_cache_v1"));
+    }
+
+    public MusicHomeRepository(long userId, File storage, File playlists, File cacheDirectory) {
+        this.cache = new MusicMetadataCache(cacheDirectory, 2 * 1024 * 1024, 32);
         this.userId = userId;
         this.storage = storage;
         this.playlists = playlists;
     }
 
+    public static boolean clearCache(File cacheDirectory) {
+        return new MusicMetadataCache(cacheDirectory, 2 * 1024 * 1024, 32).clear();
+    }
+
+    static boolean isRemote(Section section) {
+        return section == Section.RECOMMENDATIONS || section == Section.POPULAR
+                || section == Section.RELEASES || section == Section.SIMILAR_ARTISTS;
+    }
+
+    public List<Item> cached(Section section) {
+        if (userId <= 0 || !isRemote(section)) return Collections.emptyList();
+        String payload = cache.get(userId + ":" + section, 6 * 60 * 60_000L);
+        if (payload == null) return Collections.emptyList();
+        try {
+            JSONArray array = new JSONArray(payload);
+            List<Item> items = new ArrayList<>();
+            for (int i = 0; i < Math.min(array.length(), LIMIT); i++) {
+                JSONObject item = array.getJSONObject(i);
+                String reference = item.optString("reference");
+                if (!reference.isEmpty() && !reference.startsWith("deezer:") && !reference.startsWith("SEARCH_ALBUM:")) continue;
+                items.add(new Item(Kind.valueOf(item.getString("kind")), item.getString("title"),
+                        item.optString("artist"), item.optString("cover"), reference,
+                        item.optString("videoId"), Math.max(0, item.optInt("duration"))));
+            }
+            return items;
+        } catch (Exception e) {
+            cache.clear();
+            FileLog.e("Invalid music home cache", e);
+            return Collections.emptyList();
+        }
+    }
+
     public List<Item> load(Section section, AtomicBoolean cancelled) throws Exception {
+        AtomicInteger sectionRequest = sectionRequests.computeIfAbsent(section, key -> new AtomicInteger());
+        int request = sectionRequest.incrementAndGet();
+        long cacheGeneration = MusicMetadataCache.generation();
+        List<Item> result = query(section, cancelled);
+        if (isRemote(section) && !result.isEmpty() && !cancelled.get() && !Thread.currentThread().isInterrupted()) {
+            JSONArray array = new JSONArray();
+            for (Item item : result) {
+                JSONObject value = new JSONObject();
+                value.put("kind", item.kind.name()); value.put("title", item.title);
+                value.put("artist", item.artist); value.put("cover", item.cover);
+                value.put("reference", item.reference); value.put("videoId", item.videoId);
+                value.put("duration", item.duration); array.put(value);
+            }
+            synchronized (sectionRequest) {
+                if (request == sectionRequest.get()) cache.put(userId + ":" + section, array.toString(), cacheGeneration);
+            }
+        }
+        return result;
+    }
+
+    private List<Item> query(Section section, AtomicBoolean cancelled) throws Exception {
         if (cancelled.get() || userId <= 0) return new ArrayList<>();
         switch (section) {
             case RECENT: return recent(history());

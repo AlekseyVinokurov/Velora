@@ -59,27 +59,62 @@ public final class YouTubeMusicClient {
         private final PlayerLoader loader;
         private final LongSupplier clock;
         private long networkEpoch = MusicNetworkState.epoch();
+        private final java.util.Map<String, java.util.concurrent.FutureTask<List<Stream>>> requests = new java.util.HashMap<>();
+        private long revision;
         private final LinkedHashMap<String, List<Stream>> entries = new LinkedHashMap<>();
         Cache(PlayerLoader loader, LongSupplier clock) { this.loader = loader; this.clock = clock; }
-        void invalidate(String videoId) { synchronized (entries) { entries.remove(videoId); } }
+        void invalidate(String videoId) { synchronized (entries) { entries.remove(videoId); requests.remove(videoId); revision++; } }
+        void clear() { synchronized (entries) { entries.clear(); requests.clear(); revision++; } }
         Stream resolve(String videoId) { return resolve(videoId, null); }
-        Stream resolve(String videoId, Stream locked) {
+        Stream resolve(String videoId, Stream locked) { return resolve(videoId, locked, true); }
+        private Stream resolve(String videoId, Stream locked, boolean retryCancelled) {
             if (!validId(videoId)) return null;
             long requestEpoch = MusicNetworkState.epoch();
+            long expectedRevision;
+            java.util.concurrent.FutureTask<List<Stream>> task;
+            boolean owner;
             synchronized (entries) {
-                if (networkEpoch != requestEpoch) { entries.clear(); networkEpoch = requestEpoch; }
+                if (networkEpoch != requestEpoch) { entries.clear(); requests.clear(); networkEpoch = requestEpoch; revision++; }
                 Stream cached = selectStream(entries.get(videoId), locked, clock.getAsLong());
                 if (cached != null) return cached;
+                expectedRevision = revision;
+                task = requests.get(videoId);
+                owner = task == null;
+                if (owner) {
+                    task = new java.util.concurrent.FutureTask<>(() -> {
+                        String response = loader.load(videoId);
+                        if (Thread.currentThread().isInterrupted()) throw new InterruptedException("Player metadata cancelled");
+                        return parseRepresentations(response, videoId, clock.getAsLong());
+                    });
+                    requests.put(videoId, task);
+                }
             }
-            List<Stream> loaded;
-            try { loaded = parseRepresentations(loader.load(videoId), videoId, clock.getAsLong()); }
-            catch (Exception ignored) { return null; }
-            if (requestEpoch != MusicNetworkState.epoch()) return null;
-            if (!loaded.isEmpty()) synchronized (entries) {
-                if (entries.size() >= 32) entries.remove(entries.keySet().iterator().next());
-                entries.put(videoId, loaded);
+            if (owner) task.run();
+            try {
+                List<Stream> loaded = task.get();
+                synchronized (entries) {
+                    if (requestEpoch != MusicNetworkState.epoch() || expectedRevision != revision
+                            || Thread.currentThread().isInterrupted()) return null;
+                    if (!loaded.isEmpty()) {
+                        if (!entries.containsKey(videoId) && entries.size() >= 32) entries.remove(entries.keySet().iterator().next());
+                        entries.put(videoId, loaded);
+                    }
+                }
+                return selectStream(loaded, locked, clock.getAsLong());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            } catch (java.util.concurrent.ExecutionException e) {
+                if (retryCancelled && e.getCause() instanceof InterruptedException && !Thread.currentThread().isInterrupted()
+                        && requestEpoch == MusicNetworkState.epoch()) {
+                    synchronized (entries) { if (requests.get(videoId) == task) requests.remove(videoId); }
+                    return resolve(videoId, locked, false);
+                }
+                return null;
             }
-            return selectStream(loaded, locked, clock.getAsLong());
+            finally {
+                if (owner) synchronized (entries) { if (requests.get(videoId) == task) requests.remove(videoId); }
+            }
         }
         boolean canDowngrade(Stream current) {
             synchronized (entries) {
@@ -114,6 +149,8 @@ public final class YouTubeMusicClient {
     public static boolean canDowngrade(Stream current) {
         return current != null && MusicAudioQuality.mode() == MusicAudioQuality.Mode.AUTO && CACHE.canDowngrade(current);
     }
+
+    public static void clearCache() { CACHE.clear(); }
 
     public static void invalidate(String reference) { CACHE.invalidate(videoId(reference)); }
 

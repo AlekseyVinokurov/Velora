@@ -153,7 +153,7 @@ with tempfile.TemporaryDirectory(prefix='velora-home-') as directory:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(body)
     files = list(work.rglob('*.java')) + [SRC / ('soundgram/music/' + name) for name in (
-        'MusicHomeRepository.java', 'MusicHomeView.java', 'wave/MusicPlaybackTracker.java',
+        'MusicMetadataCache.java', 'MusicHomeRepository.java', 'MusicHomeView.java', 'wave/MusicPlaybackTracker.java',
         'wave/WaveHistoryDao.java', 'wave/WavePreferences.java', 'wave/TrackSanitizer.java')]
     files += [ROOT / 'tests/music/MusicHomeTest.java', ROOT / 'tests/music/WaveSyntaxCheck.java']
     subprocess.run(['javac', '--release', '17', '-cp', str(jar), '-d', str(work), *map(str, files)], check=True)

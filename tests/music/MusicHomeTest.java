@@ -94,9 +94,48 @@ public final class MusicHomeTest {
             discoveryHome(storage, playlists, cancelled);
             uiLifecycle(own);
             homeQueue();
+            cachedHome(storage, playlists);
         } finally { WaveHistoryDao.getInstance().close(); }
         System.out.println("Music home checks passed: " + checks);
     }
+    static void cachedHome(File storage, File playlists) throws Exception {
+        MusicHomeRepository.clearCache(new File(storage, "music_home_cache_v1"));
+        String url = "https://api.deezer.com/chart/0/tracks?limit=12";
+        MusicWebSearcher.failChart = false;
+        MusicWebSearcher.responses.put(url, chart(2));
+        MusicHomeRepository own = new MusicHomeRepository(101, storage, playlists);
+        check(own.cached(MusicHomeRepository.Section.POPULAR).isEmpty(), "empty snapshot cache");
+        own.load(MusicHomeRepository.Section.POPULAR, new AtomicBoolean());
+        check(new MusicHomeRepository(101, storage, playlists).cached(MusicHomeRepository.Section.POPULAR).size() == 2, "home cache restored across instances");
+        check(new MusicHomeRepository(202, storage, playlists).cached(MusicHomeRepository.Section.POPULAR).isEmpty(), "home cache account isolation");
+        MusicWebSearcher.responses.put(url, chart(3));
+        own.load(MusicHomeRepository.Section.POPULAR, new AtomicBoolean());
+        check(own.cached(MusicHomeRepository.Section.POPULAR).size() == 3, "refresh replaces snapshot");
+        MusicWebSearcher.responses.put(url, chart(4));
+        own.load(MusicHomeRepository.Section.POPULAR, new AtomicBoolean(true));
+        check(own.cached(MusicHomeRepository.Section.POPULAR).size() == 3, "cancelled refresh preserves snapshot");
+        check(own.cached(MusicHomeRepository.Section.RECENT).isEmpty(), "history remains live");
+        MusicWebSearcher.gateUrl = url;
+        MusicWebSearcher.gate = new java.util.concurrent.CountDownLatch(1);
+        MusicWebSearcher.entered = new java.util.concurrent.CountDownLatch(1);
+        org.telegram.messenger.UserConfig.user = 101;
+        MusicHomeView view = new MusicHomeView(new android.content.Context(), new android.view.View(new android.content.Context()), 0, 101, own, (item, section) -> {});
+        try {
+            view.refresh(true);
+            check(MusicWebSearcher.entered.await(3, java.util.concurrent.TimeUnit.SECONDS), "background refresh entered");
+            org.telegram.messenger.AndroidUtilities.drain();
+            Map<?, ?> states = (Map<?, ?>) field(view, "states");
+            Object popular = states.get(MusicHomeRepository.Section.POPULAR);
+            check(((List<?>) field(popular, "items")).size() == 3 && (boolean) field(popular, "loading"), "cached home appears before network refresh");
+        } finally {
+            MusicWebSearcher.gate.countDown(); view.dispose();
+            MusicWebSearcher.gate = MusicWebSearcher.entered = null; MusicWebSearcher.gateUrl = null;
+        }
+
+        MusicHomeRepository.clearCache(new File(storage, "music_home_cache_v1"));
+        check(own.cached(MusicHomeRepository.Section.POPULAR).isEmpty(), "manual home cleanup invalidates live repository");
+    }
+
     static String chart(int count) {
         List<String> rows = new ArrayList<>();
         for (int i = 0; i < count; i++) rows.add("{\"id\":" + (i + 1) + ",\"title\":\"Track" + i
@@ -240,6 +279,20 @@ public final class MusicHomeTest {
             MusicWebSearcher.responses.remove(chartUrl);
             MusicWebSearcher.gateUrl = null;
             MusicWebSearcher.entered = null;
+            check(((List<?>) field(states.get(MusicHomeRepository.Section.ALBUMS), "items")).size() == 1,
+                    "saved album appears before removal");
+            File albums = new File((File) field(repository, "storage"), "saved_albums.txt");
+            Files.writeString(albums.toPath(), "");
+            view.refresh(true);
+            for (int i = 0; i < 30; i++) {
+                settle();
+                if (!(boolean) field(states.get(MusicHomeRepository.Section.ALBUMS), "loading")
+                        && !(boolean) field(states.get(MusicHomeRepository.Section.POPULAR), "loading")) break;
+            }
+            check(((List<?>) field(states.get(MusicHomeRepository.Section.ALBUMS), "items")).isEmpty(),
+                    "empty local refresh removes deleted albums");
+            check(((List<?>) field(states.get(MusicHomeRepository.Section.POPULAR), "items")).size() == 1,
+                    "empty remote refresh preserves displayed catalog");
             MusicWebSearcher.gate = new java.util.concurrent.CountDownLatch(1);
             view.refresh(true);
             org.telegram.messenger.UserConfig.user = 202;

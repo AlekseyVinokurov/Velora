@@ -21,6 +21,21 @@ import java.util.List;
 
 public final class MusicNetworkHelper {
 
+    public static boolean canPrepareNextTrack() {
+        try {
+            android.content.Context context = org.telegram.messenger.ApplicationLoader.applicationContext;
+            android.net.ConnectivityManager connectivity = (android.net.ConnectivityManager) context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE);
+            android.os.PowerManager power = (android.os.PowerManager) context.getSystemService(android.content.Context.POWER_SERVICE);
+            if (connectivity == null || power == null) return false;
+            boolean restricted = power.isPowerSaveMode()
+                    || android.os.Build.VERSION.SDK_INT >= 23 && power.isDeviceIdleMode()
+                    || android.os.Build.VERSION.SDK_INT >= 24 && connectivity.getRestrictBackgroundStatus()
+                    != android.net.ConnectivityManager.RESTRICT_BACKGROUND_STATUS_DISABLED;
+            return MusicBufferPolicy.canPrepare(MusicNetworkState.isOnline(), connectivity.isActiveNetworkMetered(),
+                    restricted, context.getCacheDir().getUsableSpace() < 32L * 1024 * 1024, MusicAudioQuality.mode());
+        } catch (Exception e) { return false; }
+    }
+
     private static final String TAG = "MusicNetworkHelper";
     public static final String DEFAULT_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "

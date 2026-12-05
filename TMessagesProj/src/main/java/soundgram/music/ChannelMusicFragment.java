@@ -1225,7 +1225,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         musicHomeUserId = UserConfig.getInstance(currentAccount).getClientUserId();
         musicHome = new MusicHomeView(context, content, currentAccount, musicHomeUserId,
                 new MusicHomeRepository(musicHomeUserId, getUserStorageDir(currentAccount),
-                        PlaylistSyncManager.getPlaylistsDir(currentAccount)), this::openHomeItem);
+                        PlaylistSyncManager.getPlaylistsDir(currentAccount),
+                        new File(context.getCacheDir(), "music_home_cache_v1")), this::openHomeItem);
         return musicHome;
     }
 

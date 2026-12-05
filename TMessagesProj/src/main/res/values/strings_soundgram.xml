@@ -439,4 +439,7 @@
     <string name="sg_music_quality_saver">Data Saver</string>
     <string name="sg_music_quality_hint">Applies to the next track. Auto adapts to measured connection performance. Available formats depend on the source.</string>
     <string name="sg_music_quality_kbps">kbps</string>
+    <string name="sg_music_cache_clear">Clear music metadata cache</string>
+    <string name="sg_music_cache_cleared">Music metadata cache cleared</string>
+    <string name="sg_music_cache_clear_failed">Could not clear the music metadata cache. Tap to retry.</string>
 </resources>

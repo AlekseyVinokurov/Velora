@@ -309,14 +309,16 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
     }
 
     private void ensurePlayerCreated() {
+        soundgram.music.MusicBufferPolicy musicBuffer = soundgram.music.MusicBufferPolicy.select(
+                soundgram.music.MusicAudioQuality.mode(), soundgram.music.MusicAudioQuality.budget());
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
             .setAllocator(new DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE))
             .setBufferDurationsMs(
-                isStory ? DefaultLoadControl.DEFAULT_MIN_BUFFER_MS : 15000,
-                DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
-                isStory ? 1000 : 150,
-                isStory ? 1000 : 500)
-            .setTargetBufferBytes(DefaultLoadControl.DEFAULT_TARGET_BUFFER_BYTES)
+                monitorMusicQuality ? musicBuffer.minMs : isStory ? DefaultLoadControl.DEFAULT_MIN_BUFFER_MS : 15000,
+                monitorMusicQuality ? musicBuffer.maxMs : DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
+                monitorMusicQuality ? musicBuffer.startMs : isStory ? 1000 : 150,
+                monitorMusicQuality ? musicBuffer.resumeMs : isStory ? 1000 : 500)
+            .setTargetBufferBytes(monitorMusicQuality ? musicBuffer.maxBytes : DefaultLoadControl.DEFAULT_TARGET_BUFFER_BYTES)
             .setPrioritizeTimeOverSizeThresholds(
                 DefaultLoadControl.DEFAULT_PRIORITIZE_TIME_OVER_SIZE_THRESHOLDS)
             .setBackBuffer(

@@ -1369,7 +1369,26 @@ public class MusicWebSearcher {
     }
 
     public static String fetchHtml(String urlString) throws Exception {
-        return fetchHtmlInternal(urlString);
+        java.net.URI uri = java.net.URI.create(urlString);
+        if (!isCacheableCatalogUrl(uri)) return fetchHtmlInternal(urlString);
+        long ttl = uri.getPath().startsWith("/search") ? 5 * 60_000L : 30 * 60_000L;
+        return MusicMetadataCache.CATALOG.load(urlString, ttl, () -> {
+            String response = fetchHtmlInternal(urlString);
+            JSONObject parsed = new JSONObject(response);
+            if (parsed.has("error")) throw new java.io.IOException("Catalog response error");
+            return response;
+        });
+    }
+
+    private static boolean isCacheableCatalogUrl(java.net.URI uri) {
+        if (!"https".equals(uri.getScheme()) || !"api.deezer.com".equals(uri.getHost())
+                || uri.getUserInfo() != null || uri.getFragment() != null || uri.getPort() != -1) return false;
+        if (uri.getRawQuery() == null) return true;
+        for (String parameter : uri.getRawQuery().split("&")) {
+            String name = parameter.split("=", 2)[0];
+            if (!name.equals("q") && !name.equals("limit") && !name.equals("index") && !name.equals("order")) return false;
+        }
+        return true;
     }
 
     private static void applyStandardHeaders(HttpURLConnection conn) {

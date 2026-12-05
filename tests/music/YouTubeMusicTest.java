@@ -208,6 +208,44 @@ public final class YouTubeMusicTest {
                 0, "Song", "Artist", audius, 200, -456, "");
         check(audiusTrack.messageOwner.attachPath.equals(audius));
         check(audiusTrack.messageOwner.media.document.mime_type.equals("audio/mp3"));
+        java.util.concurrent.ExecutorService workers = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1), release = new java.util.concurrent.CountDownLatch(1);
+            AtomicInteger concurrentLoads = new AtomicInteger();
+            YouTubeMusicClient.Cache concurrent = new YouTubeMusicClient.Cache(id -> {
+                concurrentLoads.incrementAndGet(); entered.countDown();
+                try { if (!release.await(3, java.util.concurrent.TimeUnit.SECONDS)) throw new AssertionError("player timeout"); }
+                catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                return player(now).toString();
+            }, () -> now);
+            java.util.concurrent.Future<YouTubeMusicClient.Stream> first = workers.submit(() -> concurrent.resolve(ID));
+            check(entered.await(3, java.util.concurrent.TimeUnit.SECONDS));
+            java.util.concurrent.Future<YouTubeMusicClient.Stream> second = workers.submit(() -> concurrent.resolve(ID));
+            release.countDown();
+            check(first.get() != null && second.get() != null && concurrentLoads.get() == 1);
+            concurrent.clear();
+            check(concurrent.resolve(ID) != null && concurrentLoads.get() == 2);
+            java.util.concurrent.CountDownLatch lateEntered = new java.util.concurrent.CountDownLatch(1), lateRelease = new java.util.concurrent.CountDownLatch(1);
+            YouTubeMusicClient.Cache invalidated = new YouTubeMusicClient.Cache(id -> {
+                lateEntered.countDown(); try { lateRelease.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                return player(now).toString();
+            }, () -> now);
+            java.util.concurrent.Future<YouTubeMusicClient.Stream> late = workers.submit(() -> invalidated.resolve(ID));
+            check(lateEntered.await(3, java.util.concurrent.TimeUnit.SECONDS)); invalidated.clear(); lateRelease.countDown();
+            check(late.get() == null);
+            java.util.concurrent.CountDownLatch refreshEntered = new java.util.concurrent.CountDownLatch(1), refreshRelease = new java.util.concurrent.CountDownLatch(1);
+            AtomicInteger refreshLoads = new AtomicInteger();
+            YouTubeMusicClient.Cache refreshed = new YouTubeMusicClient.Cache(id -> {
+                if (refreshLoads.incrementAndGet() == 1) {
+                    refreshEntered.countDown(); try { refreshRelease.await(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                }
+                return player(now).toString();
+            }, () -> now);
+            java.util.concurrent.Future<YouTubeMusicClient.Stream> oldRequest = workers.submit(() -> refreshed.resolve(ID));
+            check(refreshEntered.await(3, java.util.concurrent.TimeUnit.SECONDS)); refreshed.invalidate(ID);
+            check(refreshed.resolve(ID) != null && refreshLoads.get() == 2);
+            refreshRelease.countDown(); check(oldRequest.get() == null);
+        } finally { workers.shutdownNow(); }
         System.out.println("YouTube M2 checks: " + checks + " PASS");
         System.exit(0);
     }

@@ -1,5 +1,37 @@
 # Velora: состояние проекта
 
+## M05.3: кэш музыки и буферизация — 2026-12-05
+
+Локальная реализация продолжает `feature/music-home` от `0284e2e6a`.
+Home показывает account-scoped снимки до фонового обновления; TTL 6 часов,
+общий private disk cache 2 МиБ/32 записи, length/version/CRC и atomic replace.
+Deezer search/metadata имеют RAM TTL 5/30 минут, лимит 2 МиБ/128 ответов
+и request deduplication. YouTube RAM descriptors объединяют одинаковые запросы,
+сохраняют expiry/network guards и не записывают signed playback URL на диск.
+RU/EN-кнопка очищает только музыкальные metadata/descriptors вне UI thread.
+Generation защищает от повторной записи после очистки; storage pressure отключает disk writes.
+
+SG_STREAM HTTP использует прежний Media3 LoadControl с bounded RAM target
+1–4 МиБ и 15–30 секундами по quality mode и измеренному budget M05.2.
+Параметры выбираются между треками; recovery M04/M05.1/M05.2 сохраняет seek position.
+Бесполезный HTTP Range-префетч заменён подготовкой metadata следующего YouTube ID
+за последние 20 секунд. Metered, Data Saver, power-save/idle и нехватка места запрещают её.
+Queue/order, Pause/Stop и сеть отменяют подготовку; поздние ответы не попадают в cache.
+Artwork и Telegram FileLoader переиспользуются; EQ, история и offline-файлы сохраняются.
+
+Новый disk audio cache/audio-body prebuffer для HTTP providers не включён:
+существующие adapters не устанавливают право долговременного хранения аудио.
+Audius/Hitmos остаются на прежних актуальных responses и playback RAM buffers.
+Deezer остаётся metadata catalog. Это не offline downloads и не gapless playback.
+Подробности и device acceptance: `docs/MUSIC_SOURCES.ru.md`, раздел M05.3.
+
+Локальные host-проверки: cache/buffer/prefetch 38; YouTube 107; sources 73;
+reliability 69; quality 37 + restore 2; home 81. Сохранённые Wave/history/preferences
+и routing checks всех 12 сочетаний M05.1 также прошли локально.
+Android build, CI и live/device проверки не запускались. Реальные startup/memory,
+батарея, Media3 buffering и ограничения провайдеров требуют device acceptance.
+M05.4, M05.5 и M06 не начинались. Push, merge и release не выполнялись.
+
 ## M05.2: качество звука и адаптивный выбор — 2026-12-04
 
 Изменения локально продолжают `feature/music-home` от `54cf7e398`.
