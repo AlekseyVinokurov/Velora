@@ -449,4 +449,8 @@
     <string name="sg_music_diagnostics_clear">Clear music diagnostic log</string>
     <string name="sg_music_diagnostics_done">Diagnostic operation completed</string>
     <string name="sg_music_diagnostics_failed">Diagnostic operation failed. Please retry.</string>
+    <string name="sg_wave_cancel">Cancel</string>
+    <string name="sg_wave_genre_preparing">Preparing selected genre…</string>
+    <string name="sg_wave_genre_queued">Selected genre is ready for the next track</string>
+    <string name="sg_wave_genre_ready">Selected genre is ready. Press Play to start Wave.</string>
 </resources>

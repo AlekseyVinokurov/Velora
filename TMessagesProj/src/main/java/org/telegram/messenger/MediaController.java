@@ -2067,7 +2067,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                                         }
 
                                         int cfMs = soundgram.music.SoundGramConfig.getCrossfadeDurationMs();
-                                        if (cfMs > 0 && duration > cfMs * 2 && !isCrossfadingToNext && audioPlayer != null && audioPlayer.isPlaying() && seekToProgressPending == 0) {
+                                        if (cfMs > 0 && (playlistMergeDialogId != WAVE_CONTEXT_ID || !soundgram.music.SmartRadioEngine.hasPendingGenre(currentPlayingMessageObject.currentAccount)) && duration > cfMs * 2 && !isCrossfadingToNext && audioPlayer != null && audioPlayer.isPlaying() && seekToProgressPending == 0) {
                                             if (remaining > 0 && remaining <= cfMs) {
                                                 if (hasNextMusicMessage()) {
                                                     finishMusicHistory("crossfade");
@@ -3426,12 +3426,25 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         playMessage(messageObject);
     }
 
+    private boolean playPreparedWaveGenre(boolean byStop) {
+        if (playingMessageObject == null || !playingMessageObject.isMusic()
+                || playlistMergeDialogId != WAVE_CONTEXT_ID || CastSync.isActive()) return false;
+        ArrayList<MessageObject> tracks = soundgram.music.SmartRadioEngine.activatePreparedGenre(
+                playingMessageObject.currentAccount, () -> { if (!byStop) finishMusicHistory("skip"); });
+        if (tracks == null || tracks.isEmpty()) return false;
+        cancelNextMusicPreparation();
+        setPlaylist(tracks, tracks.get(0), WAVE_CONTEXT_ID);
+        playMessage(tracks.get(0));
+        return true;
+    }
+
     private void playNextMessageWithoutOrder(boolean byStop) {
         if (byStop && app.nimarkogram.messenger.NimarkoConfig.a11yDisableVoiceAutoplay && playingMessageObject != null && (playingMessageObject.isVoice() || playingMessageObject.isRoundVideo())) {
             cleanupPlayer(true, true, playingMessageObject.isVoice(), false);
             return;
         }
         if (byStop) finishMusicHistory("transition");
+        if (playPreparedWaveGenre(byStop)) return;
         ArrayList<MessageObject> currentPlayList = SharedConfig.shuffleMusic ? shuffledPlaylist : playlist;
 
         if (byStop && (SharedConfig.repeatMode == 2 || SharedConfig.repeatMode == 1 && currentPlayList.size() == 1) && !forceLoopCurrentPlaylist) {

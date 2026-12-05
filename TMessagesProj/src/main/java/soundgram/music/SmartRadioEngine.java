@@ -10,6 +10,10 @@ import org.telegram.messenger.MessagesController;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.Future;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -47,6 +51,13 @@ public final class SmartRadioEngine {
     private static volatile WaveQueueManager sCurrentManager = null;
     private static long nextSessionId;
     private static Session currentSession;
+    private static Session pendingGenre;
+    private static WaveQueueManager retiringPreparation;
+    private static final ThreadPoolExecutor genreWorker = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(1), task -> {
+                Thread thread = new Thread(task, "wave-genre-preparation"); thread.setDaemon(true); return thread;
+            }, new ThreadPoolExecutor.AbortPolicy());
+    static { genreWorker.allowCoreThreadTimeOut(true); }
 
     private static final class Session {
         final long id = ++nextSessionId;
@@ -55,12 +66,25 @@ public final class SmartRadioEngine {
         final String mood = currentConfig.mood;
         final float moodProgress = currentConfig.moodProgress;
         final int account;
+        final long userId;
+        Future<?> preparation;
+        WaveQueueManager manager;
+        String genre;
+        ArrayList<MessageObject> prepared;
+        WaveCallback callback;
+        Runnable ready;
+        boolean startWhenReady;
         Runnable timeout;
 
-        Session(int account) { this.account = account; }
+        Session(int account) {
+            this.account = account;
+            userId = org.telegram.messenger.UserConfig.getInstance(account).getClientUserId();
+        }
     }
 
     public static synchronized void restoreSettings(int account) {
+        if (currentSession != null && !sameUser(currentSession)) stopWaveSession();
+        if (pendingGenre != null && (pendingGenre.account != account || !sameUser(pendingGenre))) cancelPendingGenre();
         android.content.SharedPreferences prefs = MessagesController.getMainSettings(account);
         WaveConfig config = new WaveConfig();
         config.query = prefs.getString("wave_genre", "инди");
@@ -78,7 +102,7 @@ public final class SmartRadioEngine {
     }
 
     private static boolean isCurrent(Session session) {
-        return currentSession == session && !session.cancelled.get() && isWaveActive;
+        return currentSession == session && !session.cancelled.get() && isWaveActive && sameUser(session);
     }
 
     private static Session beginSession(int account, WaveCallback callback) {
@@ -98,7 +122,7 @@ public final class SmartRadioEngine {
      * Проверка совпадения запущенной сессии с запрошенными параметрами.
      */
     public static synchronized boolean isCurrentSession(int mode, String target, int account) {
-        if (!isWaveActive || currentSession == null || currentSession.account != account) return false;
+        if (!isWaveActive || currentSession == null || currentSession.account != account || !sameUser(currentSession)) return false;
         if (sCurrentMode != mode) return false;
         if (target == null) return sCurrentTarget == null;
         return target.trim().equalsIgnoreCase(sCurrentTarget != null ? sCurrentTarget.trim() : "");
@@ -112,17 +136,131 @@ public final class SmartRadioEngine {
         isLoading = false;
         sCurrentMode = -1;
         sCurrentTarget = "";
+        cancelPendingGenre();
         Session old = currentSession;
         currentSession = null;
-        if (old != null) {
-            old.cancelled.set(true);
-            AndroidUtilities.cancelRunOnUIThread(old.timeout);
-            old.seeds.shutdownNow();
+        stopSession(old);
+        sCurrentManager = null;
+    }
+
+    private static boolean sameUser(Session session) {
+        return session.userId > 0 && session.userId == org.telegram.messenger.UserConfig.getInstance(session.account).getClientUserId();
+    }
+
+    private static void stopSession(Session session) {
+        if (session == null) return;
+        session.cancelled.set(true);
+        AndroidUtilities.cancelRunOnUIThread(session.timeout);
+        if (session.preparation != null) session.preparation.cancel(true);
+        session.seeds.shutdownNow();
+        if (session.manager != null) session.manager.stop();
+    }
+
+    public static synchronized void cancelPendingGenre() {
+        Session old = pendingGenre;
+        pendingGenre = null;
+        if (old != null && old.manager != null) retiringPreparation = old.manager;
+        stopSession(old);
+        genreWorker.getQueue().clear();
+    }
+
+    public static synchronized boolean hasPendingGenre(int account) {
+        return pendingGenre != null && pendingGenre.account == account && isPending(pendingGenre);
+    }
+
+    public static synchronized boolean isGenrePreparing(int account) {
+        return hasPendingGenre(account) && pendingGenre.prepared == null;
+    }
+
+    /** Confirm settings immediately; prepare privately without mutating the active session or playback. */
+    public static synchronized void prepareGenre(int account, String genre, WaveCallback callback, Runnable ready) {
+        if (genre == null || genre.trim().isEmpty() || org.telegram.messenger.UserConfig.getInstance(account).getClientUserId() <= 0) return;
+        genre = genre.trim();
+        currentConfig.query = genre;
+        saveSettings(account);
+        if (hasPendingGenre(account) && genre.equalsIgnoreCase(pendingGenre.genre)) return;
+        cancelPendingGenre();
+        if (isCurrentSession(WaveQueueManager.MODE_GENRE, genre, account)) return;
+        Session session = new Session(account);
+        session.genre = genre; session.callback = callback; session.ready = ready;
+        pendingGenre = session;
+        session.timeout = () -> failPreparation(session);
+        AndroidUtilities.runOnUIThread(session.timeout, 60_000);
+        WaveQueueManager retiring = retiringPreparation;
+        try {
+            session.preparation = genreWorker.submit(() -> prepareGenreSession(session, retiring));
+        } catch (java.util.concurrent.RejectedExecutionException error) { failPreparation(session); }
+    }
+
+    private static void prepareGenreSession(Session session, WaveQueueManager retiring) {
+        try {
+            // Do not multiply blocked provider workers during rapid repeated Apply actions.
+            if (retiring != null && !retiring.awaitStopped(10, TimeUnit.SECONDS)) { failPreparation(session); return; }
+            if (session.cancelled.get()) return;
+            List<String> seeds = SeedSelector.selectSeedsByGenre(session.genre, session.mood, session.cancelled);
+            synchronized (SmartRadioEngine.class) {
+                if (!isPending(session)) return;
+                session.manager = new WaveQueueManager(session.account, new PreparedGenreCallback(session), session.mood, session.moodProgress);
+                session.manager.prepareOnly();
+                session.manager.startSession(seeds, WaveQueueManager.MODE_GENRE, session.genre);
+            }
+        } catch (Exception error) {
+            if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+            failPreparation(session);
         }
-        if (sCurrentManager != null) {
-            sCurrentManager.stop();
-            sCurrentManager = null;
+    }
+
+    private static boolean isPending(Session session) {
+        if (pendingGenre == session && !sameUser(session)) cancelPendingGenre();
+        return pendingGenre == session && !session.cancelled.get();
+    }
+
+    private static void failPreparation(Session session) {
+        AndroidUtilities.runOnUIThread(() -> {
+            synchronized (SmartRadioEngine.class) {
+                if (!isPending(session)) return;
+                cancelPendingGenre();
+                if (session.callback != null) session.callback.onError();
+            }
+        });
+    }
+
+    /** The caller finishes old-track history before changing the session identity. Never called on readiness alone. */
+    public static synchronized ArrayList<MessageObject> activatePreparedGenre(int account, Runnable finishCurrent) {
+        if (!hasPendingGenre(account) || pendingGenre.prepared == null) return null;
+        Session session = pendingGenre;
+        finishCurrent.run();
+        stopSession(currentSession);
+        pendingGenre = null;
+        currentSession = session;
+        sCurrentManager = session.manager;
+        sCurrentMode = WaveQueueManager.MODE_GENRE; sCurrentTarget = session.genre;
+        isWaveActive = true; isLoading = false;
+        session.manager.activatePrepared();
+        return new ArrayList<>(session.prepared);
+    }
+
+    private static final class PreparedGenreCallback implements WaveCallback {
+        private final Session session;
+        PreparedGenreCallback(Session session) { this.session = session; }
+        @Override public void onTracksFound(ArrayList<MessageObject> tracks) {
+            AndroidUtilities.runOnUIThread(() -> {
+                synchronized (SmartRadioEngine.class) {
+                    if (!isPending(session) || session.prepared != null) return;
+                    if (tracks == null || tracks.isEmpty()) { failPreparation(session); return; }
+                    session.prepared = new ArrayList<>(tracks);
+                    AndroidUtilities.cancelRunOnUIThread(session.timeout);
+                    if (session.startWhenReady) {
+                        ArrayList<MessageObject> prepared = activatePreparedGenre(session.account, () -> {});
+                        if (session.callback != null) session.callback.onTracksFound(prepared);
+                    } else if (session.ready != null) session.ready.run();
+                }
+            });
         }
+        @Override public void onMoreTracksAdded(ArrayList<MessageObject> tracks) {
+            new WaveCallbackWrapper(session, session.callback).onMoreTracksAdded(tracks);
+        }
+        @Override public void onError() { failPreparation(session); }
     }
 
     /**
@@ -130,6 +268,16 @@ public final class SmartRadioEngine {
      * Запускается МГНОВЕННО за счет встроенного каталога маяков-сидов.
      */
     public static synchronized void generateWaveFromSettings(int currentAccount, WaveCallback callback) {
+        if (hasPendingGenre(currentAccount) && pendingGenre.genre.equalsIgnoreCase(currentConfig.query)) {
+            Session prepared = pendingGenre;
+            prepared.callback = callback;
+            prepared.startWhenReady = true;
+            if (prepared.prepared != null) {
+                ArrayList<MessageObject> tracks = activatePreparedGenre(currentAccount, () -> {});
+                if (callback != null) callback.onTracksFound(tracks);
+            }
+            return;
+        }
         Session session = beginSession(currentAccount, callback);
 
         String genre = currentConfig.query != null ? currentConfig.query : "default";
@@ -145,7 +293,7 @@ public final class SmartRadioEngine {
                 synchronized (SmartRadioEngine.class) {
                     if (!isCurrent(session)) return;
                     WaveQueueManager manager = new WaveQueueManager(currentAccount, new WaveCallbackWrapper(session, callback), session.mood, session.moodProgress);
-                    sCurrentManager = manager;
+                    session.manager = sCurrentManager = manager;
                     manager.startSession(seeds, WaveQueueManager.MODE_GENRE, genre);
                 }
             } catch (Exception e) {
@@ -172,7 +320,7 @@ public final class SmartRadioEngine {
                 synchronized (SmartRadioEngine.class) {
                     if (!isCurrent(session)) return;
                     WaveQueueManager manager = new WaveQueueManager(currentAccount, new WaveCallbackWrapper(session, callback), session.mood, session.moodProgress);
-                    sCurrentManager = manager;
+                    session.manager = sCurrentManager = manager;
                     manager.startSession(seeds, WaveQueueManager.MODE_ARTIST, artistName);
                 }
             } catch (Exception e) {
@@ -203,7 +351,7 @@ public final class SmartRadioEngine {
                 synchronized (SmartRadioEngine.class) {
                     if (!isCurrent(session)) return;
                     WaveQueueManager manager = new WaveQueueManager(currentAccount, new WaveCallbackWrapper(session, callback), session.mood, session.moodProgress);
-                    sCurrentManager = manager;
+                    session.manager = sCurrentManager = manager;
                     manager.startSession(seeds, WaveQueueManager.MODE_ALBUM, artistName, albumName, albumTracks);
                 }
             } catch (Exception e) {
@@ -230,7 +378,7 @@ public final class SmartRadioEngine {
                 synchronized (SmartRadioEngine.class) {
                     if (!isCurrent(session)) return;
                     WaveQueueManager manager = new WaveQueueManager(currentAccount, new WaveCallbackWrapper(session, callback), session.mood, session.moodProgress);
-                    sCurrentManager = manager;
+                    session.manager = sCurrentManager = manager;
                     manager.startSession(seeds, WaveQueueManager.MODE_PLAYLIST, originalPlaylist);
                 }
             } catch (Exception e) {
@@ -242,7 +390,7 @@ public final class SmartRadioEngine {
 
     /** Capture at playback selection; never attach old-track feedback to a new wave. */
     public static synchronized long getSessionId(int account) {
-        return currentSession != null && isWaveActive && currentSession.account == account
+        return currentSession != null && isWaveActive && currentSession.account == account && sameUser(currentSession)
                 ? currentSession.id : 0;
     }
 

@@ -127,5 +127,30 @@ public class MusicPlaybackIntegrationTest {
         MusicPlaybackTracker.Snapshot continuity = WaveHistoryDao.rows.get(WaveHistoryDao.rows.size() - 1);
         check(continuity.track.waveSessionId == origin && continuity.listenedMs == 10000 && continuity.completedAt > 0, "continuation retains original source/session and time");
         check(route.completed == 0, "finished old engine receives no late completion feedback");
+
+        WaveQueueManager oldGenre = wave("genre-origin");
+        h.audioPlayer = new HistoryMediaHarness.VideoPlayer(); h.audioPlayer.duration = 180_000;
+        h.playingMessageObject = new MessageObject("genre-browsing-track"); h.selectMusicHistory(h.playingMessageObject);
+        play(h, 3);
+        long oldSession = SmartRadioEngine.getSessionId(0);
+        SmartRadioEngine.prepareGenre(0, "genre-staged", null, null);
+        WaveQueueManager staged = WaveSessionTest.manager("genre-staged");
+        staged.cb.onTracksFound(WaveSessionTest.tracks("staged first")); AndroidUtilities.drain();
+        check(oldGenre.skips == 0 && oldGenre.completed == 0 && SmartRadioEngine.getSessionId(0) == oldSession,
+                "preparing genre does not finish listening or emit negative preference");
+        SmartRadioEngine.activatePreparedGenre(0, () -> h.finishMusicHistory("skip"));
+        check(oldGenre.skips == 1 && staged.skips == 0 && staged.completed == 0,
+                "explicit genre skip is delivered before old session replacement");
+        Utilities.globalQueue.drain();
+        check(WaveHistoryDao.rows.stream().filter(row -> row.track.title.equals("genre-browsing-track") && row.event.equals("skipped")).count() == 1,
+                "explicit boundary writes exactly one old-track skip");
+        h.playingMessageObject = new MessageObject("genre-natural-track"); h.audioPlayer = new HistoryMediaHarness.VideoPlayer();
+        h.selectMusicHistory(h.playingMessageObject); play(h, 10);
+        SmartRadioEngine.prepareGenre(0, "genre-natural", null, null);
+        WaveQueueManager natural = WaveSessionTest.manager("genre-natural");
+        natural.cb.onTracksFound(WaveSessionTest.tracks("natural first")); AndroidUtilities.drain();
+        SmartRadioEngine.activatePreparedGenre(0, () -> h.finishMusicHistory("natural"));
+        check(staged.completed == 1 && natural.completed == 0 && natural.skips == 0,
+                "natural completion remains attached to old genre");
     }
 }

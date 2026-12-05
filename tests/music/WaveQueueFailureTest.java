@@ -69,6 +69,25 @@ public class WaveQueueFailureTest {
             awaitFailure(exception);
             check(errors == 4, "startup exception delivered and workers released");
         } finally { exception.stop(); }
+        WaveQueueManager prepared = new WaveQueueManager(0, callback, "mood", .2f);
+        try {
+            Field running = WaveQueueManager.class.getDeclaredField("isRunning"); running.setAccessible(true); running.setBoolean(prepared, true);
+            Method activation = WaveQueueManager.class.getDeclaredMethod("awaitActivation"); activation.setAccessible(true);
+            prepared.prepareOnly();
+            CountDownLatch entered = new CountDownLatch(1);
+            Future<Boolean> waiting = executor(prepared).submit(() -> { entered.countDown(); return (boolean) activation.invoke(prepared); });
+            check(entered.await(2, TimeUnit.SECONDS), "prepared worker started");
+            try { waiting.get(100, TimeUnit.MILLISECONDS); throw new AssertionError("Preparation resumed without activation"); }
+            catch (TimeoutException expected) { check(true, "prepared queue waits without active refill"); }
+            prepared.activatePrepared();
+            check(waiting.get(2, TimeUnit.SECONDS), "activation releases prepared worker");
+            prepared.prepareOnly();
+            CountDownLatch stopping = new CountDownLatch(1);
+            waiting = executor(prepared).submit(() -> { stopping.countDown(); return (boolean) activation.invoke(prepared); });
+            check(stopping.await(2, TimeUnit.SECONDS), "second prepared wait entered");
+            prepared.stop();
+            check(!waiting.get(2, TimeUnit.SECONDS) && prepared.awaitStopped(2, TimeUnit.SECONDS), "Stop wakes preparation and releases workers");
+        } finally { prepared.stop(); }
         SmartRadioEngine.isWaveActive = false;
         System.out.println("Wave queue failure checks passed: " + checks);
     }

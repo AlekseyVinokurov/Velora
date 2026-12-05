@@ -244,6 +244,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     private ImageView playWaveBtn;
     private final Runnable waveStatusUpdater = this::updateWavePlayButton;
     private Runnable waveGenreDisplay;
+    private String waveDraftGenre;
     private TextView waveLiveText;
     private TextView waveGenreTitle;
     private soundgram.ui.RadioGenreScaleView waveGenreScale;
@@ -999,6 +1000,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     }
     private FrameLayout createWavePage(Context context) {
         SmartRadioEngine.restoreSettings(currentAccount);
+        waveDraftGenre = null;
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -1077,7 +1079,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         };
 
         Runnable updateGenreDisplay = () -> {
-            String g = SmartRadioEngine.currentConfig.query;
+            String g = selectedWaveGenre();
             int idx = 5;
             for (int i = 0; i < soundgram.ui.RadioGenreScaleView.GENRES.length; i++) {
                 if (soundgram.ui.RadioGenreScaleView.GENRES[i].equalsIgnoreCase(g)) {
@@ -1096,7 +1098,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             float freq = (index >= 0 && index < FREQUENCIES.length) ? FREQUENCIES[index] : 92.4f;
             freqBanner.setText(String.format(java.util.Locale.US, "%.1f мгц", freq));
             genreTitle.setText(genre);
-            applyWaveGenre(context, genre);
+            selectWaveGenre(genre);
         });
 
         // 3. Audio waveform visualizer (bars in accent lime) that directly controls the mood
@@ -1183,9 +1185,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             applySpringClick(v);
             MessageObject playingMsg = MediaController.getInstance().getPlayingMessageObject();
             String currentGenre = SmartRadioEngine.currentConfig.query != null ? SmartRadioEngine.currentConfig.query : "default";
-            boolean isCurrentActive = SmartRadioEngine.isCurrentSession(soundgram.music.wave.WaveQueueManager.MODE_GENRE, currentGenre, currentAccount);
+            boolean isCurrentActive = SmartRadioEngine.isCurrentSession(soundgram.music.wave.WaveQueueManager.MODE_GENRE, currentGenre, currentAccount)
+                    || SmartRadioEngine.hasPendingGenre(currentAccount) && SmartRadioEngine.getSessionId(currentAccount) != 0;
             if (isCurrentActive && SmartRadioEngine.isLoading) return;
-            if (isCurrentActive && AudioPlayerAlert.currentSource == AudioPlayerAlert.SOURCE_WAVE && playingMsg != null) {
+            if (isCurrentActive && AudioPlayerAlert.currentSource == AudioPlayerAlert.SOURCE_WAVE && playingMsg != null
+                    && (MediaController.getInstance().isPlayingMessage(playingMsg) || MediaController.getInstance().isResolvingMusic(playingMsg))) {
                 if (MediaController.getInstance().isMessagePaused()) {
                     MediaController.getInstance().playMessage(playingMsg);
                     liveBtnText.setText("В эфире");
@@ -1209,11 +1213,17 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         genres.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = new LinearLayout(context);
         for (String genre : soundgram.ui.RadioGenreScaleView.GENRES) {
-            TextView chip = homeAction(context, genre, () -> applyWaveGenre(context, genre));
+            TextView chip = homeAction(context, genre, () -> selectWaveGenre(genre));
             chips.addView(chip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 44, 0, 6, 8, 0));
         }
         genres.addView(chips);
         content.addView(genres, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 56));
+        LinearLayout genreActions = new LinearLayout(context);
+        genreActions.addView(homeAction(context, getString(R.string.sg_wave_apply),
+                () -> applyWaveGenre(context, selectedWaveGenre())), LayoutHelper.createLinear(0, 44, 1f));
+        genreActions.addView(homeAction(context, getString(R.string.sg_wave_cancel),
+                this::cancelWaveGenreDraft), LayoutHelper.createLinear(0, 44, 1f));
+        content.addView(genreActions, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44));
 
         if (isForeignLibrary) {
             FrameLayout root = new FrameLayout(context);
@@ -2149,6 +2159,10 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         container.addView(applyBtn, LayoutHelper.createLinear(
                 LayoutHelper.MATCH_PARENT, 52, 20, 0, 20, 0));
 
+        container.addView(homeAction(context, getString(R.string.sg_wave_cancel), () -> {
+            cancelWaveGenreDraft();
+            builder.getDismissRunnable().run();
+        }), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44, 20, 8, 20, 0));
         builder.setCustomView(container);
         showDialog(builder.create());
     }
@@ -2211,19 +2225,40 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         }
     }
 
-    private void applyWaveGenre(Context context, String genre) {
-        boolean changed = !genre.equalsIgnoreCase(SmartRadioEngine.currentConfig.query);
-        SmartRadioEngine.currentConfig.query = genre;
-        SmartRadioEngine.saveSettings(currentAccount);
+    private String selectedWaveGenre() {
+        return waveDraftGenre != null ? waveDraftGenre : SmartRadioEngine.currentConfig.query;
+    }
+
+    private void selectWaveGenre(String genre) {
+        waveDraftGenre = genre;
+        updateWaveGenreDisplay();
+    }
+
+    private void cancelWaveGenreDraft() {
+        waveDraftGenre = null;
+        updateWaveGenreDisplay();
+    }
+
+    private void updateWaveGenreDisplay() {
+        String genre = selectedWaveGenre();
         if (waveGenreTitle != null) waveGenreTitle.setText(genre);
         if (waveGenreScale != null && !genre.equalsIgnoreCase(waveGenreScale.getSelectedGenre())) {
             waveGenreScale.setSelectedGenre(genre);
         }
         if (waveGenreDisplay != null) waveGenreDisplay.run();
-        if (changed && SmartRadioEngine.isWaveActive
-                && AudioPlayerAlert.currentSource == AudioPlayerAlert.SOURCE_WAVE) {
-            startGenreWave(context);
+    }
+
+    private void applyWaveGenre(Context context, String genre) {
+        MediaController media = MediaController.getInstance();
+        MessageObject playing = media.getPlayingMessageObject();
+        if (SmartRadioEngine.isWaveActive && (SmartRadioEngine.isLoading
+                || !media.isPlayingMessage(playing) && !media.isResolvingMusic(playing))) {
+            SmartRadioEngine.stopWaveSession();
         }
+        SmartRadioEngine.prepareGenre(currentAccount, genre, genreWaveCallback(context), this::updateWavePlayButton);
+        waveDraftGenre = null;
+        updateWaveGenreDisplay();
+        updateWavePlayButton();
     }
 
     private void startGenreWave(Context context) {
@@ -2234,7 +2269,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         AudioPlayerAlert.currentSourceLabel = "";
         SharedConfig.shuffleMusic = false;
         SharedConfig.playOrderReversed = false;
-        SmartRadioEngine.generateWaveFromSettings(currentAccount, new SmartRadioEngine.WaveCallback() {
+        SmartRadioEngine.generateWaveFromSettings(currentAccount, genreWaveCallback(context));
+        updateWavePlayButton();
+    }
+
+    private SmartRadioEngine.WaveCallback genreWaveCallback(Context context) {
+        MediaController media = MediaController.getInstance();
+        return new SmartRadioEngine.WaveCallback() {
             @Override public void onTracksFound(ArrayList<MessageObject> tracks) {
                 media.setPlaylist(tracks, tracks.get(0), MediaController.WAVE_CONTEXT_ID);
                 media.playMessage(tracks.get(0));
@@ -2247,14 +2288,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 Toast.makeText(context, getString(R.string.sg_wave_error), Toast.LENGTH_SHORT).show();
                 updateWavePlayButton();
             }
-        });
-        updateWavePlayButton();
+        };
     }
 
     private void updateWavePlayButton() {
         AndroidUtilities.cancelRunOnUIThread(waveStatusUpdater);
         if (playWaveBtn == null) return;
-        if (SmartRadioEngine.isWaveActive && SmartRadioEngine.isLoading) {
+        if (SmartRadioEngine.isWaveActive && SmartRadioEngine.isLoading || SmartRadioEngine.isGenrePreparing(currentAccount)) {
             AndroidUtilities.runOnUIThread(waveStatusUpdater, 500);
         }
         boolean isPlayingWave = AudioPlayerAlert.currentSource == AudioPlayerAlert.SOURCE_WAVE
@@ -2263,7 +2303,10 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         playWaveBtn.setImageResource(isPlayingWave ? R.drawable.ic_pause : R.drawable.ic_play);
         if (waveLiveText != null) {
             boolean loading = SmartRadioEngine.isWaveActive && SmartRadioEngine.isLoading;
-            waveLiveText.setText(loading ? getString(R.string.sg_wave_switching) : isPlayingWave ? "В эфире" : "В эфир");
+            waveLiveText.setText(SmartRadioEngine.hasPendingGenre(currentAccount)
+                    ? getString(SmartRadioEngine.isGenrePreparing(currentAccount) ? R.string.sg_wave_genre_preparing
+                    : SmartRadioEngine.getSessionId(currentAccount) != 0 ? R.string.sg_wave_genre_queued : R.string.sg_wave_genre_ready)
+                    : loading ? getString(R.string.sg_wave_switching) : isPlayingWave ? "В эфире" : "В эфир");
             waveLiveText.setTextColor(isPlayingWave && !loading
                     ? SoundGramDesignTokens.COLOR_ACCENT : SoundGramDesignTokens.COLOR_TEXT);
         }
@@ -10436,7 +10479,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 "Электроника", "Синтвейв", "Ло-фай", "Эмбиент"
         };
 
-        final String[] selectedGenre = {SmartRadioEngine.currentConfig.query};
+        final String[] selectedGenre = {selectedWaveGenre()};
         final int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
 
         // Скроллящийся контейнер с жанрами
@@ -10528,6 +10571,10 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         container.addView(applyBtn, LayoutHelper.createLinear(
                 LayoutHelper.MATCH_PARENT, 52, 20, 0, 20, 0));
 
+        container.addView(homeAction(context, getString(R.string.sg_wave_cancel), () -> {
+            cancelWaveGenreDraft();
+            builder.getDismissRunnable().run();
+        }), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44, 20, 8, 20, 0));
         builder.setCustomView(container);
         showDialog(builder.create());
     }

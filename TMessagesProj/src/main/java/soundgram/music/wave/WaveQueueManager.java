@@ -125,6 +125,8 @@ public final class WaveQueueManager {
     private final Deque<String> recentCandidateArtists = new ArrayDeque<>();
     private final ExecutorService executor;
     private volatile boolean isRunning = false;
+    private final Object preparationLock = new Object();
+    private volatile boolean preparedOnly;
     private final String sessionMood;
     private final float sessionMoodProgress;
 
@@ -625,7 +627,7 @@ public final class WaveQueueManager {
      * Резолвинг одного кандидата в MessageObject с полной дедупликацией.
      */
     private MessageObject resolveSingleCandidate(InnerTubeClient.RawTrack candidate) {
-        if (candidate == null || cancelFlag.get() || !isRunning || !SmartRadioEngine.isWaveActive) {
+        if (candidate == null || cancelFlag.get() || !isRunning) {
             return null;
         }
 
@@ -695,7 +697,7 @@ public final class WaveQueueManager {
      */
     private List<MessageObject> resolveBatch(int targetCount) {
         List<MessageObject> resolved = new ArrayList<>();
-        if (cancelFlag.get() || !isRunning || !SmartRadioEngine.isWaveActive) {
+        if (cancelFlag.get() || !isRunning) {
             return resolved;
         }
 
@@ -735,7 +737,7 @@ public final class WaveQueueManager {
         }
 
         for (int i = 0; i < submitted; i++) {
-            if (cancelFlag.get() || !isRunning || !SmartRadioEngine.isWaveActive) break;
+            if (cancelFlag.get() || !isRunning) break;
             try {
                 Future<MessageObject> f = cs.poll(4, TimeUnit.SECONDS);
                 if (f != null) {
@@ -750,7 +752,7 @@ public final class WaveQueueManager {
                                 playBuffer.addLast(msg);
                             }
                             AndroidUtilities.runOnUIThread(() -> {
-                                if (callback != null && !cancelFlag.get() && SmartRadioEngine.isWaveActive) {
+                                if (callback != null && !cancelFlag.get()) {
                                     callback.onTracksFound(first);
                                 }
                             });
@@ -789,6 +791,8 @@ public final class WaveQueueManager {
             return;
         }
 
+        if (!awaitActivation()) return;
+
         // 2. В фоне догружаем остаток первичной очереди (5-7 треков), пока играет первый трек
         List<MessageObject> remainingInitial = resolveBatch(BATCH_SIZE - 1);
         if (remainingInitial.isEmpty()) {
@@ -801,7 +805,7 @@ public final class WaveQueueManager {
                 playBuffer.addAll(toAdd);
             }
             AndroidUtilities.runOnUIThread(() -> {
-                if (callback != null && !cancelFlag.get() && SmartRadioEngine.isWaveActive) {
+                if (callback != null && !cancelFlag.get()) {
                     callback.onMoreTracksAdded(toAdd);
                 }
             });
@@ -809,7 +813,7 @@ public final class WaveQueueManager {
 
         // 3. Бесконечный цикл поддержания очереди воспроизведения
         int emptyBatchesCount = 0;
-        while (isRunning && !cancelFlag.get() && SmartRadioEngine.isWaveActive) {
+        while (isRunning && !cancelFlag.get()) {
             try {
                 if (MediaController.getInstance().getPlaylistMergeDialogId() != MediaController.WAVE_CONTEXT_ID) {
                     SystemClock.sleep(1000);
@@ -828,7 +832,7 @@ public final class WaveQueueManager {
                                 playBuffer.addAll(toAdd);
                             }
                             AndroidUtilities.runOnUIThread(() -> {
-                                if (callback != null && !cancelFlag.get() && SmartRadioEngine.isWaveActive) {
+                                if (callback != null && !cancelFlag.get()) {
                                     callback.onMoreTracksAdded(toAdd);
                                 }
                             });
@@ -843,7 +847,7 @@ public final class WaveQueueManager {
                                     playBuffer.addAll(toAdd);
                                 }
                                 AndroidUtilities.runOnUIThread(() -> {
-                                    if (callback != null && !cancelFlag.get() && SmartRadioEngine.isWaveActive) {
+                                    if (callback != null && !cancelFlag.get()) {
                                         callback.onMoreTracksAdded(toAdd);
                                     }
                                 });
@@ -872,6 +876,26 @@ public final class WaveQueueManager {
                     callback.onError();
                 }
             });
+        }
+    }
+
+    public void prepareOnly() { preparedOnly = true; }
+
+    public void activatePrepared() {
+        synchronized (preparationLock) { preparedOnly = false; preparationLock.notifyAll(); }
+    }
+
+    public boolean awaitStopped(long timeout, TimeUnit unit) throws InterruptedException {
+        return executor.awaitTermination(timeout, unit);
+    }
+
+    private boolean awaitActivation() {
+        synchronized (preparationLock) {
+            while (preparedOnly && isRunning && !cancelFlag.get()) {
+                try { preparationLock.wait(); }
+                catch (InterruptedException error) { Thread.currentThread().interrupt(); return false; }
+            }
+            return isRunning && !cancelFlag.get();
         }
     }
 
@@ -1280,6 +1304,7 @@ public final class WaveQueueManager {
     public void stop() {
         isRunning = false;
         cancelFlag.set(true);
+        synchronized (preparationLock) { preparationLock.notifyAll(); }
         executor.shutdownNow();
         synchronized (discoveryPool) {
             discoveryPool.clear();

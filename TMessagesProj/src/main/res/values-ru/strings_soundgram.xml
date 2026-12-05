@@ -419,4 +419,8 @@
     <string name="sg_music_diagnostics_clear">Очистить журнал диагностики музыки</string>
     <string name="sg_music_diagnostics_done">Операция с диагностикой выполнена</string>
     <string name="sg_music_diagnostics_failed">Не удалось выполнить операцию с диагностикой. Повторите попытку.</string>
+    <string name="sg_wave_cancel">Отмена</string>
+    <string name="sg_wave_genre_preparing">Готовим выбранный жанр…</string>
+    <string name="sg_wave_genre_queued">Выбранный жанр готов к следующему треку</string>
+    <string name="sg_wave_genre_ready">Выбранный жанр готов. Нажмите воспроизведение для запуска Волны.</string>
 </resources>

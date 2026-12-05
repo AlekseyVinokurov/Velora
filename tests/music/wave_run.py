@@ -46,7 +46,7 @@ public class AndroidUtilities {
 }''',
 'org/telegram/messenger/FileLog.java': 'package org.telegram.messenger; public class FileLog {public static void e(String s,Exception e){} public static void e(Object o){} public static void d(String s){} public static void w(String s){} }',
 'org/telegram/messenger/SharedConfig.java': 'package org.telegram.messenger; public class SharedConfig {public static boolean shuffleMusic,playOrderReversed;}',
-'org/telegram/messenger/UserConfig.java': 'package org.telegram.messenger; public class UserConfig { private long id;public static UserConfig getInstance(int a){UserConfig c=new UserConfig();c.id=100+a;return c;} public long getClientUserId(){return id;} }',
+'org/telegram/messenger/UserConfig.java': 'package org.telegram.messenger; public class UserConfig { public static final java.util.Map<Integer,Long> users=new java.util.HashMap<>();private int account;public static UserConfig getInstance(int a){UserConfig c=new UserConfig();c.account=a;return c;} public long getClientUserId(){return users.getOrDefault(account,100L+account);} }',
 'org/telegram/messenger/MessageObject.java': '''package org.telegram.messenger; public class MessageObject {
  public static class Owner {public String message="SG_STREAM|||fixture";}public Owner messageOwner=new Owner();
  public static class Document {public long id=7;}public Document getDocument(){return new Document();}
@@ -58,9 +58,10 @@ import java.util.*;
 public class MediaController {
  public static final long WAVE_CONTEXT_ID=-999999999L;
  static final MediaController instance=new MediaController();public static MediaController getInstance(){return instance;}
- public ArrayList<MessageObject> queue=new ArrayList<>(); public MessageObject playing;public boolean paused;public int replacements;
+ public ArrayList<MessageObject> queue=new ArrayList<>(); public MessageObject playing;public boolean paused,playerAvailable=true;public int replacements;public long position;
+ public boolean isPlayingMessage(MessageObject m){return playerAvailable && m!=null && playing==m;}public boolean isResolvingMusic(MessageObject m){return false;}
  public MessageObject getPlayingMessageObject(){return playing;} public boolean isMessagePaused(){return paused;}
- public void playMessage(MessageObject m){playing=m;paused=false;} public void pauseMessage(MessageObject m){paused=true;}
+ public void playMessage(MessageObject m){playing=m;paused=false;position=0;playerAvailable=true;} public void pauseMessage(MessageObject m){paused=true;}
  public void setPlaylist(ArrayList<MessageObject> q,MessageObject first,long id){if(id!=WAVE_CONTEXT_ID)throw new AssertionError();queue=new ArrayList<>(q);replacements++;playMessage(first);}
  public void addTracksToPlaylist(ArrayList<MessageObject> q){queue.addAll(q);}
 }''',
@@ -89,6 +90,7 @@ public class WaveQueueManager {
  public void startSession(List<String> s,int mode,String target){all.put(target,this);}
  public void startSession(List<String> s,int mode,String a,String b,List<MessageObject> t){all.put(b,this);}
  public void startSession(List<String> s,int mode,List<MessageObject> t){all.put("playlist",this);}
+ public boolean preparedOnly; public void prepareOnly(){preparedOnly=true;}public void activatePrepared(){preparedOnly=false;}public boolean awaitStopped(long t,java.util.concurrent.TimeUnit unit){return true;}
  public void stop(){stopped=true;} public void reportSkip(String a,String t,long ms){if(ms<20_000)skips++;} public void reportTrackPlayed(MessageObject m){completed++;}
 }''',
 'soundgram/ui/RadioGenreScaleView.java': '''package soundgram.ui;public class RadioGenreScaleView {String genre="инди";public String getSelectedGenre(){return genre;}public void setSelectedGenre(String g){genre=g;}}''',
@@ -96,7 +98,9 @@ public class WaveQueueManager {
 
 ui = (SRC / 'soundgram/music/ChannelMusicFragment.java').read_text()
 helpers = '\n'.join(method(ui, sig).replace('private ', 'public ', 1) for sig in (
-    'private void applyWaveGenre(', 'private void startGenreWave(', 'private void updateWavePlayButton('))
+    'private String selectedWaveGenre(', 'private void selectWaveGenre(', 'private void cancelWaveGenreDraft(',
+    'private void updateWaveGenreDisplay(', 'private void applyWaveGenre(', 'private void startGenreWave(',
+    'private SmartRadioEngine.WaveCallback genreWaveCallback(', 'private void updateWavePlayButton('))
 click_start = ui.index('        liveBtnContainer.setOnClickListener(v -> {')
 click_end = ui.index('\n        });', click_start)
 click = ui[ui.index('\n', click_start)+1:click_end]
@@ -105,13 +109,14 @@ STUBS['soundgram/music/WaveUi.java'] = '''package soundgram.music;
 import android.content.Context;import org.telegram.messenger.*;import java.util.*;
 public class WaveUi {
  public int currentAccount; public TextView waveLiveText=new TextView(),waveGenreTitle=new TextView(),playWaveBtn=new TextView();
+ public String waveDraftGenre;
  public Runnable waveGenreDisplay; public soundgram.ui.RadioGenreScaleView waveGenreScale;
  public final Runnable waveStatusUpdater=this::updateWavePlayButton;
  public static class TextView {public String text="";public void setText(String s){text=s;}public void setTextColor(int c){} public void setImageResource(int r){}}
  public static class AudioPlayerAlert {public static final int SOURCE_WAVE=1;public static int currentSource;public static String currentSourceLabel;}
  public static class SoundGramDesignTokens {public static final int COLOR_ACCENT=1,COLOR_TEXT=2;}
  public static class Toast {public static int errors;public static final int LENGTH_SHORT=0;public static Toast makeText(Context c,String s,int n){errors++;return new Toast();}public void show(){}}
- public static class R {public static class string {public static int sg_wave_error=1,sg_wave_switching=2;} public static class drawable {public static int ic_pause,ic_play;}}
+ public static class R {public static class string {public static int sg_wave_error=1,sg_wave_switching=2,sg_wave_genre_preparing=3,sg_wave_genre_queued=4,sg_wave_genre_ready=5;} public static class drawable {public static int ic_pause,ic_play;}}
  public String getString(int id){return id==2 ? "Переключаем волну…" : "error";}public void applySpringClick(Object v){}
 ''' + helpers + '\n public void click(Context context){Object v=null;TextView liveBtnText=waveLiveText;\n' + click.replace('soundgram.ui.SoundGramDesignTokens.', 'SoundGramDesignTokens.') + '\n}}'
 
@@ -146,6 +151,13 @@ public class HistoryMediaHarness {
  }
 """ + adapter + '}'
 
+STUBS['org/telegram/messenger/MediaController.java'] = STUBS['org/telegram/messenger/MediaController.java'][:-1] + """
+ public MessageObject playingMessageObject;public long playlistMergeDialogId=WAVE_CONTEXT_ID;public final List<String> reasons=new ArrayList<>();
+ public static class CastSync {public static boolean isActive(){return false;}}
+ public void finishMusicHistory(String reason){reasons.add(reason);}public void cancelNextMusicPreparation(){}
+ public boolean boundary(boolean natural){playingMessageObject=playing;if(natural)finishMusicHistory("transition");return playPreparedWaveGenre(natural);}
+""" + method(media, 'private boolean playPreparedWaveGenre(').replace('private ', 'public ', 1) + '}'
+
 # Static wiring checks supplement execution of the extracted handlers.
 assert ui.index('SmartRadioEngine.restoreSettings(currentAccount);') < ui.index('scaleView.setSelectedGenre(SmartRadioEngine.currentConfig.query);')
 assert 'waveBars.setProgress(SmartRadioEngine.currentConfig.moodProgress)' in ui
@@ -153,6 +165,10 @@ assert 'moodCenter.setText(SmartRadioEngine.currentConfig.mood)' in ui
 assert 'if (isFinal) SmartRadioEngine.saveSettings(currentAccount)' in ui
 sheet = method(ui, 'private void showWaveGenreSheet(')
 assert 'currentConfig.query =' not in sheet
+assert 'sg_wave_cancel' in sheet
+assert 'applyWaveGenre(context, genre);' not in ui
+assert 'playPreparedWaveGenre(byStop)' in method(media, 'private void playNextMessageWithoutOrder(')
+assert 'hasPendingGenre(currentPlayingMessageObject.currentAccount)' in media
 assert 'applyWaveGenre(context, selectedGenre[0]);' in sheet
 scale = method((SRC / 'soundgram/ui/RadioGenreScaleView.java').read_text(), 'public void setSelectedGenre(')
 assert 'listener.' not in scale and 'snapToIndex' not in scale
@@ -247,3 +263,9 @@ for directory in ('values', 'values-ru-rRU'):
     for name in ('sg_wave_switching', 'sg_wave_error'):
         assert len(strings.findall(f"string[@name='{name}']")) == 1
 print('Wave RU/EN resources passed')
+
+for directory in ('values', 'values-ru'):
+    strings = ET.parse(SRC.parent / 'res' / directory / 'strings_soundgram.xml').getroot()
+    for name in ('sg_wave_cancel', 'sg_wave_genre_preparing', 'sg_wave_genre_queued', 'sg_wave_genre_ready'):
+        assert len(strings.findall(f"string[@name='{name}']")) == 1
+print('Wave draft/apply/cancel RU/EN resources passed')
