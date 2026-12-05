@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Host security regressions; Android stubs are test-only and never packaged."""
+import ast
 import os
 from pathlib import Path
 import secrets
@@ -21,6 +22,11 @@ STUBS = {
         public Editor putString(String k, String v) { values.put(k,v); return this; } public void apply() {} }}''',
     'android/content/Context.java': '''package android.content; public class Context {
         public static final int MODE_PRIVATE=0;
+        public static final String CONNECTIVITY_SERVICE="connectivity", POWER_SERVICE="power";
+        public java.io.File getCacheDir() { return new java.io.File(System.getProperty("java.io.tmpdir")); }
+        public Object getSystemService(String name) {
+            return POWER_SERVICE.equals(name) ? new android.os.PowerManager() : android.net.ConnectivityManager.instance;
+        }
         private final java.util.Map<String,SharedPreferences> prefs = new java.util.HashMap<>();
         public SharedPreferences getSharedPreferences(String name, int mode) { return prefs.computeIfAbsent(name, n -> new SharedPreferences()); }
         public int starts, stops; public void startService(Intent i) { starts++; }
@@ -49,6 +55,19 @@ STUBS = {
 }
 
 
+# Read fixture declarations without executing the routing runner's tests.
+network_fixture = ast.parse((ROOT / 'tests/music/network_run.py').read_text())
+network_declarations = {
+    target.id: ast.literal_eval(node.value)
+    for node in network_fixture.body if isinstance(node, ast.Assign)
+    for target in node.targets
+    if isinstance(target, ast.Name) and target.id in ('STUBS', 'NETWORK_SOURCES')
+}
+# Keep security-specific preference, service, proxy and cold-start doubles.
+for name, source in network_declarations['STUBS'].items():
+    STUBS.setdefault(name, source)
+
+
 def run(command, **kwargs):
     subprocess.run([str(item) for item in command], check=True, **kwargs)
 
@@ -62,7 +81,8 @@ def main():
             path = temporary / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(source)
-        helper = ROOT / 'TMessagesProj/src/main/java/soundgram/music/MusicNetworkHelper.java'
+        music = ROOT / 'TMessagesProj/src/main/java/soundgram/music'
+        helper = music / 'MusicNetworkHelper.java'
         import re
         extras = sorted({'ACTION_START'} | set(re.findall(r'TgWsProxyService\.(EXTRA_[A-Z_]+|ACTION_START)', helper.read_text())))
         stub = temporary / 'soundgram/wsproxy/TgWsProxyService.java'
@@ -70,7 +90,8 @@ def main():
                         'public static int currentPort=0; public static boolean isStopInProgress() { return false; } ' + ''.join('public static final String '+name+'="'+name+'";' for name in extras)+'}')
         source = ROOT / 'TMessagesProj/src/main/java/soundgram/wsproxy'
         classes = temporary / 'classes'
-        run(['javac', '--release', '17', '-d', classes, *temporary.rglob('*.java'), helper,
+        run(['javac', '--release', '17', '-d', classes, *temporary.rglob('*.java'),
+             *(music / name for name in network_declarations['NETWORK_SOURCES']),
              source / 'WsProxyPolicy.java', source / 'BootReceiver.java', ROOT / 'tests/security/NetworkSecurityTest.java'])
         env = dict(os.environ, VELORA_SECURITY_TEST_PASSWORD=secrets.token_urlsafe(32))
         keys = []

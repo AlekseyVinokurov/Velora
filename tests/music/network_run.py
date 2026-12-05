@@ -40,14 +40,19 @@ STUBS = {
     'soundgram/wsproxy/TgWsProxyService.java': 'package soundgram.wsproxy;public class TgWsProxyService {public static boolean isRunning;public static int currentPort=19000;}',
 }
 
+NETWORK_SOURCES = (
+    'MusicNetworkHelper.java', 'MusicDiagnostics.java', 'MusicNetworkState.java',
+    'MusicAudioQuality.java', 'MusicBufferPolicy.java',
+)
+
 with tempfile.TemporaryDirectory(prefix='velora-music-network-') as directory:
     work = Path(directory)
     for name, source in STUBS.items():
         path = work / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(source)
-    sources = list(work.rglob('*.java')) + [SRC / 'soundgram/music/MusicNetworkHelper.java',
-            SRC / 'soundgram/music/MusicDiagnostics.java', SRC / 'soundgram/music/MusicNetworkState.java', SRC / 'soundgram/music/MusicAudioQuality.java', SRC / 'soundgram/music/MusicBufferPolicy.java', ROOT / 'tests/music/MusicNetworkRoutingTest.java']
+    sources = list(work.rglob('*.java')) + [SRC / 'soundgram/music' / name for name in NETWORK_SOURCES]
+    sources.append(ROOT / 'tests/music/MusicNetworkRoutingTest.java')
     subprocess.run(['javac', '--release', '17', '-d', str(work), *map(str, sources)], check=True)
     subprocess.run(['java', '-cp', str(work), 'soundgram.music.MusicNetworkRoutingTest'], check=True, timeout=15)
 
