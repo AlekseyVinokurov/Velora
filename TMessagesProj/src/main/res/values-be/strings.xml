@@ -207,13 +207,6 @@
     <string name="NM_AvatarCornersCircle">Круг</string>
     <string name="NM_AvatarCornersSquare">Квадрат</string>
     <string name="NM_AvatarCorners_Header">Аватаркі</string>
-    <string name="NM_BAN_AvatarBanner">Банер з аватара</string>
-    <string name="NM_BAN_ChangeGlobal">Змяніць публічны банер</string>
-    <string name="NM_BAN_DeleteLocal">Выдаліць лакальны банер</string>
-    <string name="NM_BAN_PickLocal">Выбраць лакальны банер</string>
-    <string name="NM_BAN_RefreshStatus">Абнавіць статус</string>
-    <string name="NM_BAN_StatusLabel">Статус</string>
-    <string name="NM_BAN_SubmitModeration">Адправіць на мадэрацыю</string>
     <string name="NM_BT_EditorFooter">Націсніце на ўкладку для пераключэння. Доўгі націск — перацягнуць.</string>
     <string name="NM_BT_ForceOpenChats">Заўсёды шукаць у чатах</string>
     <string name="NM_BT_LayoutHeader">Укладкі</string>

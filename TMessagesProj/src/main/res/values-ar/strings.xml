@@ -1420,13 +1420,6 @@
     <string name="NM_AvatarCornersCircle">دائرة</string>
     <string name="NM_AvatarCornersSquare">مربع</string>
     <string name="NM_AvatarCorners_Header">الصور الرمزية</string>
-    <string name="NM_BAN_AvatarBanner">لافتة من الصورة الرمزية</string>
-    <string name="NM_BAN_ChangeGlobal">تغيير اللافتة العامة</string>
-    <string name="NM_BAN_DeleteLocal">حذف اللافتة المحلية</string>
-    <string name="NM_BAN_PickLocal">اختيار لافتة محلية</string>
-    <string name="NM_BAN_RefreshStatus">تحديث الحالة</string>
-    <string name="NM_BAN_StatusLabel">الحالة</string>
-    <string name="NM_BAN_SubmitModeration">إرسال للمراجعة</string>
     <string name="NM_BT_EditorFooter">اضغط للتبديل. اضغط مطولاً للسحب وإعادة الترتيب.</string>
     <string name="NM_BT_ForceOpenChats">البحث دائمًا في المحادثات</string>
     <string name="NM_BT_LayoutHeader">علامات التبويب</string>

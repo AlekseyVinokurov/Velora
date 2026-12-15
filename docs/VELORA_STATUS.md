@@ -1,5 +1,74 @@
 # Velora: состояние проекта
 
+## SEC01: targeted privacy cleanup — 2026-12-15
+
+Локальная реализация поверх `7ffcfa87d255c502af8a9e0d319890a0921025a3`.
+Версия остаётся `0.1.7 / 100007`. D03 не начинался.
+
+Статически подтверждены автоматические Firebase Analytics startup/login events
+с Telegram ID, build_version и has_account. Удалены отправки и Analytics SDK.
+В AppHockeyApp удалены Crashlytics SDK/plugin, отправка exceptions и привязка
+Telegram ID/username к device/build fields. Manifest отключает analytics,
+advertising ID collection, crash collection и BigQuery delivery metrics.
+Firebase Messaging/Installations, push token registration и google-services
+сохранены. Firebase datatransport/AppIndexing не классифицировались как tracking
+только по названию и не удалялись.
+
+Удалён весь неиспользуемый NimarkoBanner package: HTTP к
+`banners.nimarkogram.app`, controller, renderer, polling, upload/auth/settings,
+cache/index/status pipeline и эксклюзивный NimarkoInlineAuth. В базе нет вызовов
+banner-классов из других пакетов. Код реализовывал фоны профиля с модерацией;
+рекламное назначение и активный runtime-трафик не подтверждены. Удалены оставшиеся
+settings/search IDs, 758 banner-строк из 67 XML и Crashlytics keep-resource.
+Translation apply tool не восстанавливает retired banner keys из offline catalogs.
+Промо/announcement-замены Velora нет. Telegram banners, notices и уведомления
+сохранены. Других upstream рекламных endpoints в проверенных цепочках не найдено.
+
+`InheritedPrivacyCleanup` очищает прежние banner preferences с токенами и
+app-owned banner files на global queue. Он удаляет только известный placeholder
+в общей cache-папке, не обходит symlinks и не затрагивает пользовательские оригиналы,
+музыкальный кэш, push или D02 preferences. Ошибки локальны; следующая инициализация
+повторяет попытку. Неизвестные plugin-файлы не удаляются по совпадению имени.
+
+Удалены отдельные необязательные `help.saveAppLog` события Telegram: push token
+timings, dual-camera device diagnostics и Premium preview usage. Registration,
+CameraX, billing/purchase/preview flows и совместимые method signatures сохранены.
+VoIPDebugToSend больше не отправляет JSON/gzip logs по серверному need_debug;
+constructor/push/done APIs, call engine/state и локальные файлы сохранены.
+FileLog, crash/music/WS/push diagnostics остаются локальными; пользовательские
+экспорт и копирование сохранены. Protocol schemas не удалялись.
+
+Инвентаризация адресов, назначения, категорий данных, условий запуска, удалённых
+интеграций и неопределённостей: [EXTERNAL_NETWORKS.ru.md](EXTERNAL_NETWORKS.ru.md).
+Сохранены providers/import fallbacks, GitHub updater и постоянная подпись,
+Telegram/icons/assets/Credits/GPL, WS/CF/DoH infrastructure, TLS verification и
+пользовательские routing restrictions. D01–D02, M04, M05.5 и R017-FIX2 сохранены.
+
+Host checks: SEC01 migration — 14 проверок, включая idempotency, token cleanup,
+symlinks и retries; VoIP privacy — 2 assertions и compilation без network API;
+production push method — 14 проверок; SDK/banner/reference
+contracts — 2625 Java/Kotlin sources и 231 XML. Проверены translation filter RU/EN,
+локальные diagnostics и push dependency/entry point. Security — 16 TLS/WS policy
+assertions и manifest; WS diagnostics — 5 тестов; music routing — 146 проверок
+(12 комбинаций). D01 resource/branding — PASS. D02 — 619 + 3 restore checks.
+Home — 261; Wave — 54 + 22 history + 14 failure + 29 queue, M05.5 RU/EN/apply/cancel.
+Local signing/setup — 6 тестов. Java syntax parse изменённых production files
+и `git diff --check` — PASS.
+
+Расширенный `tests/release/run.py` остановился на предварительном отсутствии
+Android aapt2. Android compilation/packaging и Gradle не запускались; SDK не
+устанавливался. Проверка GitHub discovery выполнена отдельно на JVM с offline
+fixtures и локальными pinned JAR, без обращения к GitHub или загрузки APK.
+
+Runtime-трафик приложения не наблюдался. Требуется device acceptance: upgrade
+cleanup, cold-start/login без banner/analytics/crash sends, background push,
+музыка/очередь/обложки/D02/M05.5, WS routing, звонки без debug uploads, updater
+и explicit diagnostic export.
+Остались неизвестны server-side retention функциональных SDK/relay/import services
+и их фактические runtime hosts/payloads. Ранее переданные данные не отзываются.
+Merged manifest/dependency graph требуют будущей разрешённой Android-проверки.
+Push/merge/CI dispatch/polling/publication/release не выполнялись.
+
 ## D02: runtime design tokens Aurora для музыки — 2026-12-15
 
 Локальная реализация поверх `38a9551cc24df96a8773be34be3ac338fd7fe6f7`.

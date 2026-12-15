@@ -301,7 +301,6 @@
     <string name="NM_SettingsSummaryPrivacy">Verborgen items en beveiligde chats</string>
     <string name="NM_SettingsSummaryPlugins">Uitbreidingen en modules</string>
     <string name="NM_SettingsSummaryMedia">Mediadownloads via links</string>
-    <string name="NM_SettingsSummaryBanners">Foto- en videoprofielachtergronden</string>
     <string name="NM_SettingsSummaryBypass">Telegramverbinding en oproepen</string>
     <string name="NM_SettingsSummaryTextAnimation">Type-effecten</string>
     <string name="NM_SettingsSummaryInfoCards">Weer, tarieven, opslag en proxy</string>
@@ -453,13 +452,6 @@
     <string name="NM_SettingsDesc_AskYoutubeFormat">Vraag vóór elke YouTube-download om een format</string>
     <string name="NM_SettingsDesc_VideoFormat">Download YouTube-links als video</string>
     <string name="NM_SettingsDesc_AudioFormat">Download YouTube-links als audio</string>
-    <string name="NM_SettingsDesc_BannerStatus">Huidige moderatiestatus van uw openbare banner</string>
-    <string name="NM_SettingsDesc_BannerGlobal">Vervang de banner die aan andere gebruikers wordt getoond</string>
-    <string name="NM_SettingsDesc_BannerSubmit">Stuur uw banner voor publieke moderatie</string>
-    <string name="NM_SettingsDesc_BannerRefresh">Controleer de laatste moderatiestatus</string>
-    <string name="NM_SettingsDesc_BannerLocal">Kies voor een privéfoto of videobanner</string>
-    <string name="NM_SettingsDesc_BannerDelete">Verwijder de geselecteerde lokale banner</string>
-    <string name="NM_SettingsDesc_BannerAvatar">Gebruik uw profielavatar als banner</string>
     <string name="NM_SettingsDesc_BypassEnable">Leid Telegram-verkeer via de ingebouwde proxy</string>
     <string name="NM_SettingsDesc_BypassProxySettings">Open de proxyconfiguratie van Telegram</string>
     <string name="NM_SettingsDesc_BypassCalls">Leid Telegram-oproepen via de bypass-verbinding</string>

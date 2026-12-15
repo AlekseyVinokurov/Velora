@@ -301,7 +301,6 @@
     <string name="NM_SettingsSummaryPrivacy">隱藏內容與受保護聊天</string>
     <string name="NM_SettingsSummaryPlugins">擴充與模組</string>
     <string name="NM_SettingsSummaryMedia">透過連結下載媒體</string>
-    <string name="NM_SettingsSummaryBanners">個人資料照片與影片背景</string>
     <string name="NM_SettingsSummaryBypass">Telegram 連線與通話</string>
     <string name="NM_SettingsSummaryTextAnimation">輸入效果</string>
     <string name="NM_SettingsSummaryInfoCards">天氣、匯率、儲存空間和代理</string>
@@ -453,13 +452,6 @@
     <string name="NM_SettingsDesc_AskYoutubeFormat">每次下載 YouTube 內容前詢問格式</string>
     <string name="NM_SettingsDesc_VideoFormat">將 YouTube 連結下載為影片</string>
     <string name="NM_SettingsDesc_AudioFormat">將 YouTube 連結下載為音訊</string>
-    <string name="NM_SettingsDesc_BannerStatus">公開橫幅目前的審核狀態</string>
-    <string name="NM_SettingsDesc_BannerGlobal">替換其他使用者可見的橫幅</string>
-    <string name="NM_SettingsDesc_BannerSubmit">提交橫幅進行公開審核</string>
-    <string name="NM_SettingsDesc_BannerRefresh">檢查最新審核狀態</string>
-    <string name="NM_SettingsDesc_BannerLocal">選擇僅自己可見的相片或影片橫幅</string>
-    <string name="NM_SettingsDesc_BannerDelete">刪除已選擇的本機橫幅</string>
-    <string name="NM_SettingsDesc_BannerAvatar">使用個人資料頭像作為橫幅</string>
     <string name="NM_SettingsDesc_BypassEnable">透過內建代理轉送 Telegram 流量</string>
     <string name="NM_SettingsDesc_BypassProxySettings">開啟 Telegram 代理設定</string>
     <string name="NM_SettingsDesc_BypassCalls">透過繞過連線轉送 Telegram 通話</string>

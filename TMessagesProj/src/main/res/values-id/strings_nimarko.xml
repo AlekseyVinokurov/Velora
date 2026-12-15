@@ -301,7 +301,6 @@
     <string name="NM_SettingsSummaryPrivacy">Item tersembunyi dan obrolan terlindungi</string>
     <string name="NM_SettingsSummaryPlugins">Ekstensi dan modul</string>
     <string name="NM_SettingsSummaryMedia">Pengunduhan media dari tautan</string>
-    <string name="NM_SettingsSummaryBanners">Latar belakang profil foto dan video</string>
     <string name="NM_SettingsSummaryBypass">Koneksi dan panggilan Telegram</string>
     <string name="NM_SettingsSummaryTextAnimation">Efek mengetik</string>
     <string name="NM_SettingsSummaryInfoCards">Cuaca, tarif, penyimpanan, dan proksi</string>
@@ -453,13 +452,6 @@
     <string name="NM_SettingsDesc_AskYoutubeFormat">Mintalah format sebelum setiap pengunduhan YouTube</string>
     <string name="NM_SettingsDesc_VideoFormat">Unduh tautan YouTube sebagai video</string>
     <string name="NM_SettingsDesc_AudioFormat">Unduh tautan YouTube sebagai audio</string>
-    <string name="NM_SettingsDesc_BannerStatus">Status moderasi banner publik Anda saat ini</string>
-    <string name="NM_SettingsDesc_BannerGlobal">Ganti spanduk yang ditampilkan kepada pengguna lain</string>
-    <string name="NM_SettingsDesc_BannerSubmit">Kirim spanduk Anda untuk moderasi publik</string>
-    <string name="NM_SettingsDesc_BannerRefresh">Periksa status moderasi terbaru</string>
-    <string name="NM_SettingsDesc_BannerLocal">Pilih spanduk foto atau video pribadi</string>
-    <string name="NM_SettingsDesc_BannerDelete">Hapus spanduk lokal yang dipilih</string>
-    <string name="NM_SettingsDesc_BannerAvatar">Gunakan avatar profil Anda sebagai spanduk</string>
     <string name="NM_SettingsDesc_BypassEnable">Rutekan lalu lintas Telegram melalui proxy bawaan</string>
     <string name="NM_SettingsDesc_BypassProxySettings">Buka konfigurasi proxy Telegram</string>
     <string name="NM_SettingsDesc_BypassCalls">Rutekan panggilan Telegram melalui koneksi bypass</string>

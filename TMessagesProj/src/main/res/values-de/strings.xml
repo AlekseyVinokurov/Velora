@@ -1551,13 +1551,6 @@
     <string name="NM_AvatarCornersCircle">Kreis</string>
     <string name="NM_AvatarCornersSquare">Quadrat</string>
     <string name="NM_AvatarCorners_Header">Avatare</string>
-    <string name="NM_BAN_AvatarBanner">Banner aus Avatar</string>
-    <string name="NM_BAN_ChangeGlobal">Öffentlichen Banner ändern</string>
-    <string name="NM_BAN_DeleteLocal">Lokalen Banner löschen</string>
-    <string name="NM_BAN_PickLocal">Lokalen Banner wählen</string>
-    <string name="NM_BAN_RefreshStatus">Status aktualisieren</string>
-    <string name="NM_BAN_StatusLabel">Status</string>
-    <string name="NM_BAN_SubmitModeration">Zur Moderation einreichen</string>
     <string name="NM_BT_EditorFooter">Tab zum Umschalten antippen. Lang drücken zum Verschieben.</string>
     <string name="NM_BT_ForceOpenChats">Immer in Chats suchen</string>
     <string name="NM_BT_LayoutHeader">Tabs</string>

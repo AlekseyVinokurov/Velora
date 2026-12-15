@@ -23,7 +23,6 @@ final class NimarkoSettingsSearchIndex {
     static final int SCREEN_PRIVACY = 5;
     static final int SCREEN_PLUGINS = 6;
     static final int SCREEN_MEDIA = 7;
-    static final int SCREEN_BANNERS = 8;
     static final int SCREEN_BYPASS = 9;
     static final int SCREEN_WS_PROXY = 9;
     static final int SCREEN_TEXT_ANIMATION = 10;
@@ -671,13 +670,6 @@ final class NimarkoSettingsSearchIndex {
         if (titleRes == R.string.NM_TA_Cursor) return R.string.NM_TA_Cursor_Desc;
         if (titleRes == R.string.NM_TA_Delete) return R.string.NM_TA_Delete_Desc;
         if (titleRes == R.string.NM_TA_Spoiler) return R.string.NM_TA_Spoiler_Desc;
-        if (titleRes == R.string.NM_BAN_StatusLabel) return R.string.NM_SettingsDesc_BannerStatus;
-        if (titleRes == R.string.NM_BAN_ChangeGlobal) return R.string.NM_SettingsDesc_BannerGlobal;
-        if (titleRes == R.string.NM_BAN_SubmitModeration) return R.string.NM_SettingsDesc_BannerSubmit;
-        if (titleRes == R.string.NM_BAN_RefreshStatus) return R.string.NM_SettingsDesc_BannerRefresh;
-        if (titleRes == R.string.NM_BAN_PickLocal) return R.string.NM_SettingsDesc_BannerLocal;
-        if (titleRes == R.string.NM_BAN_DeleteLocal) return R.string.NM_SettingsDesc_BannerDelete;
-        if (titleRes == R.string.NM_BAN_AvatarBanner) return R.string.NM_SettingsDesc_BannerAvatar;
         if (titleRes == R.string.NM_WSB_Enable) return R.string.NM_SettingsDesc_BypassEnable;
         if (titleRes == R.string.NM_WSB_OpenProxySettings) return R.string.NM_SettingsDesc_BypassProxySettings;
         if (titleRes == R.string.NM_WSB_VoIP_Enable) return R.string.NM_SettingsDesc_BypassCalls;

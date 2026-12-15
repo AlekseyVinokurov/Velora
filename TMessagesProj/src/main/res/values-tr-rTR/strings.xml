@@ -166,13 +166,6 @@
     <string name="NM_AvatarCornersCircle">Daire</string>
     <string name="NM_AvatarCornersSquare">Kare</string>
     <string name="NM_AvatarCorners_Header">Avatarlar</string>
-    <string name="NM_BAN_AvatarBanner">Avatardan afiş</string>
-    <string name="NM_BAN_ChangeGlobal">Genel afişi değiştir</string>
-    <string name="NM_BAN_DeleteLocal">Yerel afişi sil</string>
-    <string name="NM_BAN_PickLocal">Yerel afiş seç</string>
-    <string name="NM_BAN_RefreshStatus">Durumu yenile</string>
-    <string name="NM_BAN_StatusLabel">Durum</string>
-    <string name="NM_BAN_SubmitModeration">Denetime gönder</string>
     <string name="NM_BT_EditorFooter">Açıp kapatmak için dokunun. Taşımak için basılı tutun.</string>
     <string name="NM_BT_ForceOpenChats">Her zaman sohbetlerde ara</string>
     <string name="NM_BT_LayoutHeader">Sekmeler</string>

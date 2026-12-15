@@ -301,7 +301,6 @@
     <string name="NM_SettingsSummaryPrivacy">פריטים נסתרים וצ\'אטים מוגנים</string>
     <string name="NM_SettingsSummaryPlugins">הרחבות ומודולים</string>
     <string name="NM_SettingsSummaryMedia">הורדות מדיה מקישורים</string>
-    <string name="NM_SettingsSummaryBanners">רקע לפרופיל תמונות ווידאו</string>
     <string name="NM_SettingsSummaryBypass">חיבור טלגרם ושיחות</string>
     <string name="NM_SettingsSummaryTextAnimation">אפקטי הקלדה</string>
     <string name="NM_SettingsSummaryInfoCards">מזג אוויר, תעריפים, אחסון ופרוקסי</string>
@@ -453,13 +452,6 @@
     <string name="NM_SettingsDesc_AskYoutubeFormat">בקש פורמט לפני כל הורדה של YouTube</string>
     <string name="NM_SettingsDesc_VideoFormat">הורד קישורי YouTube כווידאו</string>
     <string name="NM_SettingsDesc_AudioFormat">הורד קישורי YouTube כשמע</string>
-    <string name="NM_SettingsDesc_BannerStatus">מצב הניהול הנוכחי של הבאנר הציבורי שלך</string>
-    <string name="NM_SettingsDesc_BannerGlobal">החלף את הבאנר המוצג למשתמשים אחרים</string>
-    <string name="NM_SettingsDesc_BannerSubmit">שלח את הבאנר שלך לניהול ציבורי</string>
-    <string name="NM_SettingsDesc_BannerRefresh">בדוק את סטטוס הניהול העדכני ביותר</string>
-    <string name="NM_SettingsDesc_BannerLocal">בחר באנר פרטי של תמונה או וידאו</string>
-    <string name="NM_SettingsDesc_BannerDelete">הסר את הבאנר המקומי שנבחר</string>
-    <string name="NM_SettingsDesc_BannerAvatar">השתמש באוואטר הפרופיל שלך בתור הבאנר</string>
     <string name="NM_SettingsDesc_BypassEnable">נתב תעבורת טלגרם דרך ה-proxy המובנה</string>
     <string name="NM_SettingsDesc_BypassProxySettings">פתח את תצורת ה-proxy של טלגרם</string>
     <string name="NM_SettingsDesc_BypassCalls">נתב שיחות טלגרם דרך חיבור העוקף</string>

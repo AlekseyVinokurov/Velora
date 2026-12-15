@@ -172,13 +172,6 @@
     <string name="NM_AvatarCornersCircle">Dairə</string>
     <string name="NM_AvatarCornersSquare">Kvadrat</string>
     <string name="NM_AvatarCorners_Header">Avatarlar</string>
-    <string name="NM_BAN_AvatarBanner">Avatardan banner</string>
-    <string name="NM_BAN_ChangeGlobal">Ümumi banneri dəyiş</string>
-    <string name="NM_BAN_DeleteLocal">Lokal banneri sil</string>
-    <string name="NM_BAN_PickLocal">Lokal banner seç</string>
-    <string name="NM_BAN_RefreshStatus">Statusu yenilə</string>
-    <string name="NM_BAN_StatusLabel">Status</string>
-    <string name="NM_BAN_SubmitModeration">Moderasiyaya göndər</string>
     <string name="NM_BT_EditorFooter">Dəyişmək üçün toxunun. Sıranı dəyişmək üçün basıb saxlayın.</string>
     <string name="NM_BT_ForceOpenChats">Həmişə çatlarda axtar</string>
     <string name="NM_BT_LayoutHeader">Tablar</string>

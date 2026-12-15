@@ -203,13 +203,6 @@
     <string name="NM_AvatarCornersCircle">円形</string>
     <string name="NM_AvatarCornersSquare">四角形</string>
     <string name="NM_AvatarCorners_Header">アバター</string>
-    <string name="NM_BAN_AvatarBanner">アバターからバナー</string>
-    <string name="NM_BAN_ChangeGlobal">公開バナーを変更</string>
-    <string name="NM_BAN_DeleteLocal">ローカルバナーを削除</string>
-    <string name="NM_BAN_PickLocal">ローカルバナーを選択</string>
-    <string name="NM_BAN_RefreshStatus">ステータスを更新</string>
-    <string name="NM_BAN_StatusLabel">ステータス</string>
-    <string name="NM_BAN_SubmitModeration">審査に提出</string>
     <string name="NM_BT_EditorFooter">タップして切り替え。長押しでドラッグして並べ替え。</string>
     <string name="NM_BT_ForceOpenChats">常にチャット内を検索</string>
     <string name="NM_BT_LayoutHeader">タブ</string>

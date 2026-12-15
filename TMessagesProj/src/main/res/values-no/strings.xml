@@ -207,13 +207,6 @@
     <string name="NM_AvatarCornersCircle">Sirkel</string>
     <string name="NM_AvatarCornersSquare">Kvadrat</string>
     <string name="NM_AvatarCorners_Header">Avatater</string>
-    <string name="NM_BAN_AvatarBanner">Banner fra avatar</string>
-    <string name="NM_BAN_ChangeGlobal">Endre offentlig banner</string>
-    <string name="NM_BAN_DeleteLocal">Slett lokalt banner</string>
-    <string name="NM_BAN_PickLocal">Velg lokalt banner</string>
-    <string name="NM_BAN_RefreshStatus">Oppdater status</string>
-    <string name="NM_BAN_StatusLabel">Status</string>
-    <string name="NM_BAN_SubmitModeration">Send til moderering</string>
     <string name="NM_BT_EditorFooter">Trykk på en fane for å veksle. Hold inne for å flytte.</string>
     <string name="NM_BT_ForceOpenChats">Søk alltid i samtaler</string>
     <string name="NM_BT_LayoutHeader">Faner</string>

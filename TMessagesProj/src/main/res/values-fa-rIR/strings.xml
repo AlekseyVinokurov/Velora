@@ -166,13 +166,6 @@
     <string name="NM_AvatarCornersCircle">دایره</string>
     <string name="NM_AvatarCornersSquare">مربع</string>
     <string name="NM_AvatarCorners_Header">آواتارها</string>
-    <string name="NM_BAN_AvatarBanner">بنر از آواتار</string>
-    <string name="NM_BAN_ChangeGlobal">تغییر بنر عمومی</string>
-    <string name="NM_BAN_DeleteLocal">حذف بنر محلی</string>
-    <string name="NM_BAN_PickLocal">انتخاب بنر محلی</string>
-    <string name="NM_BAN_RefreshStatus">تازه‌سازی وضعیت</string>
-    <string name="NM_BAN_StatusLabel">وضعیت</string>
-    <string name="NM_BAN_SubmitModeration">ارسال برای بررسی</string>
     <string name="NM_BT_EditorFooter">برای جابجایی ضربه بزنید. برای مرتب‌سازی نگه دارید.</string>
     <string name="NM_BT_ForceOpenChats">همیشه در چت‌ها جستجو شود</string>
     <string name="NM_BT_LayoutHeader">تب‌ها</string>

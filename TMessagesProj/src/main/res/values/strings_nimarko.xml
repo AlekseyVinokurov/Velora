@@ -312,7 +312,6 @@
     <string name="NM_SettingsSummaryPrivacy">Hidden items and protected chats</string>
     <string name="NM_SettingsSummaryPlugins">Extensions and modules</string>
     <string name="NM_SettingsSummaryMedia">Media downloads from links</string>
-    <string name="NM_SettingsSummaryBanners">Photo and video profile backgrounds</string>
     <string name="NM_SettingsSummaryBypass">Telegram connection and calls</string>
     <string name="NM_SettingsSummaryTextAnimation">Typing effects</string>
     <string name="NM_SettingsSummaryInfoCards">Weather, rates, storage and proxy</string>
@@ -464,13 +463,6 @@
     <string name="NM_SettingsDesc_AskYoutubeFormat">Ask for a format before each YouTube download</string>
     <string name="NM_SettingsDesc_VideoFormat">Download YouTube links as video</string>
     <string name="NM_SettingsDesc_AudioFormat">Download YouTube links as audio</string>
-    <string name="NM_SettingsDesc_BannerStatus">Current moderation state of your public banner</string>
-    <string name="NM_SettingsDesc_BannerGlobal">Replace the banner shown to other users</string>
-    <string name="NM_SettingsDesc_BannerSubmit">Send your banner for public moderation</string>
-    <string name="NM_SettingsDesc_BannerRefresh">Check the latest moderation status</string>
-    <string name="NM_SettingsDesc_BannerLocal">Choose a private photo or video banner</string>
-    <string name="NM_SettingsDesc_BannerDelete">Remove the selected local banner</string>
-    <string name="NM_SettingsDesc_BannerAvatar">Use your profile avatar as the banner</string>
     <string name="NM_SettingsDesc_BypassEnable">Route Telegram traffic through the built-in proxy</string>
     <string name="NM_SettingsDesc_BypassProxySettings">Open Telegram’s proxy configuration</string>
     <string name="NM_SettingsDesc_BypassCalls">Route Telegram calls through the bypass connection</string>

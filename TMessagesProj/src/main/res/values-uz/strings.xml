@@ -172,13 +172,6 @@
     <string name="NM_AvatarCornersCircle">Doira</string>
     <string name="NM_AvatarCornersSquare">Kvadrat</string>
     <string name="NM_AvatarCorners_Header">Avatarlar</string>
-    <string name="NM_BAN_AvatarBanner">Avatardan banner</string>
-    <string name="NM_BAN_ChangeGlobal">Umumiy bannerni o‘zgartirish</string>
-    <string name="NM_BAN_DeleteLocal">Lokal bannerni o‘chirish</string>
-    <string name="NM_BAN_PickLocal">Lokal bannerni tanlash</string>
-    <string name="NM_BAN_RefreshStatus">Statusni yangilash</string>
-    <string name="NM_BAN_StatusLabel">Holat</string>
-    <string name="NM_BAN_SubmitModeration">Tekshiruvga yuborish</string>
     <string name="NM_BT_EditorFooter">Yoqish/o‘chirish uchun bosing. O‘rnini o‘zgartirish uchun ushlab turing.</string>
     <string name="NM_BT_ForceOpenChats">Doim chatlarda qidirish</string>
     <string name="NM_BT_LayoutHeader">Bo‘limlar</string>

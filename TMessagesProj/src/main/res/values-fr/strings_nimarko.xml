@@ -301,7 +301,6 @@
     <string name="NM_SettingsSummaryPrivacy">Éléments cachés et discussions protégées</string>
     <string name="NM_SettingsSummaryPlugins">Extensions et modules</string>
     <string name="NM_SettingsSummaryMedia">Téléchargements de médias à partir de liens</string>
-    <string name="NM_SettingsSummaryBanners">Arrière-plans de profil photo et vidéo</string>
     <string name="NM_SettingsSummaryBypass">Connexion télégramme et appels</string>
     <string name="NM_SettingsSummaryTextAnimation">Effets de frappe</string>
     <string name="NM_SettingsSummaryInfoCards">Météo, tarifs, stockage et proxy</string>
@@ -453,13 +452,6 @@
     <string name="NM_SettingsDesc_AskYoutubeFormat">Demandez un format avant chaque téléchargement YouTube</string>
     <string name="NM_SettingsDesc_VideoFormat">Télécharger les liens YouTube sous forme de vidéo</string>
     <string name="NM_SettingsDesc_AudioFormat">Télécharger les liens YouTube sous forme audio</string>
-    <string name="NM_SettingsDesc_BannerStatus">État de modération actuel de votre bannière publique</string>
-    <string name="NM_SettingsDesc_BannerGlobal">Remplacer la bannière affichée aux autres utilisateurs</string>
-    <string name="NM_SettingsDesc_BannerSubmit">Envoyez votre bannière pour modération publique</string>
-    <string name="NM_SettingsDesc_BannerRefresh">Vérifiez le dernier statut de modération</string>
-    <string name="NM_SettingsDesc_BannerLocal">Choisissez une bannière photo ou vidéo privée</string>
-    <string name="NM_SettingsDesc_BannerDelete">Supprimer la bannière locale sélectionnée</string>
-    <string name="NM_SettingsDesc_BannerAvatar">Utilisez votre avatar de profil comme bannière</string>
     <string name="NM_SettingsDesc_BypassEnable">Acheminer le trafic Telegram via le proxy intégré</string>
     <string name="NM_SettingsDesc_BypassProxySettings">Ouvrez la configuration du proxy de Telegram</string>
     <string name="NM_SettingsDesc_BypassCalls">Acheminer les appels Telegram via la connexion de contournement</string>

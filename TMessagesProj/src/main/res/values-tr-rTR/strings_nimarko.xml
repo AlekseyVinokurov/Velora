@@ -301,7 +301,6 @@
     <string name="NM_SettingsSummaryPrivacy">Gizli öğeler ve korumalı sohbetler</string>
     <string name="NM_SettingsSummaryPlugins">Uzantılar ve modüller</string>
     <string name="NM_SettingsSummaryMedia">Bağlantılardan medya indirmeleri</string>
-    <string name="NM_SettingsSummaryBanners">Fotoğraf ve video profil arka planları</string>
     <string name="NM_SettingsSummaryBypass">Telegram bağlantısı ve çağrılar</string>
     <string name="NM_SettingsSummaryTextAnimation">Yazma efektleri</string>
     <string name="NM_SettingsSummaryInfoCards">Hava durumu, ücretler, depolama ve proxy</string>
@@ -453,13 +452,6 @@
     <string name="NM_SettingsDesc_AskYoutubeFormat">Her YouTube indirmesinden önce bir format isteyin</string>
     <string name="NM_SettingsDesc_VideoFormat">YouTube bağlantılarını video olarak indirin</string>
     <string name="NM_SettingsDesc_AudioFormat">YouTube bağlantılarını ses olarak indirin</string>
-    <string name="NM_SettingsDesc_BannerStatus">Herkese açık banner\'ınızın mevcut denetleme durumu</string>
-    <string name="NM_SettingsDesc_BannerGlobal">Diğer kullanıcılara gösterilen banner\'ı değiştirin</string>
-    <string name="NM_SettingsDesc_BannerSubmit">Banner\'ınızı genel denetime gönderin</string>
-    <string name="NM_SettingsDesc_BannerRefresh">En son denetleme durumunu kontrol edin</string>
-    <string name="NM_SettingsDesc_BannerLocal">Özel bir fotoğraf veya video banner\'ı seçin</string>
-    <string name="NM_SettingsDesc_BannerDelete">Seçilen yerel banner\'ı kaldır</string>
-    <string name="NM_SettingsDesc_BannerAvatar">Banner olarak profil avatarınızı kullanın</string>
     <string name="NM_SettingsDesc_BypassEnable">Telegram trafiğini yerleşik proxy üzerinden yönlendirin</string>
     <string name="NM_SettingsDesc_BypassProxySettings">Telegram’ın proxy yapılandırmasını açın</string>
     <string name="NM_SettingsDesc_BypassCalls">Telegram çağrılarını bypass bağlantısı üzerinden yönlendirin</string>

@@ -301,7 +301,6 @@
     <string name="NM_SettingsSummaryPrivacy">Versteckte Elemente und geschützte Chats</string>
     <string name="NM_SettingsSummaryPlugins">Erweiterungen und Module</string>
     <string name="NM_SettingsSummaryMedia">Medien-Downloads über Links</string>
-    <string name="NM_SettingsSummaryBanners">Foto- und Videoprofilhintergründe</string>
     <string name="NM_SettingsSummaryBypass">Telegrammverbindung und Anrufe</string>
     <string name="NM_SettingsSummaryTextAnimation">Tippeffekte</string>
     <string name="NM_SettingsSummaryInfoCards">Wetter, Tarife, Speicherung und Proxy</string>
@@ -453,13 +452,6 @@
     <string name="NM_SettingsDesc_AskYoutubeFormat">Fragen Sie vor jedem YouTube-Download nach einem Format</string>
     <string name="NM_SettingsDesc_VideoFormat">Laden Sie YouTube-Links als Video herunter</string>
     <string name="NM_SettingsDesc_AudioFormat">Laden Sie YouTube-Links als Audio herunter</string>
-    <string name="NM_SettingsDesc_BannerStatus">Aktueller Moderationsstatus Ihres öffentlichen Banners</string>
-    <string name="NM_SettingsDesc_BannerGlobal">Ersetzen Sie das Banner, das anderen Benutzern angezeigt wird</string>
-    <string name="NM_SettingsDesc_BannerSubmit">Senden Sie Ihr Banner zur öffentlichen Moderation</string>
-    <string name="NM_SettingsDesc_BannerRefresh">Überprüfen Sie den neuesten Moderationsstatus</string>
-    <string name="NM_SettingsDesc_BannerLocal">Wählen Sie ein privates Foto- oder Videobanner</string>
-    <string name="NM_SettingsDesc_BannerDelete">Entfernen Sie das ausgewählte lokale Banner</string>
-    <string name="NM_SettingsDesc_BannerAvatar">Verwenden Sie Ihren Profil-Avatar als Banner</string>
     <string name="NM_SettingsDesc_BypassEnable">Leiten Sie den Telegram-Verkehr über den integrierten Proxy weiter</string>
     <string name="NM_SettingsDesc_BypassProxySettings">Öffnen Sie die Proxy-Konfiguration von Telegram</string>
     <string name="NM_SettingsDesc_BypassCalls">Leiten Sie Telegram-Anrufe über die Bypass-Verbindung weiter</string>

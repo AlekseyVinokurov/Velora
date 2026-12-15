@@ -2310,85 +2310,17 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
         source = null;
     }
 
+    // Keep compatibility hooks for callers. Purchase and preview flows do not require usage telemetry.
     public static void sentShowScreenStat(String source) {
-        ConnectionsManager connectionsManager = ConnectionsManager.getInstance(UserConfig.selectedAccount);
-        TLRPC.TL_help_saveAppLog req = new TLRPC.TL_help_saveAppLog();
-        TLRPC.TL_inputAppEvent event = new TLRPC.TL_inputAppEvent();
-        event.time = connectionsManager.getCurrentTime();
-        event.type = "premium.promo_screen_show";
-        TLRPC.TL_jsonObject data = new TLRPC.TL_jsonObject();
-        event.data = data;
-
-        TLRPC.TL_jsonObjectValue sourceObj = new TLRPC.TL_jsonObjectValue();
-        TLRPC.JSONValue sourceVal;
-        if (source != null) {
-            TLRPC.TL_jsonString jsonString = new TLRPC.TL_jsonString();
-            jsonString.value = source;
-            sourceVal = jsonString;
-        } else {
-            sourceVal = new TLRPC.TL_jsonNull();
-        }
-
-        sourceObj.key = "source";
-        sourceObj.value = sourceVal;
-
-        data.value.add(sourceObj);
-        req.events.add(event);
-
-        connectionsManager.sendRequest(req, (response, error) -> {
-
-        });
     }
 
     public static void sentPremiumButtonClick() {
-        TLRPC.TL_help_saveAppLog req = new TLRPC.TL_help_saveAppLog();
-        TLRPC.TL_inputAppEvent event = new TLRPC.TL_inputAppEvent();
-        event.time = ConnectionsManager.getInstance(UserConfig.selectedAccount).getCurrentTime();
-        event.type = "premium.promo_screen_accept";
-        event.data = new TLRPC.TL_jsonNull();
-        req.events.add(event);
-
-        ConnectionsManager.getInstance(UserConfig.selectedAccount).sendRequest(req, (response, error) -> {
-
-        });
     }
 
     public static void sentPremiumBuyCanceled() {
-        TLRPC.TL_help_saveAppLog req = new TLRPC.TL_help_saveAppLog();
-        TLRPC.TL_inputAppEvent event = new TLRPC.TL_inputAppEvent();
-        event.time = ConnectionsManager.getInstance(UserConfig.selectedAccount).getCurrentTime();
-        event.type = "premium.promo_screen_fail";
-        event.data = new TLRPC.TL_jsonNull();
-        req.events.add(event);
-
-        ConnectionsManager.getInstance(UserConfig.selectedAccount).sendRequest(req, (response, error) -> {
-
-        });
     }
 
     public static void sentShowFeaturePreview(int currentAccount, int type) {
-        TLRPC.TL_help_saveAppLog req = new TLRPC.TL_help_saveAppLog();
-        TLRPC.TL_inputAppEvent event = new TLRPC.TL_inputAppEvent();
-        event.time = ConnectionsManager.getInstance(currentAccount).getCurrentTime();
-        event.type = "premium.promo_screen_tap";
-        TLRPC.TL_jsonObject data = new TLRPC.TL_jsonObject();
-        event.data = data;
-        TLRPC.TL_jsonObjectValue item = new TLRPC.TL_jsonObjectValue();
-        String value = PremiumPreviewFragment.featureTypeToServerString(type);
-        if (value != null) {
-            TLRPC.TL_jsonString jsonString = new TLRPC.TL_jsonString();
-            jsonString.value = value;
-            item.value = jsonString;
-        } else {
-            item.value = new TLRPC.TL_jsonNull();
-        }
-        item.key = "item";
-        data.value.add(item);
-        req.events.add(event);
-
-        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
-
-        });
     }
 
     public final static class SubscriptionTier {

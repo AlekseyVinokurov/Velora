@@ -301,7 +301,6 @@
     <string name="NM_SettingsSummaryPrivacy">Skjulte elementer og beskyttede chatter</string>
     <string name="NM_SettingsSummaryPlugins">Utvidelser og moduler</string>
     <string name="NM_SettingsSummaryMedia">Medienedlastinger fra lenker</string>
-    <string name="NM_SettingsSummaryBanners">Foto- og videoprofilbakgrunner</string>
     <string name="NM_SettingsSummaryBypass">Telegramforbindelse og samtaler</string>
     <string name="NM_SettingsSummaryTextAnimation">Skriveeffekter</string>
     <string name="NM_SettingsSummaryInfoCards">Vær, priser, lagring og proxy</string>
@@ -453,13 +452,6 @@
     <string name="NM_SettingsDesc_AskYoutubeFormat">Be om et format før hver YouTube-nedlasting</string>
     <string name="NM_SettingsDesc_VideoFormat">Last ned YouTube-koblinger som video</string>
     <string name="NM_SettingsDesc_AudioFormat">Last ned YouTube-koblinger som lyd</string>
-    <string name="NM_SettingsDesc_BannerStatus">Gjeldende modereringstilstand for det offentlige banneret ditt</string>
-    <string name="NM_SettingsDesc_BannerGlobal">Erstatt banneret som vises til andre brukere</string>
-    <string name="NM_SettingsDesc_BannerSubmit">Send banneret ditt for offentlig moderering</string>
-    <string name="NM_SettingsDesc_BannerRefresh">Sjekk siste modereringsstatus</string>
-    <string name="NM_SettingsDesc_BannerLocal">Velg et privat bilde eller videobanner</string>
-    <string name="NM_SettingsDesc_BannerDelete">Fjern det valgte lokale banneret</string>
-    <string name="NM_SettingsDesc_BannerAvatar">Bruk profilavataren din som banner</string>
     <string name="NM_SettingsDesc_BypassEnable">Rut telegramtrafikk gjennom den innebygde proxyen</string>
     <string name="NM_SettingsDesc_BypassProxySettings">Åpne Telegrams proxy-konfigurasjon</string>
     <string name="NM_SettingsDesc_BypassCalls">Rute Telegram-anrop gjennom bypass-forbindelsen</string>

@@ -44,7 +44,6 @@ public class MainPreferencesActivity extends BasePreferencesActivity {
     private static final int ID_EXPERIMENTAL   = 22;
     public static final int ID_NIMARKO_MEDIA  = 23;
     private static final int ID_CHERRYGRAM_FORK = 24;
-    public static final int ID_BANNERS        = 25;
     public static final int ID_UPDATES        = 26;
     public static final int ID_WSBYPASS       = 27;
     public static final int ID_TEXTANIM       = 28;

@@ -301,7 +301,6 @@
     <string name="NM_SettingsSummaryPrivacy">Ukryte przedmioty i chronione czaty</string>
     <string name="NM_SettingsSummaryPlugins">Rozszerzenia i moduły</string>
     <string name="NM_SettingsSummaryMedia">Pobieranie multimediów z linków</string>
-    <string name="NM_SettingsSummaryBanners">Tła profili fotograficznych i wideo</string>
     <string name="NM_SettingsSummaryBypass">Połączenie telegramowe i połączenia</string>
     <string name="NM_SettingsSummaryTextAnimation">Efekty pisania</string>
     <string name="NM_SettingsSummaryInfoCards">Pogoda, stawki, miejsce na dane i serwer proxy</string>
@@ -453,13 +452,6 @@
     <string name="NM_SettingsDesc_AskYoutubeFormat">Zapytaj o format przed każdym pobraniem z YouTube</string>
     <string name="NM_SettingsDesc_VideoFormat">Pobierz linki YouTube jako wideo</string>
     <string name="NM_SettingsDesc_AudioFormat">Pobierz linki YouTube jako dźwięk</string>
-    <string name="NM_SettingsDesc_BannerStatus">Bieżący stan moderacji Twojego banera publicznego</string>
-    <string name="NM_SettingsDesc_BannerGlobal">Zastąp baner pokazywany innym użytkownikom</string>
-    <string name="NM_SettingsDesc_BannerSubmit">Wyślij swój baner do publicznej moderacji</string>
-    <string name="NM_SettingsDesc_BannerRefresh">Sprawdź najnowszy status moderacji</string>
-    <string name="NM_SettingsDesc_BannerLocal">Wybierz prywatny baner ze zdjęciem lub filmem</string>
-    <string name="NM_SettingsDesc_BannerDelete">Usuń wybrany baner lokalny</string>
-    <string name="NM_SettingsDesc_BannerAvatar">Użyj swojego awatara profilu jako banera</string>
     <string name="NM_SettingsDesc_BypassEnable">Kieruj ruch telegramowy przez wbudowany serwer proxy</string>
     <string name="NM_SettingsDesc_BypassProxySettings">Otwórz konfigurację proxy Telegramu</string>
     <string name="NM_SettingsDesc_BypassCalls">Kieruj połączenia telegramowe przez połączenie obejściowe</string>

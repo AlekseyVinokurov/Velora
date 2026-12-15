@@ -1320,13 +1320,6 @@
     <string name="NM_AvatarCornersCircle">원형</string>
     <string name="NM_AvatarCornersSquare">사각형</string>
     <string name="NM_AvatarCorners_Header">프로필 사진</string>
-    <string name="NM_BAN_AvatarBanner">프로필 사진으로 배너 만들기</string>
-    <string name="NM_BAN_ChangeGlobal">공개 배너 변경</string>
-    <string name="NM_BAN_DeleteLocal">로컬 배너 삭제</string>
-    <string name="NM_BAN_PickLocal">로컬 배너 선택</string>
-    <string name="NM_BAN_RefreshStatus">상태 새로고침</string>
-    <string name="NM_BAN_StatusLabel">상태</string>
-    <string name="NM_BAN_SubmitModeration">검토 제출</string>
     <string name="NM_BT_EditorFooter">탭하여 켜거나 끄고, 길게 눌러 순서를 변경하세요.</string>
     <string name="NM_BT_ForceOpenChats">항상 대화에서 검색</string>
     <string name="NM_BT_LayoutHeader">탭</string>

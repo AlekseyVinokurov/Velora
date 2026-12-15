@@ -301,7 +301,6 @@
     <string name="NM_SettingsSummaryPrivacy">Gizli elementlər və qorunan söhbətlər</string>
     <string name="NM_SettingsSummaryPlugins">Genişləndiricilər və modullar</string>
     <string name="NM_SettingsSummaryMedia">Linklərdən media yükləmələri</string>
-    <string name="NM_SettingsSummaryBanners">Foto və video profil fonları</string>
     <string name="NM_SettingsSummaryBypass">Telegram bağlantısı və zənglər</string>
     <string name="NM_SettingsSummaryTextAnimation">Yazma effektləri</string>
     <string name="NM_SettingsSummaryInfoCards">Hava, tariflər, saxlama və proxy</string>
@@ -453,13 +452,6 @@
     <string name="NM_SettingsDesc_AskYoutubeFormat">Hər YouTube yükləməsindən əvvəl format istəyin</string>
     <string name="NM_SettingsDesc_VideoFormat">YouTube linklərini video kimi endirin</string>
     <string name="NM_SettingsDesc_AudioFormat">YouTube linklərini audio kimi endirin</string>
-    <string name="NM_SettingsDesc_BannerStatus">İctimai bannerinizin cari moderasiya vəziyyəti</string>
-    <string name="NM_SettingsDesc_BannerGlobal">Digər istifadəçilərə göstərilən banneri dəyişdirin</string>
-    <string name="NM_SettingsDesc_BannerSubmit">Bannerinizi ictimai moderasiya üçün göndərin</string>
-    <string name="NM_SettingsDesc_BannerRefresh">Ən son moderasiya statusunu yoxlayın</string>
-    <string name="NM_SettingsDesc_BannerLocal">Şəxsi foto və ya video banner seçin</string>
-    <string name="NM_SettingsDesc_BannerDelete">Seçilmiş yerli banneri silin</string>
-    <string name="NM_SettingsDesc_BannerAvatar">Banner kimi profil avatarınızdan istifadə edin</string>
     <string name="NM_SettingsDesc_BypassEnable">Daxili proxy vasitəsilə Telegram trafikini yönləndirin</string>
     <string name="NM_SettingsDesc_BypassProxySettings">Telegram proksi konfiqurasiyasını açın</string>
     <string name="NM_SettingsDesc_BypassCalls">Telegram zənglərini bypass bağlantısı ilə yönləndirin</string>

@@ -301,7 +301,6 @@
     <string name="NM_SettingsSummaryPrivacy">العناصر المخفية والمحادثات المحمية</string>
     <string name="NM_SettingsSummaryPlugins">ملحقات ووحدات</string>
     <string name="NM_SettingsSummaryMedia">تنزيل الوسائط من الروابط</string>
-    <string name="NM_SettingsSummaryBanners">خلفيات الصور والفيديو الشخصية</string>
     <string name="NM_SettingsSummaryBypass">اتصال ومكالمات برقية</string>
     <string name="NM_SettingsSummaryTextAnimation">تأثيرات الكتابة</string>
     <string name="NM_SettingsSummaryInfoCards">الطقس والأسعار والتخزين والوكيل</string>
@@ -453,13 +452,6 @@
     <string name="NM_SettingsDesc_AskYoutubeFormat">اطلب التنسيق قبل كل تنزيل على YouTube</string>
     <string name="NM_SettingsDesc_VideoFormat">تنزيل روابط اليوتيوب كفيديو</string>
     <string name="NM_SettingsDesc_AudioFormat">قم بتنزيل روابط YouTube كصوت</string>
-    <string name="NM_SettingsDesc_BannerStatus">حالة الإشراف الحالية للشعار العام الخاص بك</string>
-    <string name="NM_SettingsDesc_BannerGlobal">استبدل الشعار المعروض للمستخدمين الآخرين</string>
-    <string name="NM_SettingsDesc_BannerSubmit">أرسل الشعار الخاص بك للإشراف العام</string>
-    <string name="NM_SettingsDesc_BannerRefresh">التحقق من أحدث حالة الاعتدال</string>
-    <string name="NM_SettingsDesc_BannerLocal">اختر صورة خاصة أو شعار فيديو</string>
-    <string name="NM_SettingsDesc_BannerDelete">قم بإزالة الشعار المحلي المحدد</string>
-    <string name="NM_SettingsDesc_BannerAvatar">استخدم الصورة الرمزية لملفك الشخصي كشعار</string>
     <string name="NM_SettingsDesc_BypassEnable">قم بتوجيه حركة مرور Telegram عبر الوكيل المدمج</string>
     <string name="NM_SettingsDesc_BypassProxySettings">افتح تكوين وكيل Telegram</string>
     <string name="NM_SettingsDesc_BypassCalls">توجيه مكالمات Telegram من خلال الاتصال الالتفافي</string>

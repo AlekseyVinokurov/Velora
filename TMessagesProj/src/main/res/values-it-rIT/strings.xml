@@ -166,13 +166,6 @@
     <string name="NM_AvatarCornersCircle">Cerchio</string>
     <string name="NM_AvatarCornersSquare">Quadrato</string>
     <string name="NM_AvatarCorners_Header">Avatar</string>
-    <string name="NM_BAN_AvatarBanner">Banner da avatar</string>
-    <string name="NM_BAN_ChangeGlobal">Modifica banner pubblico</string>
-    <string name="NM_BAN_DeleteLocal">Elimina banner locale</string>
-    <string name="NM_BAN_PickLocal">Scegli banner locale</string>
-    <string name="NM_BAN_RefreshStatus">Aggiorna stato</string>
-    <string name="NM_BAN_StatusLabel">Stato</string>
-    <string name="NM_BAN_SubmitModeration">Invia per moderazione</string>
     <string name="NM_BT_EditorFooter">Tocca una scheda per alternare. Tieni premuto per spostare.</string>
     <string name="NM_BT_ForceOpenChats">Cerca sempre nelle chat</string>
     <string name="NM_BT_LayoutHeader">Schede</string>

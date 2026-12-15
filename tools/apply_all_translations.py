@@ -20,6 +20,14 @@ for fname in [
         data = json.load(f)
         all_translations.update(data)
 
+# The retired upstream banner service has no resources or settings in Velora.
+all_translations = {
+    lang: {key: value for key, value in entries.items()
+           if not key.startswith(("NM_BAN_", "NM_SettingsDesc_Banner"))
+           and key != "NM_SettingsSummaryBanners"}
+    for lang, entries in all_translations.items()
+}
+
 print(f"Loaded translations for {len(all_translations)} languages: {list(all_translations.keys())}")
 
 # Define NekoX and Neko keys

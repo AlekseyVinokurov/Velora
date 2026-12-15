@@ -301,7 +301,6 @@
     <string name="NM_SettingsSummaryPrivacy">Yashirin elementlar va himoyalangan chatlar</string>
     <string name="NM_SettingsSummaryPlugins">Kengaytmalar va modullar</string>
     <string name="NM_SettingsSummaryMedia">Havolalar orqali media yuklab olish</string>
-    <string name="NM_SettingsSummaryBanners">Foto va video profil fonlari</string>
     <string name="NM_SettingsSummaryBypass">Telegram ulanishi va qo\'ng\'iroqlar</string>
     <string name="NM_SettingsSummaryTextAnimation">Yozish effektlari</string>
     <string name="NM_SettingsSummaryInfoCards">Ob-havo, tariflar, saqlash va proksi</string>
@@ -453,13 +452,6 @@
     <string name="NM_SettingsDesc_AskYoutubeFormat">Har bir YouTube yuklab olishdan oldin format so\'rang</string>
     <string name="NM_SettingsDesc_VideoFormat">YouTube havolalarini video sifatida yuklab oling</string>
     <string name="NM_SettingsDesc_AudioFormat">YouTube havolalarini audio sifatida yuklab oling</string>
-    <string name="NM_SettingsDesc_BannerStatus">Umumiy banneringizning joriy moderatsiya holati</string>
-    <string name="NM_SettingsDesc_BannerGlobal">Boshqa foydalanuvchilarga ko\'rsatilgan bannerni almashtiring</string>
-    <string name="NM_SettingsDesc_BannerSubmit">Banneringizni ommaviy moderatsiyaga yuboring</string>
-    <string name="NM_SettingsDesc_BannerRefresh">Oxirgi moderatsiya holatini tekshiring</string>
-    <string name="NM_SettingsDesc_BannerLocal">Shaxsiy rasm yoki video bannerni tanlang</string>
-    <string name="NM_SettingsDesc_BannerDelete">Tanlangan mahalliy bannerni olib tashlang</string>
-    <string name="NM_SettingsDesc_BannerAvatar">Profil avataridan banner sifatida foydalaning</string>
     <string name="NM_SettingsDesc_BypassEnable">Telegram trafigini o\'rnatilgan proksi-server orqali yo\'naltiring</string>
     <string name="NM_SettingsDesc_BypassProxySettings">Telegram proksi-server konfiguratsiyasini oching</string>
     <string name="NM_SettingsDesc_BypassCalls">Telegram qo\'ng\'iroqlarini aylanma ulanish orqali yo\'naltiring</string>

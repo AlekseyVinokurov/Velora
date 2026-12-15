@@ -25,9 +25,7 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkInfo;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.Handler;
-import com.google.firebase.analytics.FirebaseAnalytics;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.telephony.TelephonyManager;
@@ -268,6 +266,8 @@ public class ApplicationLoader extends Application {
             e.printStackTrace();
         }
 
+        Utilities.globalQueue.postRunnable(() ->
+                app.nimarkogram.messenger.InheritedPrivacyCleanup.run(applicationContext));
         SharedConfig.loadConfig();
         SharedPrefsHelper.init(applicationContext);
         soundgram.music.SoundGramConfig.load();
@@ -284,16 +284,6 @@ public class ApplicationLoader extends Application {
         try {
             Utilities.globalQueue.postRunnable(org.telegram.ui.CastSync::preload);
         } catch (Throwable ignored) {}
-        final FirebaseAnalytics fa;
-        FirebaseAnalytics faTmp = null;
-        try {
-            faTmp = FirebaseAnalytics.getInstance(applicationContext);
-            faTmp.setAnalyticsCollectionEnabled(true);
-        } catch (Throwable t) {
-            FileLog.e(t);
-        }
-        fa = faTmp;
-
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             UserConfig.getInstance(a).loadConfig();
             MessagesController.getInstance(a);
@@ -308,30 +298,6 @@ public class ApplicationLoader extends Application {
                 SendMessagesHelper.getInstance(a).checkUnsentMessages();
             }
         }
-
-        if (fa != null) {
-            final TLRPC.User currentUser = UserConfig.getInstance(UserConfig.selectedAccount).getCurrentUser();
-            final boolean hasAccount = UserConfig.getInstance(UserConfig.selectedAccount).isClientActivated();
-            Utilities.globalQueue.postRunnable(() -> {
-                try {
-                    if (currentUser != null) {
-                        fa.setUserId(String.valueOf(currentUser.id));
-                        Bundle sessionParams = new Bundle();
-                        sessionParams.putString(FirebaseAnalytics.Param.METHOD, "telegram");
-                        sessionParams.putString("build_version", BuildVars.BUILD_VERSION_STRING);
-                        fa.logEvent(FirebaseAnalytics.Event.LOGIN, sessionParams);
-                    }
-                    Bundle openParams = new Bundle();
-                    openParams.putString("build_version", BuildVars.BUILD_VERSION_STRING);
-                    openParams.putBoolean("has_account", hasAccount);
-                    fa.logEvent("sg_app_open", openParams);
-                } catch (Throwable t) {
-                    FileLog.e(t);
-                }
-            });
-        }
-
-
 
         ApplicationLoader app = (ApplicationLoader) ApplicationLoader.applicationContext;
         app.initPushServices();

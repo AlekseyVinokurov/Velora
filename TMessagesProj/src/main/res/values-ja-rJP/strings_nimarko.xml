@@ -301,7 +301,6 @@
     <string name="NM_SettingsSummaryPrivacy">隠しアイテムと保護されたチャット</string>
     <string name="NM_SettingsSummaryPlugins">拡張機能とモジュール</string>
     <string name="NM_SettingsSummaryMedia">リンクからのメディアのダウンロード</string>
-    <string name="NM_SettingsSummaryBanners">写真とビデオのプロフィールの背景</string>
     <string name="NM_SettingsSummaryBypass">電報接続と通話</string>
     <string name="NM_SettingsSummaryTextAnimation">タイピング効果</string>
     <string name="NM_SettingsSummaryInfoCards">天気、料金、ストレージ、プロキシ</string>
@@ -453,13 +452,6 @@
     <string name="NM_SettingsDesc_AskYoutubeFormat">YouTube をダウンロードするたびに形式を尋ねる</string>
     <string name="NM_SettingsDesc_VideoFormat">YouTube リンクをビデオとしてダウンロード</string>
     <string name="NM_SettingsDesc_AudioFormat">YouTube リンクを音声としてダウンロード</string>
-    <string name="NM_SettingsDesc_BannerStatus">公開バナーの現在のモデレーション状態</string>
-    <string name="NM_SettingsDesc_BannerGlobal">他のユーザーに表示されるバナーを置き換える</string>
-    <string name="NM_SettingsDesc_BannerSubmit">公開モデレーションのためにバナーを送信します</string>
-    <string name="NM_SettingsDesc_BannerRefresh">最新のモデレーション状況を確認する</string>
-    <string name="NM_SettingsDesc_BannerLocal">プライベートの写真またはビデオのバナーを選択してください</string>
-    <string name="NM_SettingsDesc_BannerDelete">選択したローカル バナーを削除します</string>
-    <string name="NM_SettingsDesc_BannerAvatar">プロフィールのアバターをバナーとして使用する</string>
     <string name="NM_SettingsDesc_BypassEnable">Telegram トラフィックを組み込みプロキシ経由でルーティングする</string>
     <string name="NM_SettingsDesc_BypassProxySettings">Telegram のプロキシ設定を開く</string>
     <string name="NM_SettingsDesc_BypassCalls">Telegram コールをバイパス接続経由でルーティングする</string>

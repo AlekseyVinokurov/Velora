@@ -301,7 +301,6 @@
     <string name="NM_SettingsSummaryPrivacy">موارد مخفی و چت های محافظت شده</string>
     <string name="NM_SettingsSummaryPlugins">افزونه ها و ماژول ها</string>
     <string name="NM_SettingsSummaryMedia">دانلود رسانه از پیوندها</string>
-    <string name="NM_SettingsSummaryBanners">پس زمینه پروفایل عکس و ویدیو</string>
     <string name="NM_SettingsSummaryBypass">ارتباط و تماس تلگرام</string>
     <string name="NM_SettingsSummaryTextAnimation">جلوه های تایپ</string>
     <string name="NM_SettingsSummaryInfoCards">آب و هوا، نرخ ها، ذخیره سازی و پروکسی</string>
@@ -453,13 +452,6 @@
     <string name="NM_SettingsDesc_AskYoutubeFormat">قبل از هر بار دانلود YouTube فرمت را بخواهید</string>
     <string name="NM_SettingsDesc_VideoFormat">لینک های یوتیوب را به صورت ویدیو دانلود کنید</string>
     <string name="NM_SettingsDesc_AudioFormat">لینک های یوتیوب را به صورت صوتی دانلود کنید</string>
-    <string name="NM_SettingsDesc_BannerStatus">وضعیت کنترل فعلی بنر عمومی شما</string>
-    <string name="NM_SettingsDesc_BannerGlobal">بنر نشان داده شده به سایر کاربران را جایگزین کنید</string>
-    <string name="NM_SettingsDesc_BannerSubmit">بنر خود را برای نظارت عمومی ارسال کنید</string>
-    <string name="NM_SettingsDesc_BannerRefresh">آخرین وضعیت تعدیل را بررسی کنید</string>
-    <string name="NM_SettingsDesc_BannerLocal">یک بنر عکس یا ویدیوی خصوصی را انتخاب کنید</string>
-    <string name="NM_SettingsDesc_BannerDelete">بنر محلی انتخاب شده را بردارید</string>
-    <string name="NM_SettingsDesc_BannerAvatar">از آواتار نمایه خود به عنوان بنر استفاده کنید</string>
     <string name="NM_SettingsDesc_BypassEnable">ترافیک تلگرام را از طریق پروکسی داخلی هدایت کنید</string>
     <string name="NM_SettingsDesc_BypassProxySettings">تنظیمات پروکسی تلگرام را باز کنید</string>
     <string name="NM_SettingsDesc_BypassCalls">تماس های تلگرام را از طریق اتصال بای پس مسیریابی کنید</string>

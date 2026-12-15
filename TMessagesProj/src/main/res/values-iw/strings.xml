@@ -203,13 +203,6 @@
     <string name="NM_AvatarCornersCircle">עיגול</string>
     <string name="NM_AvatarCornersSquare">ריבוע</string>
     <string name="NM_AvatarCorners_Header">תמונות פרופיל</string>
-    <string name="NM_BAN_AvatarBanner">באנר מתמונת פרופיל</string>
-    <string name="NM_BAN_ChangeGlobal">שנה באנר ציבורי</string>
-    <string name="NM_BAN_DeleteLocal">מחק באנר מקומי</string>
-    <string name="NM_BAN_PickLocal">בחר באנר מקומי</string>
-    <string name="NM_BAN_RefreshStatus">רענן מצב</string>
-    <string name="NM_BAN_StatusLabel">מצב</string>
-    <string name="NM_BAN_SubmitModeration">שלח לבדיקה</string>
     <string name="NM_BT_EditorFooter">הקש לשינוי. לחץ לחיצה ארוכה כדי לגרור.</string>
     <string name="NM_BT_ForceOpenChats">חפש תמיד בצ\'אטים</string>
     <string name="NM_BT_LayoutHeader">לשוניות</string>

@@ -301,7 +301,6 @@
     <string name="NM_SettingsSummaryPrivacy">Схаваныя элементы і абароненыя чаты</string>
     <string name="NM_SettingsSummaryPlugins">Extensions and modules</string>
     <string name="NM_SettingsSummaryMedia">Загрузка мультымедыя па спасылках</string>
-    <string name="NM_SettingsSummaryBanners">Фота і відэа фоны профілю</string>
     <string name="NM_SettingsSummaryBypass">Тэлеграм падключэнне і званкі</string>
     <string name="NM_SettingsSummaryTextAnimation">Эфекты набору тэксту</string>
     <string name="NM_SettingsSummaryInfoCards">Надвор\'е, стаўкі, захоўванне і проксі</string>
@@ -453,13 +452,6 @@
     <string name="NM_SettingsDesc_AskYoutubeFormat">Запытвайце фармат перад кожнай спампоўкай з YouTube</string>
     <string name="NM_SettingsDesc_VideoFormat">Спампаваць спасылкі на ютуб як відэа</string>
     <string name="NM_SettingsDesc_AudioFormat">Спампаваць спасылкі на YouTube у выглядзе аўдыё</string>
-    <string name="NM_SettingsDesc_BannerStatus">Бягучы стан мадэрацыі вашага публічнага банэра</string>
-    <string name="NM_SettingsDesc_BannerGlobal">Замяніць банер, паказаны іншым карыстальнікам</string>
-    <string name="NM_SettingsDesc_BannerSubmit">Адпраўце свой банер на публічную мадэрацыю</string>
-    <string name="NM_SettingsDesc_BannerRefresh">Праверце апошні статус мадэрацыі</string>
-    <string name="NM_SettingsDesc_BannerLocal">Выберыце прыватны фота ці відэа банер</string>
-    <string name="NM_SettingsDesc_BannerDelete">Выдаліць выбраны лакальны банер</string>
-    <string name="NM_SettingsDesc_BannerAvatar">Выкарыстоўвайце аватар вашага профілю ў якасці банера</string>
     <string name="NM_SettingsDesc_BypassEnable">Маршрутызацыя трафіку Telegram праз убудаваны проксі</string>
     <string name="NM_SettingsDesc_BypassProxySettings">Адкрыйце канфігурацыю проксі Telegram</string>
     <string name="NM_SettingsDesc_BypassCalls">Маршрутызацыя выклікаў Telegram праз абыходнае злучэнне</string>

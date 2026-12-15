@@ -166,13 +166,6 @@
     <string name="NM_AvatarCornersCircle">Okrąg</string>
     <string name="NM_AvatarCornersSquare">Kwadrat</string>
     <string name="NM_AvatarCorners_Header">Awatary</string>
-    <string name="NM_BAN_AvatarBanner">Baner z awatara</string>
-    <string name="NM_BAN_ChangeGlobal">Zmień baner publiczny</string>
-    <string name="NM_BAN_DeleteLocal">Usuń lokalny baner</string>
-    <string name="NM_BAN_PickLocal">Wybierz lokalny baner</string>
-    <string name="NM_BAN_RefreshStatus">Odśwież status</string>
-    <string name="NM_BAN_StatusLabel">Status</string>
-    <string name="NM_BAN_SubmitModeration">Prześlij do moderacji</string>
     <string name="NM_BT_EditorFooter">Dotknij karty, aby przełączyć. Przytrzymaj, aby zmienić kolejność.</string>
     <string name="NM_BT_ForceOpenChats">Zawsze szukaj w czatach</string>
     <string name="NM_BT_LayoutHeader">Karty</string>
