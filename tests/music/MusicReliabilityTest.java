@@ -199,13 +199,21 @@ public class MusicReliabilityTest {
     }
     static void mediaAdapter() throws Exception {
         AtomicInteger resolves=new AtomicInteger();CountDownLatch delivered=new CountDownLatch(1);
-        MediaResolutionHarness media=new MediaResolutionHarness((r,c)->{resolves.incrementAndGet();return track("https://cdn.example/recovered");});
+        MediaResolutionHarness media=new MediaResolutionHarness((r,c)->{resolves.incrementAndGet();MusicWebSearcher.WebTrack resolved=track("https://cdn.example/recovered");resolved.coverUrl="https://images.example/resolved";return resolved;});
         org.telegram.messenger.MessageObject message=ChannelMusicFragment.createCatalogMessage(0,track(""));
         media.played=delivered;message.audioProgress=.4f;
         check(media.resolveMusicPlayback(message,false),"metadata-only queue entry resolves before player creation");
         await(delivered);check(media.started==message && message.messageOwner.attachPath.endsWith("recovered"),"resolved source uses same queue object");
         check(Math.abs(message.audioProgress-.4f)<.001,"time progress survives restart without reusing byte offsets");
         check(media.serviceStarts==1,"resolution uses existing background service before waiting");
+        check(message.messageOwner.message.endsWith("|||https://images.example/resolved"), "M04 delivers resolved artwork to the same mini-player message");
+        check(android.widget.Toast.shown.contains("1"), "selected catalog track shows resolving feedback");
+        MediaResolutionHarness unavailable=new MediaResolutionHarness((r,c)->null);
+        android.widget.Toast.terminal=new CountDownLatch(1);
+        check(unavailable.resolveMusicPlayback(ChannelMusicFragment.createCatalogMessage(0,track("")),false), "unavailable selection enters bounded resolver");
+        await(android.widget.Toast.terminal);
+        check(unavailable.started==null && unavailable.playingMessageObject==null, "unavailable selection shows error and clears loading without playing");
+        android.widget.Toast.terminal=null;
         check(media.historyEnds==0,"technical recovery does not fabricate a new completion or skip");
         media.playlistMergeDialogId=MediaResolutionHarness.WAVE_CONTEXT_ID;
         media.played=new CountDownLatch(1);

@@ -72,12 +72,14 @@ public class AndroidUtilities {
 'org/telegram/messenger/UserConfig.java': 'package org.telegram.messenger;public class UserConfig {public static long user=101;public static UserConfig getInstance(int a){return new UserConfig();}public long getClientUserId(){return user;}}',
 'org/telegram/messenger/LocaleController.java': 'package org.telegram.messenger;public class LocaleController {public static String getString(int id){return "fixture";}}',
 'android/graphics/drawable/ColorDrawable.java': 'package android.graphics.drawable;public class ColorDrawable {public ColorDrawable(int color){}}',
-'android/text/TextUtils.java': 'package android.text;public class TextUtils {public static boolean isEmpty(String s){return s==null||s.isEmpty();}public enum TruncateAt {END}}',
+'android/text/TextUtils.java': 'package android.text;public class TextUtils {public static boolean isEmpty(String s){return s==null||s.isEmpty();}public static String join(CharSequence d, Object[] a){return String.join(d,java.util.Arrays.copyOf(a,a.length,String[].class));}public enum TruncateAt {END}}',
 'android/view/Gravity.java': 'package android.view;public class Gravity {public static final int CENTER=1;}',
 'android/view/View.java': '''package android.view;import android.content.Context;
 public class View {public static final int GONE=8,VISIBLE=0;private final Context context;public View(Context c){context=c;}
  public Context getContext(){return context;}public void setVisibility(int v){}public void setPadding(int a,int b,int c,int d){}
- public void setLayoutParams(Object p){}public void setOnClickListener(Click c){}public void setContentDescription(String s){}
+ public boolean enabled=true;private Click click; public void setEnabled(boolean e){enabled=e;}public boolean isEnabled(){return enabled;}
+ public boolean performClick(){if(!enabled||click==null)return false;click.onClick(this);return true;}
+ public void setLayoutParams(Object p){}public void setOnClickListener(Click c){click=c;}public void setContentDescription(String s){}
  public interface Click {void onClick(View view);}}
 ''',
 'android/view/ViewGroup.java': 'package android.view;import android.content.Context;public class ViewGroup extends View {public ViewGroup(Context c){super(c);}public void addView(View v,Object p){}}',
@@ -85,7 +87,7 @@ public class View {public static final int GONE=8,VISIBLE=0;private final Contex
 'android/widget/LinearLayout.java': 'package android.widget;import android.content.Context;public class LinearLayout extends android.view.ViewGroup {public static final int VERTICAL=1;public LinearLayout(Context c){super(c);}public void setOrientation(int n){}}',
 'android/widget/TextView.java': '''package android.widget;import android.content.Context;public class TextView extends android.view.View {
  public TextView(Context c){super(c);}public void setText(String s){}public void setTextSize(int n){}public void setTextColor(int c){}
- public void setMaxLines(int n){}public void setEllipsize(Object o){}public void setTypeface(Object o){}public void setSingleLine(boolean b){}
+ public void setMinHeight(int n){}public void setMaxLines(int n){}public void setEllipsize(Object o){}public void setTypeface(Object o){}public void setSingleLine(boolean b){}
 }''',
 'androidx/recyclerview/widget/LinearLayoutManager.java': 'package androidx.recyclerview.widget;import android.content.Context;public class LinearLayoutManager {public static final int HORIZONTAL=0;public LinearLayoutManager(Context c){}public LinearLayoutManager(Context c,int d,boolean r){}}',
 'androidx/recyclerview/widget/RecyclerView.java': '''package androidx.recyclerview.widget;import android.view.*;import android.content.Context;
@@ -100,12 +102,21 @@ public class RecyclerView extends ViewGroup {
   public void notifyDataSetChanged(){}public void setHasStableIds(boolean b){}
  }
 }''',
-'org/telegram/ui/Components/RecyclerListView.java': 'package org.telegram.ui.Components;import android.view.*;import android.content.Context;public class RecyclerListView extends androidx.recyclerview.widget.RecyclerView {public RecyclerListView(Context c){super(c);}public static class Holder extends ViewHolder {public Holder(View v){super(v);}}}',
-'org/telegram/ui/Components/BackupImageView.java': 'package org.telegram.ui.Components;import android.content.Context;public class BackupImageView extends android.view.View {public BackupImageView(Context c){super(c);}public void setRoundRadius(int r){}public void setImage(String s,String f,android.graphics.drawable.ColorDrawable d){}}',
+'org/telegram/ui/Components/RecyclerListView.java': '''package org.telegram.ui.Components;import android.view.*;import android.content.Context;
+public class RecyclerListView extends androidx.recyclerview.widget.RecyclerView {
+ public Adapter adapter;public RecyclerListView(Context c){super(c);}public void setAdapter(Adapter a){adapter=a;}
+ public void attach(ViewHolder h){h.itemView.setEnabled(adapter instanceof SelectionAdapter && ((SelectionAdapter)adapter).isEnabled(h));}
+ public abstract static class SelectionAdapter extends Adapter<ViewHolder> {public abstract boolean isEnabled(ViewHolder h);}
+ public static class Holder extends ViewHolder {public Holder(View v){super(v);}}
+}''',
+'org/telegram/ui/ActionBar/Theme.java': 'package org.telegram.ui.ActionBar;public class Theme {public static int key_graySection=3;public static int getColor(int k){return k;}}',
+'org/telegram/ui/Components/BackupImageView.java': 'package org.telegram.ui.Components;import android.content.Context;public class BackupImageView extends android.view.View {public BackupImageView(Context c){super(c);}public String image;public android.graphics.drawable.ColorDrawable placeholder;public void setRoundRadius(int r){}public void setImage(String s,String f,android.graphics.drawable.ColorDrawable d){image=s;placeholder=d;}}',
 'org/telegram/ui/Components/LayoutHelper.java': 'package org.telegram.ui.Components;public class LayoutHelper {public static final int MATCH_PARENT=-1,WRAP_CONTENT=-2;public static Object createFrame(int a,int b){return null;}public static Object createLinear(int a,int b){return null;}}',
 'soundgram/ui/SoundGramDesignTokens.java': 'package soundgram.ui;public class SoundGramDesignTokens {public static final int COLOR_TEXT=1,COLOR_TEXT_MUTED=2,COLOR_SURFACE_1=3;}',
 })
-# Execute the actual home section-to-queue adapter without an Android player.
+# Execute production artwork methods and the home section-to-queue adapter.
+message = (SRC / 'org/telegram/messenger/MessageObject.java').read_text()
+
 channel = (SRC / 'soundgram/music/ChannelMusicFragment.java').read_text()
 STUBS['soundgram/music/MusicWebSearcher.java'] = STUBS['soundgram/music/MusicWebSearcher.java'].replace('public class MusicWebSearcher {', '''public class MusicWebSearcher {
  public static class WebTrack {
@@ -117,9 +128,13 @@ STUBS['soundgram/music/YouTubeMusicClient.java'] = 'package soundgram.music;publ
 STUBS['org/telegram/messenger/MessageObject.java'] = '''package org.telegram.messenger;
 public class MessageObject {
  public int currentAccount,duration;public String artist,title,reference,catalogId;
+ public static class Message {public String message;}public Message messageOwner=new Message();
+ private static final String[] excludeWords={" feat. "," vs. "};
  public MessageObject(int a,String artist,String title,int d){currentAccount=a;this.artist=artist;this.title=title;duration=d;}
  public String getMusicAuthor(){return artist;}public String getMusicTitle(){return title;}public int getDuration(){return duration;}
 }'''
+STUBS['org/telegram/messenger/MessageObject.java'] = STUBS['org/telegram/messenger/MessageObject.java'].rstrip()[:-1] + method(message, '    public static String getArtworkUrl(String performer,') + method(message, '    public void updateMusicArtwork(') + '}'
+STUBS['org/telegram/messenger/MessageObject.java'] = STUBS['org/telegram/messenger/MessageObject.java'].replace('package org.telegram.messenger;', 'package org.telegram.messenger;import android.text.TextUtils;import java.net.URLEncoder;')
 STUBS['soundgram/music/HomeQueueHarness.java'] = '''package soundgram.music;
 import java.util.*;import org.telegram.messenger.MessageObject;
 public class HomeQueueHarness {
@@ -135,11 +150,46 @@ public class HomeQueueHarness {
  }
  private void playCatalogQueue(ArrayList<MessageObject> q,MessageObject t,long id,String source,String label){queue=q;selected=t;context=id;}
 ''' + method(channel, '    private void playHomeSelection(').replace('private ', 'public ', 1) + '}'
+# Use the production entity router with destination doubles; keep playback queue assertions above.
+STUBS['soundgram/music/HomeNavigationHarness.java'] = r'''package soundgram.music;
+import java.io.File;import java.util.*;import org.telegram.messenger.UserConfig;
+public class HomeNavigationHarness extends HomeQueueHarness {
+ public boolean musicHomeActive=true;public long musicHomeUserId=101;
+ public BaseFragment destination;public int playbackCalls;
+ public static class BaseFragment {public int account=-1;public void setCurrentAccount(int a){account=a;}}
+ public static class AlbumProfileFragment extends BaseFragment {public AlbumProfileFragment(String t,String a,String r,String c){}}
+ public static class ArtistProfileFragment extends BaseFragment {public ArtistProfileFragment(String t,String a,String c){}}
+ public static class PlaylistDetailFragment extends BaseFragment {public PlaylistDetailFragment(File f,long id,Runnable r){}}
+ public static class Home {public void refresh(boolean force){}}public Home musicHome;
+ public long getTargetChannelId(){return 0;}public void refreshPlaylistFiles(){}
+ public void presentFragment(BaseFragment f){destination=f;}
+ @Override public void playHomeSelection(MusicHomeRepository.Item item,List<MusicHomeRepository.Item> section){playbackCalls++;super.playHomeSelection(item,section);}
+''' + method(channel, '    private void openHomeItem(').replace('private ', 'public ', 1) + '}'
 resources = ET.parse(ROOT / 'TMessagesProj/src/main/res/values/strings_soundgram.xml').getroot()
 keys = [e.attrib['name'] for e in resources if e.attrib.get('name', '').startswith('sg_home_')]
 STUBS['org/telegram/messenger/R.java'] = 'package org.telegram.messenger;public class R {public static class string {' + ''.join(f'public static final int {key}={i};' for i,key in enumerate(keys)) + '}}'
 ru = ET.parse(ROOT / 'TMessagesProj/src/main/res/values-ru-rRU/strings_soundgram.xml').getroot()
 assert set(keys) == {e.attrib['name'] for e in ru if e.attrib.get('name', '').startswith('sg_home_')}
+
+ru_base = ET.parse(ROOT / 'TMessagesProj/src/main/res/values-ru/strings_soundgram.xml').getroot()
+en_home = {e.attrib['name']: e.text for e in resources if e.attrib.get('name', '').startswith('sg_home_')}
+ru_home = {e.attrib['name']: e.text for e in ru if e.attrib.get('name', '').startswith('sg_home_')}
+ru_base_home = {e.attrib['name']: e.text for e in ru_base if e.attrib.get('name', '').startswith('sg_home_')}
+assert ru_base_home == ru_home
+assert all(ru_home[key] != en_home[key] for key in keys)
+# Pin the Android boundary that the UI double models.
+recycler = (SRC / 'org/telegram/ui/Components/RecyclerListView.java').read_text()
+attach = method(recycler, '    public void onChildAttachedToWindow(')
+assert 'getAdapter() instanceof SelectionAdapter' in attach and 'child.setEnabled(false)' in attach
+media = (SRC / 'org/telegram/messenger/MediaController.java').read_text()
+assert 'message.updateMusicArtwork(result.track.coverUrl);' in media
+assert 'LocaleController.getString(R.string.sg_music_resolving)' in media
+assert 'R.string.sg_music_timeout : R.string.sg_music_unavailable' in media
+mini = channel[channel.index('    public class MiniPlayerView'):channel.index('    private void loadNextSearchPage')]
+assert 'Theme.key_dialogBackground) | 0xFF000000' in mini
+assert 'setAudioCover(coverImage, playing,' in mini
+assert 'BlurredBackground' not in mini
+assert 'musicHome.setBottomInset(pad)' in channel
 
 with tempfile.TemporaryDirectory(prefix='velora-home-') as directory:
     work = Path(directory)
@@ -161,5 +211,7 @@ with tempfile.TemporaryDirectory(prefix='velora-home-') as directory:
                     '-cp', f'{work}:{jar}', 'soundgram.music.MusicHomeTest', str(work)], check=True, timeout=35)
     subprocess.run(['java', '-cp', str(work), 'WaveSyntaxCheck',
                     str(SRC / 'soundgram/music/ChannelMusicFragment.java'),
-                    str(SRC / 'soundgram/ui/RadioSectionStripView.java')], check=True)
+                    str(SRC / 'soundgram/ui/RadioSectionStripView.java'),
+                    str(SRC / 'org/telegram/messenger/MessageObject.java'),
+                    str(SRC / 'org/telegram/messenger/MediaController.java')], check=True)
 print('Home production JVM compilation, SQLite, lifecycle, Java syntax and RU/EN resources: PASS')

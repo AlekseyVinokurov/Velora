@@ -423,4 +423,24 @@
     <string name="sg_wave_genre_preparing">Готовим выбранный жанр…</string>
     <string name="sg_wave_genre_queued">Выбранный жанр готов к следующему треку</string>
     <string name="sg_wave_genre_ready">Выбранный жанр готов. Нажмите воспроизведение для запуска Волны.</string>
+    <string name="sg_home_tab">Главная</string>
+    <string name="sg_home_title">Музыка для вас</string>
+    <string name="sg_home_search">Поиск музыки</string>
+    <string name="sg_home_wave">МОЯ ВОЛНА</string>
+    <string name="sg_home_recent">Недавно слушали</string>
+    <string name="sg_home_recommendations">Рекомендации для вас</string>
+    <string name="sg_home_releases">Новинки · Deezer</string>
+    <string name="sg_home_popular">Популярное · Deezer</string>
+    <string name="sg_home_albums">Альбомы</string>
+    <string name="sg_home_similar_artists">Похожие исполнители</string>
+    <string name="sg_home_artists">Исполнители</string>
+    <string name="sg_home_playlists">Плейлисты</string>
+    <string name="sg_home_refresh">Обновить подборки</string>
+    <string name="sg_home_loading">Загрузка…</string>
+    <string name="sg_home_retry">Не удалось загрузить. Нажмите, чтобы повторить.</string>
+    <string name="sg_home_empty_recent">Послушайте музыку — здесь появится ваша история.</string>
+    <string name="sg_home_empty_recommendations">Сейчас нет доступных рекомендаций. Попробуйте обновить позже.</string>
+    <string name="sg_home_resolving">Ищем аудиопоток…</string>
+    <string name="sg_home_unavailable">Трек сейчас недоступен. Попробуйте другой.</string>
+    <string name="sg_home_tune">Настроить волну</string>
 </resources>

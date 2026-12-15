@@ -47,6 +47,7 @@ public final class MusicHomeTest {
             check(other.load(MusicHomeRepository.Section.RECENT, cancelled).get(0).artist.equals("Private"), "other account");
             check(own.load(MusicHomeRepository.Section.ARTISTS, cancelled).size() == 1, "unique artists");
             check(recent.get(0).duration == 180, "recorded duration preserved");
+            check(recent.stream().allMatch(t -> t.cover.startsWith("athumb://")), "recent artwork uses metadata resolution");
             InnerTubeClient.search = List.of(new InnerTubeClient.RawTrack("seed", "one", "Fav", 180),
                     new InnerTubeClient.RawTrack("seed2", "two", "Fav", 180),
                     new InnerTubeClient.RawTrack("seed3", "three", "Fav", 180));
@@ -94,6 +95,9 @@ public final class MusicHomeTest {
             discoveryHome(storage, playlists, cancelled);
             uiLifecycle(own);
             homeQueue();
+            cardActions(own);
+            artwork();
+            homeNavigation();
             cachedHome(storage, playlists);
         } finally { WaveHistoryDao.getInstance().close(); }
         System.out.println("Music home checks passed: " + checks);
@@ -207,6 +211,93 @@ public final class MusicHomeTest {
         check(cold.load(MusicHomeRepository.Section.RECOMMENDATIONS, cancelled).isEmpty(), "cancelled refresh cannot return cached shelf");
         cancelled.set(false);
     }
+    static void homeNavigation() {
+        org.telegram.messenger.UserConfig.user = 101;
+        HomeNavigationHarness home = new HomeNavigationHarness();
+        String[] destinations = {"", "AlbumProfileFragment", "ArtistProfileFragment", "PlaylistDetailFragment"};
+        for (MusicHomeRepository.Kind kind : MusicHomeRepository.Kind.values()) {
+            MusicHomeRepository.Item item = new MusicHomeRepository.Item(kind, "Title", "Artist", "", "/playlist.txt", "", 180);
+            home.openHomeItem(item, List.of(item));
+            if (kind == MusicHomeRepository.Kind.TRACK) {
+                check(home.playbackCalls == 1 && home.selected != null, "track action enters M04 queue adapter");
+            } else {
+                check(home.destination.getClass().getSimpleName().equals(destinations[kind.ordinal()]), "entity opens existing destination");
+                check(home.destination.account == home.currentAccount, "navigation uses selected account");
+            }
+        }
+        home.musicHomeActive = false;
+        home.openHomeItem(new MusicHomeRepository.Item(MusicHomeRepository.Kind.TRACK, "Title", "Artist", "", "", "", 180), List.of());
+        check(home.playbackCalls == 1, "inactive Home cannot start playback");
+    }
+
+    static void artwork() throws Exception {
+        String reference = org.telegram.messenger.MessageObject.getArtworkUrl("AC/DC & Artist", "Title + Track", true);
+        check(reference.startsWith("athumb://itunes.apple.com/search?term=AC%2FDC+%26+Artist"), "artwork metadata encoded");
+        check(reference.endsWith("&s=1"), "small artwork uses existing image cache key");
+        check(org.telegram.messenger.MessageObject.getArtworkUrl("", "", true) == null, "missing metadata keeps placeholder");
+        org.telegram.messenger.MessageObject message = new org.telegram.messenger.MessageObject(0, "Artist", "Track", 180);
+        String original = "SG_STREAM|||Track|||Artist||||||180|||42|||";
+        message.messageOwner.message = original;
+        message.updateMusicArtwork("https://images.example/resolved");
+        check(message.messageOwner.message.equals(original + "https://images.example/resolved"), "resolved artwork retained for mini-player");
+        message.updateMusicArtwork("https://images.example/replacement");
+        check(message.messageOwner.message.endsWith("/resolved"), "existing provider cover preserved");
+        message.messageOwner.message = original + reference;
+        message.updateMusicArtwork("https://images.example/provider");
+        check(message.messageOwner.message.endsWith("/provider"), "resolved cover replaces metadata lookup");
+        for (String invalid : List.of("http://images.example/cover", "https://images.example/|||invalid", "")) {
+            message.messageOwner.message = original;
+            message.updateMusicArtwork(invalid);
+            check(message.messageOwner.message.equals(original), "invalid artwork cannot corrupt stream metadata");
+        }
+        message.messageOwner.message = "Telegram message";
+        message.updateMusicArtwork("https://images.example/cover");
+        check(message.messageOwner.message.equals("Telegram message"), "Telegram text preserved");
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    static void cardActions(MusicHomeRepository repository) throws Exception {
+        org.telegram.messenger.UserConfig.user = 101;
+        android.content.Context context = new android.content.Context();
+        List<MusicHomeRepository.Item> tapped = new ArrayList<>();
+        MusicHomeView view = new MusicHomeView(context, new android.view.View(context), 0, 101, repository,
+                (item, section) -> { check(section.contains(item), "action retains shelf context"); tapped.add(item); });
+        try {
+            org.telegram.ui.Components.RecyclerListView feed = (org.telegram.ui.Components.RecyclerListView) field(view, "list");
+            androidx.recyclerview.widget.RecyclerView.Adapter adapter = feed.adapter;
+            androidx.recyclerview.widget.RecyclerView.ViewHolder shelf = adapter.onCreateViewHolder(null, 1);
+            feed.attach(shelf);
+            check(shelf.itemView.isEnabled(), "attached shelf remains enabled");
+            Map<?, ?> states = (Map<?, ?>) field(view, "states");
+            for (MusicHomeRepository.Section section : MusicHomeRepository.Section.values()) {
+                List<MusicHomeRepository.Item> items = new ArrayList<>();
+                for (MusicHomeRepository.Kind kind : MusicHomeRepository.Kind.values()) {
+                    items.add(new MusicHomeRepository.Item(kind, "Title", "Artist", "", "", "", 180));
+                }
+                Object state = states.get(section);
+                java.lang.reflect.Field rows = state.getClass().getDeclaredField("items");
+                rows.setAccessible(true); rows.set(state, items);
+                adapter.onBindViewHolder(shelf, section.ordinal() + 1);
+                org.telegram.ui.Components.RecyclerListView rail = (org.telegram.ui.Components.RecyclerListView) field(shelf, "rail");
+                androidx.recyclerview.widget.RecyclerView.Adapter cards = rail.adapter;
+                for (int i = 0; i < items.size(); i++) {
+                    androidx.recyclerview.widget.RecyclerView.ViewHolder card = cards.onCreateViewHolder(null, 0);
+                    cards.onBindViewHolder(card, i);
+                    rail.attach(card);
+                    org.telegram.ui.Components.BackupImageView cover = (org.telegram.ui.Components.BackupImageView) field(card, "cover");
+                    check(cover.placeholder != null, "missing artwork has a consistent placeholder");
+                    check(card.itemView.isEnabled() && card.itemView.performClick(), "attached card responds to tap");
+                    check(tapped.get(tapped.size() - 1) == items.get(i), "correct entity dispatched in every section");
+                    int count = tapped.size();
+                    org.telegram.messenger.UserConfig.user = 202;
+                    card.itemView.performClick();
+                    check(tapped.size() == count, "stale account cannot navigate or play");
+                    org.telegram.messenger.UserConfig.user = 101;
+                }
+            }
+        } finally { view.dispose(); }
+    }
+
     static void homeQueue() {
         HomeQueueHarness home = new HomeQueueHarness();
         MusicHomeRepository.Item first = new MusicHomeRepository.Item(MusicHomeRepository.Kind.TRACK,
@@ -215,7 +306,8 @@ public final class MusicHomeTest {
                 "Second", "Artist", "", "", "abcdef12345", 201);
         MusicHomeRepository.Item last = new MusicHomeRepository.Item(MusicHomeRepository.Kind.TRACK,
                 "Last", "Artist", "", "", "", 202);
-        List<MusicHomeRepository.Item> section = List.of(first, selected, last);
+        MusicHomeRepository.Item album = new MusicHomeRepository.Item(MusicHomeRepository.Kind.ALBUM, "Album", "Artist", "", "", "", 0);
+        List<MusicHomeRepository.Item> section = List.of(first, album, selected, last);
         home.playHomeSelection(selected, section);
         check(home.queue.size() == 3, "queue retains the complete section");
         check(home.queue.get(0).title.equals("First") && home.queue.get(2).title.equals("Last"), "section order preserved");

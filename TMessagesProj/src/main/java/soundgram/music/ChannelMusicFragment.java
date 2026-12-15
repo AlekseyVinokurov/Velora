@@ -1351,7 +1351,10 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         }
         AudioPlayerAlert.currentSource = source;
         AudioPlayerAlert.currentSourceLabel = label;
-        media.setPlaylist(queue, selected, contextId);
+        if (!media.setPlaylist(queue, selected, contextId)) {
+            android.widget.Toast.makeText(getContext(), getString(R.string.sg_home_unavailable),
+                    android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override
@@ -7813,39 +7816,9 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         private void init(Context context, BaseFragment fragment) {
 
 
-            int accentColor = Theme.getColor(Theme.key_featuredStickers_addButton);
-            int bgColor = Theme.getColor(Theme.key_dialogBackground);
-
-            int playerHeight = app.nimarkogram.messenger.utils.ui.MainTabsHelper.getMainTabsHeight();
-            
-            org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode blurSource = null;
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && fragment.fragmentView != null) {
-                blurSource = new org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode(null);
-                blurSource.setupRenderer(new org.telegram.ui.Components.blur3.RenderNodeWithHash.Renderer() {
-                    @Override
-                    public void renderNodeCalculateHash(org.telegram.ui.Components.blur3.capture.IBlur3Hash hash) {}
-                    @Override
-                    public void renderNodeUpdateDisplayList(android.graphics.Canvas canvas) {
-                        if (fragment.fragmentView != null) {
-                            int oldVisibility = getVisibility();
-                            setVisibility(INVISIBLE);
-                            fragment.fragmentView.draw(canvas);
-                            setVisibility(oldVisibility);
-                        }
-                    }
-                });
-            }
-
-            org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory iBlur3FactoryGlass = new org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory(blurSource != null ? blurSource : new org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceColor());
-            if (fragment.fragmentView != null) {
-                org.telegram.ui.Components.chat.ViewPositionWatcher viewPositionWatcher = new org.telegram.ui.Components.chat.ViewPositionWatcher(fragment.fragmentView);
-                iBlur3FactoryGlass.setSourceRootView(viewPositionWatcher, (android.view.ViewGroup) fragment.fragmentView);
-            }
-            iBlur3FactoryGlass.setLiquidGlassEffectAllowed(org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS));
-            
-            org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable tabsViewBackground = iBlur3FactoryGlass.create(this, org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.mainTabs(fragment.getResourceProvider()));
-            tabsViewBackground.setRadius(AndroidUtilities.dp(playerHeight / 2f));
-            setBackground(tabsViewBackground);
+            setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(
+                    app.nimarkogram.messenger.utils.ui.MainTabsHelper.getMainTabsHeight() / 2f),
+                    Theme.getColor(Theme.key_dialogBackground) | 0xFF000000));
 
             if (Build.VERSION.SDK_INT >= 21) {
                 setElevation(AndroidUtilities.dp(8));

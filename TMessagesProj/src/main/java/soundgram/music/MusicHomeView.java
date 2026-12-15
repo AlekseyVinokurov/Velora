@@ -18,6 +18,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
@@ -198,7 +199,8 @@ public final class MusicHomeView extends FrameLayout {
         return view;
     }
 
-    private final class FeedAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+    private final class FeedAdapter extends RecyclerListView.SelectionAdapter {
+        @Override public boolean isEnabled(RecyclerView.ViewHolder holder) { return true; }
         @Override public int getItemCount() { return 1 + visible.size(); }
         @Override public long getItemId(int position) { return position == 0 ? 0 : visible.get(position - 1).ordinal() + 1; }
         @Override public int getItemViewType(int position) { return position == 0 ? 0 : 1; }
@@ -226,7 +228,8 @@ public final class MusicHomeView extends FrameLayout {
             column.setLayoutParams(new RecyclerView.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             heading = label(20, false);
             heading.setTypeface(AndroidUtilities.bold());
-            column.addView(heading, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 32));
+            heading.setMinHeight(AndroidUtilities.dp(32));
+            column.addView(heading, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             status = label(14, true);
             status.setPadding(0, AndroidUtilities.dp(8), AndroidUtilities.dp(20), AndroidUtilities.dp(12));
             column.addView(status, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -255,11 +258,12 @@ public final class MusicHomeView extends FrameLayout {
         }
     }
 
-    private final class CardAdapter extends RecyclerView.Adapter<CardHolder> {
+    private final class CardAdapter extends RecyclerListView.SelectionAdapter {
+        @Override public boolean isEnabled(RecyclerView.ViewHolder holder) { return true; }
         List<MusicHomeRepository.Item> items = new ArrayList<>();
         @Override public int getItemCount() { return items.size(); }
         @Override public CardHolder onCreateViewHolder(ViewGroup parent, int type) { return new CardHolder(); }
-        @Override public void onBindViewHolder(CardHolder holder, int position) { holder.bind(items.get(position), new ArrayList<>(items)); }
+        @Override public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) { ((CardHolder) holder).bind(items.get(position), new ArrayList<>(items)); }
     }
 
     private final class CardHolder extends RecyclerView.ViewHolder {
@@ -286,7 +290,7 @@ public final class MusicHomeView extends FrameLayout {
         void bind(MusicHomeRepository.Item item, List<MusicHomeRepository.Item> section) {
             title.setText(item.title);
             subtitle.setText(item.artist);
-            cover.setImage(item.cover, "150_150", new ColorDrawable(SoundGramDesignTokens.COLOR_SURFACE_1));
+            cover.setImage(item.cover, "150_150", new ColorDrawable(Theme.getColor(Theme.key_graySection)));
             itemView.setContentDescription(item.title + (TextUtils.isEmpty(item.artist) ? "" : ", " + item.artist));
             itemView.setOnClickListener(v -> {
                 if (isCurrentAccount()) listener.onItem(item, section);

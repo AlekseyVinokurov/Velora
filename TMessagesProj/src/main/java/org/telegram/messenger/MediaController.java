@@ -1921,6 +1921,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                         LocaleController.getString(error), android.widget.Toast.LENGTH_LONG).show();
                 return;
             }
+            message.updateMusicArtwork(result.track.coverUrl);
             message.messageOwner.attachPath = result.track.downloadUrl;
             message.audioProgress = progress;
             playMusicAgain = true;

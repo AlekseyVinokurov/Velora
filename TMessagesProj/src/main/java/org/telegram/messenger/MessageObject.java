@@ -11645,23 +11645,39 @@ public class MessageObject {
                 } else {
                     String performer = attribute.performer;
                     String title = attribute.title;
-                    if (!TextUtils.isEmpty(performer)) {
-                        for (int a = 0; a < excludeWords.length; a++) {
-                            performer = performer.replace(excludeWords[a], " ");
-                        }
-                    }
-                    if (TextUtils.isEmpty(performer) && TextUtils.isEmpty(title)) {
-                        return null;
-                    }
-                    try {
-                        return "athumb://itunes.apple.com/search?term=" + URLEncoder.encode(performer + " - " + title, "UTF-8") + "&entity=song&limit=4" + (small ? "&s=1" : "");
-                    } catch (Exception ignore) {
-
-                    }
+                    return getArtworkUrl(performer, title, small);
                 }
             }
         }
         return null;
+    }
+
+    /** Metadata-only artwork lookup handled and cached by ImageLoader. */
+    public static String getArtworkUrl(String performer, String title, boolean small) {
+        if (!TextUtils.isEmpty(performer)) {
+            for (String word : excludeWords) performer = performer.replace(word, " ");
+        }
+        if (TextUtils.isEmpty(performer) && TextUtils.isEmpty(title)) return null;
+        try {
+            return "athumb://itunes.apple.com/search?term="
+                    + URLEncoder.encode((performer == null ? "" : performer) + " - "
+                    + (title == null ? "" : title), "UTF-8")
+                    + "&entity=song&limit=4" + (small ? "&s=1" : "");
+        } catch (java.io.UnsupportedEncodingException e) {
+            throw new IllegalStateException("UTF-8 is unavailable", e);
+        }
+    }
+
+    /** Keep resolved artwork on the in-memory stream message without persisting a stream URL. */
+    public void updateMusicArtwork(String coverUrl) {
+        if (messageOwner == null || messageOwner.message == null
+                || !messageOwner.message.startsWith("SG_STREAM|||")) return;
+        String[] parts = messageOwner.message.split("\\|\\|\\|", -1);
+        if (parts.length != 7 || (!TextUtils.isEmpty(parts[6]) && !parts[6].startsWith("athumb://"))
+                || coverUrl == null
+                || !coverUrl.startsWith("https://") || coverUrl.contains("|||")) return;
+        parts[6] = coverUrl;
+        messageOwner.message = TextUtils.join("|||", parts);
     }
 
     public String getMusicAuthor() {

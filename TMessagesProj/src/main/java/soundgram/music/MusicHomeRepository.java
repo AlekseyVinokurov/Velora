@@ -148,7 +148,8 @@ public final class MusicHomeRepository {
         Set<String> seen = new HashSet<>();
         for (WaveHistoryDao.HistoryEntry entry : history) {
             if (entry.startedAt <= 0 || !valid(entry.title, entry.artist) || !seen.add(entry.hash)) continue;
-            items.add(new Item(Kind.TRACK, entry.title, entry.artist, "", "", "",
+            items.add(new Item(Kind.TRACK, entry.title, entry.artist,
+                    org.telegram.messenger.MessageObject.getArtworkUrl(entry.artist, entry.title, true), "", "",
                     (int) Math.min(Integer.MAX_VALUE, Math.max(0, entry.durationMs / 1000))));
             if (items.size() == LIMIT) break;
         }

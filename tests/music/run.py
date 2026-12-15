@@ -14,7 +14,7 @@ SOURCE = ROOT / 'TMessagesProj/src/main/java/soundgram/music'
 URL = 'https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar'
 SHA256 = '3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed'
 STUBS = {
-    'android/text/TextUtils.java': 'package android.text; public class TextUtils { public static boolean isEmpty(CharSequence v) {return v==null || v.length()==0;} }',
+    'android/text/TextUtils.java': 'package android.text; public class TextUtils { public static boolean isEmpty(CharSequence v) {return v==null || v.length()==0;} public static String join(CharSequence d,Object[] a){return String.join(d,java.util.Arrays.copyOf(a,a.length,String[].class));} }',
     'org/telegram/messenger/AndroidUtilities.java': '''package org.telegram.messenger; public class AndroidUtilities {
  public static final java.util.Map<Runnable,Long> delayed=new java.util.concurrent.ConcurrentHashMap<>();
  public static void runOnUIThread(Runnable r){r.run();}public static void runOnUIThread(Runnable r,long ms){if(ms==0)r.run();else delayed.put(r,ms);}
@@ -153,6 +153,8 @@ public class MessageObject {
  public String getMusicTitle(){return getDocument().attributes.get(0).title;}
  public int getDuration(){return getDocument().attributes.get(0).duration;}
 }'''
+message_source = (ROOT / 'TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java').read_text()
+STUBS['org/telegram/messenger/MessageObject.java'] = STUBS['org/telegram/messenger/MessageObject.java'][:-1] + extract_method(message_source, '    public void updateMusicArtwork(').replace('TextUtils.', 'android.text.TextUtils.') + '}'
 STUBS.update({
  'android/content/Context.java': '''package android.content;public class Context {
  public java.io.File getFilesDir(){return new java.io.File(System.getProperty("velora.music.fixture"));} public static final int MODE_PRIVATE=0;public SharedPreferences getSharedPreferences(String key,int mode){return new SharedPreferences(key);}}''',
@@ -169,10 +171,10 @@ STUBS.update({
    public void apply(){try(FileOutputStream out=new FileOutputStream(file)){data.store(out,"fixture");}catch(IOException e){throw new RuntimeException(e);}}
   }
  }''',
- 'android/widget/Toast.java': 'package android.widget;public class Toast {public static final int LENGTH_SHORT=0,LENGTH_LONG=1;public static Toast makeText(android.content.Context c,String s,int d){return new Toast();}public void show(){}}',
+ 'android/widget/Toast.java': 'package android.widget;public class Toast {public static final int LENGTH_SHORT=0,LENGTH_LONG=1;public static final java.util.List<String> shown=new java.util.concurrent.CopyOnWriteArrayList<>();public static java.util.concurrent.CountDownLatch terminal;private String text;public static Toast makeText(android.content.Context c,String s,int d){Toast t=new Toast();t.text=s;return t;}public void show(){shown.add(text);if(text.equals("4")&&terminal!=null)terminal.countDown();}}',
  'org/telegram/messenger/ApplicationLoader.java': 'package org.telegram.messenger;public class ApplicationLoader {public static android.content.Context applicationContext=new android.content.Context();public static boolean isNetworkOnline(){return true;}}',
  'org/telegram/messenger/UserConfig.java': 'package org.telegram.messenger;public class UserConfig {public static volatile long userId=101;public static UserConfig getInstance(int a){return new UserConfig();}public long getClientUserId(){return userId;}}',
- 'org/telegram/messenger/LocaleController.java': 'package org.telegram.messenger;public class LocaleController {public static String getString(int r){return "fixture";}}',
+ 'org/telegram/messenger/LocaleController.java': 'package org.telegram.messenger;public class LocaleController {public static String getString(int r){return String.valueOf(r);}}',
  'org/telegram/messenger/NotificationCenter.java': 'package org.telegram.messenger;public class NotificationCenter {public static int messagePlayingPlayStateChanged;public static NotificationCenter getInstance(int a){return new NotificationCenter();}public void postNotificationName(int id,Object... args){}}',
  'org/telegram/messenger/R.java': 'package org.telegram.messenger;public class R {public static class string {public static final int sg_music_resolving=1,sg_music_network_error=2,sg_music_timeout=3,sg_music_unavailable=4,sg_music_quality_kbps=5;}}',
 })
