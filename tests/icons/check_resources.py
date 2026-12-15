@@ -36,13 +36,17 @@ def main():
             if path.is_file():
                 resources.add((path.parent.name.split('-')[0], path.stem.removesuffix('.9')))
     paths = list(RES.glob('*/velora_*.xml'))
+    paths += [p for p in RES.glob('mipmap*/*.xml') if not p.name.startswith('velora_')]
     paths += [MAIN / 'AndroidManifest.xml', *list((ROOT / 'TMessagesProj/config').rglob('AndroidManifest*.xml'))]
     paths += list(RES.glob('values*/styles.xml'))
     for path in paths:
         tree = ET.parse(path)
         xml_count += 1
         for element in tree.iter():
-            for value in element.attrib.values():
+            values = list(element.attrib.values())
+            if element.get('name') == 'android:windowSplashScreenAnimatedIcon' and element.text:
+                values.append(element.text.strip())
+            for value in values:
                 if not value.startswith('@') or value.startswith(('@android:', '@null', '@+')):
                     continue
                 if '/' in value:
@@ -51,10 +55,10 @@ def main():
     app = ET.parse(MAIN / 'AndroidManifest.xml').find('application')
     aliases = {element.get(A + 'name').rsplit('.', 1)[-1]: element for element in app.findall('activity-alias')}
     keys = re.findall(r'^        \w+\("(\w+)"', controller, re.M)
-    assert len(keys) == len(set(keys)) == 16
+    assert len(keys) == len(set(keys)) == 17
     for key in keys:
         assert key in aliases, f'Undeclared alias: {key}'
-    assert aliases['BlueIcon'].get(A + 'icon') == '@mipmap/ic_launcher'
+    assert aliases['BlueIcon'].get(A + 'icon') == '@mipmap/velora_launcher'
     launchers = [el for el in app.findall('activity-alias')
                  if el.find(f'intent-filter/category[@{A}name="android.intent.category.LAUNCHER"]') is not None]
     enabled = [el.get(A + 'name') for el in launchers if el.get(A + 'enabled', 'true') == 'true']
@@ -105,7 +109,7 @@ def main():
         assert expected in theme
     shortcuts = (java / 'org/telegram/messenger/MediaDataController.java').read_text()
     assert shortcuts.count('.setActivity(org.telegram.ui.LauncherIconController.getActiveLauncherComponent(ApplicationLoader.applicationContext))') == 3
-    print(f'Icon resources, {xml_count} XML files, all 16 aliases, 10 fallbacks, notification wiring: OK')
+    print(f'Icon resources, {xml_count} XML files, all 17 aliases, 10 fallbacks, notification wiring: OK')
 
 
 if __name__ == '__main__':

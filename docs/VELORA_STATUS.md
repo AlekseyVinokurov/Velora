@@ -1,5 +1,90 @@
 # Velora: состояние проекта
 
+## D01: удаление подтверждённого визуального брендинга SoundGram/NekoGram — 2026-12-15
+
+Локальная работа поверх `e3ab484e4ad576fd098381dee5279be5403eaed1`.
+Версия остаётся `0.1.7 / 100007`. Изучены drawable/mipmap, векторы, density/API
+варианты, adaptive icons, assets/raw, launcher aliases, notification wiring,
+settings badge и day/night splash themes. Для классификации использованы
+изображения, vector paths и ссылки ресурсов, а не только имена файлов.
+
+Подтверждённый знак SoundGram — скрипичный ключ с самолётиком — удалён из
+243 файлов ресурсов:
+
+- 198 файлов девяти семейств: Cosmos, Matrix, Neon, Sunset, Emerald, Midnight,
+  Gold, Crimson и неиспользуемый Lavender, включая все пять плотностей,
+  foreground/background, обычные/круглые и adaptive launcher resources;
+- 28 файлов прежней Classic: branded `ic_launcher`, round, foreground,
+  background и monochrome, включая отдельный drawable foreground vector;
+- 15 density-файлов `neko_notification`, `nagram_notification`,
+  `nagramx_notification`: несмотря на разные имена, они содержали тот же
+  скрипичный ключ SoundGram;
+- неиспользуемый `soundgram_logo.png` и `ic_soundgram_badge.png`.
+
+Badge существующего экрана proxy заменён на утверждённый `velora_notification`
+с tint темы для читаемости на светлом и тёмном фоне.
+Сетевые, subscription, proxy и routing операции экрана не менялись. RU/ru-RU
+заголовок `NekoSettings` исправлен с «Настройки SG» на «Настройки Velora».
+Для пяти сохранённых вариантов Telegram добавлены отсутствовавшие локальные
+RU/ru-RU подписи. Остальные переводы, Credits и source acknowledgments сохранены.
+
+Удалённые варианты скрыты из выбора. Enum identifiers и старые component names
+сохранены для совместимости. Их launcher aliases сразу используют V Fusion и
+валидную Velora splash theme, в том числе до обработки MY_PACKAGE_REPLACED.
+Сохранённые enum names/alias keys, DEFAULT/BlueIcon/DefaultIcon,
+Lavender/LavenderIcon и Solar/SolarIcon переходят на Velora. При отсутствии
+preference учитывается явно включённый сохранённый вариант; retired aliases
+не выбираются. Прежние PackageManager API 24–32 enable-first и API 33+ atomic
+switch, rollback, startup/receiver reconciliation и shortcut rebinding сохранены.
+Добавлен доступный `TelegramIcon` с оригинальным `icon_6` самолётом Telegram.
+Ни один исходный Telegram launcher asset не заменён этим изменением.
+
+Оригинальные `icon_2`–`icon_6` (Nox/Premium/Aqua/Turbo/Vintage), `_sa` layers,
+`ic_launcher_dr`, самолёты/звезда Telegram, `notification`, `player`, Telegram
+logo vectors, функциональные interface/navigation symbols сохранены.
+SHA-256 regression fixtures из исходного `e3ab484e4` защищают 171 ресурс Telegram,
+18 существующих ресурсов Velora и 88 спорных/общих ресурсов. Файлы standalone,
+Credits, GPL LICENSE, attribution strings, third-party licenses, applicationId,
+постоянная подпись, updater и музыкальная реализация не изменены.
+Поиск точных SHA-256 копий удалённой графики в res/assets модулей не нашёл остаточных
+копий. Удаление ресурсов не трактуется как удаление источников или авторства.
+
+Неоднозначные/не относящиеся к подтверждённому SoundGram/NekoGram ресурсы
+сохранены: Anime/Suno, `avatar_nimarkogram`, розовый `tg_splash_320` и
+`icon_foreground`, standalone anime/plane artwork, `camera_icon_nimarkogram` (X),
+Nagram/NagramX N-vectors и animation, общие unbranded backgrounds, `logo_avatar`
+и Telegram `logo_middle`. Nagram не приравнивается к NekoGram. Отдельного
+подтверждённого изображения NekoGram помимо старого `neko_notification` не найдено.
+Storage paths, package/class names и legacy resource identifiers не переименованы.
+Пользовательские `docs/design` и существующие Velora design assets не затронуты.
+
+Лёгкие host-проверки:
+
+- `python3 tests/icons/check_resources.py`: PASS, 33 XML, все 17 enum/alias
+  identifiers, 10 Velora fallback PNG, resource/splash/notification wiring.
+- `python3 tests/icons/check_branding.py`: PASS, 4275 Java/XML файлов на dangling
+  branded references, отсутствие удалённых семейств, сохранность protected
+  artwork, совместимые aliases и RU/EN resources.
+- `python3 tests/icons/run.py`: PASS, 19520 проверок production controller на JVM,
+  включая миграции всех девяти retired enums по имени/ключу/PM-only, старые
+  Lavender/Solar preferences, API 24/32/33/37, повторный запуск, один launcher,
+  ошибки переключения/миграции, безопасный retry, shortcut contents и notification mode.
+- `python3 tests/music/home_run.py`: PASS, 261 проверка Home и Java syntax.
+- `python3 tests/music/wave_run.py`: PASS, Wave 54, media history integration 22,
+  queue failures 14, preferences queue 29, M05.5 draft/apply/cancel и RU/EN.
+- Полный syntax parse `NekoWsProxyActivity.java` и `LauncherIconController.java`
+  через `WaveSyntaxCheck.java`: PASS.
+- Проверка сохранности attribution и `git diff --check`: PASS.
+
+Ограничения: Android builds и физическая приёмка не выполнялись. Проверить Pixel 8:
+обновление с каждой retired иконкой и без preference, MY_PACKAGE_REPLACED,
+холодный старт/reboot, одну иконку в launcher, pinned/dynamic shortcuts,
+переключение Velora/Telegram/Anime и standalone вариантов, светлую/тёмную splash,
+themed icons, уведомления и proxy settings. Кэш launcher и immutable pinned
+shortcuts требуют отдельной проверки устройства. Host fixtures не доказывают
+Android manifest merge, resource linking или поведение PackageManager на телефоне.
+Push, merge, CI dispatch/polling и публикации не выполнялись.
+
 ## R017-FIX2: исправления Music Home после Pixel 8 — 2026-12-15
 
 Локальные исправления поверх `main` `930ae48624dfbadb5c18511f54c9206c94950ea0`.

@@ -758,7 +758,8 @@ public class NekoWsProxyActivity extends org.telegram.ui.ActionBar.BaseFragment 
                     container.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
 
                     android.widget.ImageView icon = new android.widget.ImageView(mContext);
-                    icon.setImageResource(R.drawable.ic_soundgram_badge);
+                    icon.setImageResource(R.drawable.velora_notification);
+                    icon.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
                     container.addView(icon, LayoutHelper.createLinear(80, 80, Gravity.CENTER_HORIZONTAL));
 
                     android.widget.TextView title = new android.widget.TextView(mContext);

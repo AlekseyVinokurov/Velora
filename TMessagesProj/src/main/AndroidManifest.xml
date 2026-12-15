@@ -148,17 +148,17 @@
             android:enabled="false"
             android:name="org.telegram.messenger.DefaultIcon"
             android:targetActivity="org.telegram.ui.LaunchActivity"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher_round"
+            android:icon="@mipmap/velora_launcher"
+            android:roundIcon="@mipmap/velora_launcher_round"
             android:exported="false" />
 
         <activity-alias
             android:enabled="false"
             android:name="org.telegram.messenger.BlueIcon"
             android:targetActivity="org.telegram.ui.LaunchActivity"
-            android:icon="@mipmap/ic_launcher"
-            android:roundIcon="@mipmap/ic_launcher_round"
-            android:theme="@style/Theme.TMessages.Start.BlueIcon"
+            android:icon="@mipmap/velora_launcher"
+            android:roundIcon="@mipmap/velora_launcher_round"
+            android:theme="@style/Theme.TMessages.Start.VeloraIcon"
             android:exported="true">
 
             <intent-filter>
@@ -173,7 +173,17 @@
             android:enabled="false"
             android:name="org.telegram.messenger.TelegramIcon"
             android:targetActivity="org.telegram.ui.LaunchActivity"
-            android:exported="false" />
+            android:icon="@mipmap/icon_6_launcher"
+            android:roundIcon="@mipmap/icon_6_launcher_round"
+            android:theme="@style/Theme.TMessages.Start.TelegramIcon"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.MULTIWINDOW_LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+        </activity-alias>
 
         <activity-alias
             android:enabled="false"
@@ -209,9 +219,9 @@
             android:enabled="false"
             android:name="org.telegram.messenger.CosmosIcon"
             android:targetActivity="org.telegram.ui.LaunchActivity"
-            android:icon="@mipmap/icon_cosmos_launcher"
-            android:roundIcon="@mipmap/icon_cosmos_launcher_round"
-            android:theme="@style/Theme.TMessages.Start.CosmosIcon"
+            android:icon="@mipmap/velora_launcher"
+            android:roundIcon="@mipmap/velora_launcher_round"
+            android:theme="@style/Theme.TMessages.Start.VeloraIcon"
             android:exported="true">
 
             <intent-filter>
@@ -243,9 +253,9 @@
             android:enabled="false"
             android:name="org.telegram.messenger.NeonIcon"
             android:targetActivity="org.telegram.ui.LaunchActivity"
-            android:icon="@mipmap/icon_neon_launcher"
-            android:roundIcon="@mipmap/icon_neon_launcher_round"
-            android:theme="@style/Theme.TMessages.Start.NeonIcon"
+            android:icon="@mipmap/velora_launcher"
+            android:roundIcon="@mipmap/velora_launcher_round"
+            android:theme="@style/Theme.TMessages.Start.VeloraIcon"
             android:exported="true">
 
             <intent-filter>
@@ -260,9 +270,9 @@
             android:enabled="false"
             android:name="org.telegram.messenger.SunsetIcon"
             android:targetActivity="org.telegram.ui.LaunchActivity"
-            android:icon="@mipmap/icon_sunset_launcher"
-            android:roundIcon="@mipmap/icon_sunset_launcher_round"
-            android:theme="@style/Theme.TMessages.Start.SunsetIcon"
+            android:icon="@mipmap/velora_launcher"
+            android:roundIcon="@mipmap/velora_launcher_round"
+            android:theme="@style/Theme.TMessages.Start.VeloraIcon"
             android:exported="true">
 
             <intent-filter>
@@ -277,9 +287,9 @@
             android:enabled="false"
             android:name="org.telegram.messenger.EmeraldIcon"
             android:targetActivity="org.telegram.ui.LaunchActivity"
-            android:icon="@mipmap/icon_emerald_launcher"
-            android:roundIcon="@mipmap/icon_emerald_launcher_round"
-            android:theme="@style/Theme.TMessages.Start.EmeraldIcon"
+            android:icon="@mipmap/velora_launcher"
+            android:roundIcon="@mipmap/velora_launcher_round"
+            android:theme="@style/Theme.TMessages.Start.VeloraIcon"
             android:exported="true">
 
             <intent-filter>
@@ -294,9 +304,9 @@
             android:enabled="false"
             android:name="org.telegram.messenger.MidnightIcon"
             android:targetActivity="org.telegram.ui.LaunchActivity"
-            android:icon="@mipmap/icon_midnight_launcher"
-            android:roundIcon="@mipmap/icon_midnight_launcher_round"
-            android:theme="@style/Theme.TMessages.Start.MidnightIcon"
+            android:icon="@mipmap/velora_launcher"
+            android:roundIcon="@mipmap/velora_launcher_round"
+            android:theme="@style/Theme.TMessages.Start.VeloraIcon"
             android:exported="true">
 
             <intent-filter>
@@ -311,9 +321,9 @@
             android:enabled="false"
             android:name="org.telegram.messenger.GoldIcon"
             android:targetActivity="org.telegram.ui.LaunchActivity"
-            android:icon="@mipmap/icon_gold_launcher"
-            android:roundIcon="@mipmap/icon_gold_launcher_round"
-            android:theme="@style/Theme.TMessages.Start.GoldIcon"
+            android:icon="@mipmap/velora_launcher"
+            android:roundIcon="@mipmap/velora_launcher_round"
+            android:theme="@style/Theme.TMessages.Start.VeloraIcon"
             android:exported="true">
 
             <intent-filter>
@@ -328,9 +338,9 @@
             android:enabled="false"
             android:name="org.telegram.messenger.CrimsonIcon"
             android:targetActivity="org.telegram.ui.LaunchActivity"
-            android:icon="@mipmap/icon_crimson_launcher"
-            android:roundIcon="@mipmap/icon_crimson_launcher_round"
-            android:theme="@style/Theme.TMessages.Start.CrimsonIcon"
+            android:icon="@mipmap/velora_launcher"
+            android:roundIcon="@mipmap/velora_launcher_round"
+            android:theme="@style/Theme.TMessages.Start.VeloraIcon"
             android:exported="true">
 
             <intent-filter>
@@ -351,9 +361,9 @@
             android:enabled="false"
             android:name="org.telegram.messenger.MatrixIcon"
             android:targetActivity="org.telegram.ui.LaunchActivity"
-            android:icon="@mipmap/icon_matrix_launcher"
-            android:roundIcon="@mipmap/icon_matrix_launcher_round"
-            android:theme="@style/Theme.TMessages.Start.MatrixIcon"
+            android:icon="@mipmap/velora_launcher"
+            android:roundIcon="@mipmap/velora_launcher_round"
+            android:theme="@style/Theme.TMessages.Start.VeloraIcon"
             android:exported="true">
 
             <intent-filter>
@@ -531,7 +541,7 @@
 <!--            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|uiMode"-->
 <!--            android:hardwareAccelerated="true"-->
 <!--            android:windowSoftInputMode="adjustPan">-->
-<!--            <intent-filter android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">-->
+<!--            <intent-filter android:icon="@mipmap/velora_launcher" android:roundIcon="@mipmap/velora_launcher_round">-->
 <!--                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/>-->
 <!--            </intent-filter>-->
 <!--        </activity>-->

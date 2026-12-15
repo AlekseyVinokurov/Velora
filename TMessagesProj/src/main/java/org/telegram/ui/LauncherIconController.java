@@ -80,7 +80,7 @@ public class LauncherIconController {
         List<ComponentName> components = launcherComponents(ctx);
         List<LauncherIcon> result = new ArrayList<>();
         for (LauncherIcon icon : LauncherIcon.values()) {
-            if (components.contains(icon.getComponentName(ctx))) result.add(icon);
+            if (!isRetiredIcon(icon) && components.contains(icon.getComponentName(ctx))) result.add(icon);
         }
         return result;
     }
@@ -122,18 +122,20 @@ public class LauncherIconController {
         List<LauncherIcon> available = getAvailableIcons(ctx);
         String name = preferences(ctx).getString(KEY_ACTIVE_ICON, null);
         if (name != null) {
-            for (LauncherIcon icon : available) {
-                if (icon.name().equalsIgnoreCase(name) || icon.key.equalsIgnoreCase(name)
-                        || icon == LauncherIcon.DEFAULT && "DefaultIcon".equalsIgnoreCase(name)) {
-                    return sCachedActiveIcon = icon;
+            for (LauncherIcon icon : LauncherIcon.values()) {
+                if (icon.name().equalsIgnoreCase(name) || icon.key.equalsIgnoreCase(name)) {
+                    if (isRetiredIcon(icon)) return sCachedActiveIcon = LauncherIcon.VELORA;
+                    if (available.contains(icon)) return sCachedActiveIcon = icon;
                 }
             }
+            if ("DefaultIcon".equalsIgnoreCase(name) || "LavenderIcon".equalsIgnoreCase(name)
+                    || "LAVENDER".equalsIgnoreCase(name) || "SolarIcon".equalsIgnoreCase(name)
+                    || "SOLAR".equalsIgnoreCase(name)) return sCachedActiveIcon = LauncherIcon.VELORA;
         }
         // Older versions sometimes recorded only PackageManager state. Preserve an
-        // explicitly enabled alternate alias; the old automatically enabled BlueIcon
-        // without a saved preference is not an explicit user choice.
+        // explicitly enabled retained alias. Retired SoundGram aliases migrate to Velora.
         for (LauncherIcon icon : available) {
-            if (icon != LauncherIcon.VELORA && icon != LauncherIcon.DEFAULT
+            if (icon != LauncherIcon.VELORA
                     && ctx.getPackageManager().getComponentEnabledSetting(icon.getComponentName(ctx))
                     == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
                 return sCachedActiveIcon = icon;
@@ -190,6 +192,7 @@ public class LauncherIconController {
         switch (icon) {
             case VELORA:
                 return R.mipmap.velora_launcher;
+            case TELEGRAM:
             case VINTAGE:
                 return R.mipmap.icon_6_launcher;
             case AQUA:
@@ -200,27 +203,10 @@ public class LauncherIconController {
                 return R.mipmap.icon_5_launcher;
             case NOX:
                 return R.mipmap.icon_2_launcher;
-            case COSMOS:
-                return R.mipmap.icon_cosmos_launcher;
             case ANIME:
                 return R.mipmap.icon_anime_launcher;
-            case MATRIX:
-                return R.mipmap.icon_matrix_launcher;
-            case NEON:
-                return R.mipmap.icon_neon_launcher;
-            case SUNSET:
-                return R.mipmap.icon_sunset_launcher;
-            case EMERALD:
-                return R.mipmap.icon_emerald_launcher;
-            case MIDNIGHT:
-                return R.mipmap.icon_midnight_launcher;
-            case GOLD:
-                return R.mipmap.icon_gold_launcher;
-            case CRIMSON:
-                return R.mipmap.icon_crimson_launcher;
-            case DEFAULT:
             default:
-                return R.mipmap.ic_launcher;
+                return R.mipmap.velora_launcher;
         }
     }
 
@@ -249,6 +235,7 @@ public class LauncherIconController {
 
     public static synchronized boolean setIcon(LauncherIcon icon) {
         Context ctx = ApplicationLoader.applicationContext;
+        if (!getAvailableIcons(ctx).contains(icon)) return false;
         LauncherIcon previous = getActiveIcon();
         if (!applyLauncherIcon(ctx, icon)) {
             applyLauncherIcon(ctx, previous);
@@ -320,11 +307,13 @@ public class LauncherIconController {
     public static int getActiveStartThemeRes() {
         LauncherIcon icon = getActiveIcon();
         if (icon == null) {
-            return R.style.Theme_TMessages_Start_BlueIcon;
+            return R.style.Theme_TMessages_Start_VeloraIcon;
         }
         switch (icon) {
             case VELORA:
                 return R.style.Theme_TMessages_Start_VeloraIcon;
+            case TELEGRAM:
+                return R.style.Theme_TMessages_Start_TelegramIcon;
             case VINTAGE:
                 return R.style.Theme_TMessages_Start_VintageIcon;
             case AQUA:
@@ -335,27 +324,10 @@ public class LauncherIconController {
                 return R.style.Theme_TMessages_Start_TurboIcon;
             case NOX:
                 return R.style.Theme_TMessages_Start_NoxIcon;
-            case COSMOS:
-                return R.style.Theme_TMessages_Start_CosmosIcon;
             case ANIME:
                 return R.style.Theme_TMessages_Start_AnimeIcon;
-            case MATRIX:
-                return R.style.Theme_TMessages_Start_MatrixIcon;
-            case NEON:
-                return R.style.Theme_TMessages_Start_NeonIcon;
-            case SUNSET:
-                return R.style.Theme_TMessages_Start_SunsetIcon;
-            case EMERALD:
-                return R.style.Theme_TMessages_Start_EmeraldIcon;
-            case MIDNIGHT:
-                return R.style.Theme_TMessages_Start_MidnightIcon;
-            case GOLD:
-                return R.style.Theme_TMessages_Start_GoldIcon;
-            case CRIMSON:
-                return R.style.Theme_TMessages_Start_CrimsonIcon;
-            case DEFAULT:
             default:
-                return R.style.Theme_TMessages_Start_BlueIcon;
+                return R.style.Theme_TMessages_Start_VeloraIcon;
         }
     }
 
@@ -406,18 +378,36 @@ public class LauncherIconController {
         });
     }
 
+    private static boolean isRetiredIcon(LauncherIcon icon) {
+        switch (icon) {
+            case DEFAULT:
+            case COSMOS:
+            case MATRIX:
+            case NEON:
+            case SUNSET:
+            case EMERALD:
+            case MIDNIGHT:
+            case GOLD:
+            case CRIMSON:
+                return true;
+            default:
+                return false;
+        }
+    }
+
     public enum LauncherIcon {
         VELORA("VeloraIcon", R.drawable.velora_icon_background, R.drawable.velora_icon_foreground, R.string.VeloraAppIcon),
-        DEFAULT("BlueIcon", R.mipmap.ic_launcher_background, R.mipmap.ic_launcher_foreground, R.string.VeloraClassicIcon),
+        DEFAULT("BlueIcon", R.drawable.velora_icon_background, R.drawable.velora_icon_foreground, R.string.VeloraClassicIcon),
+        TELEGRAM("TelegramIcon", R.drawable.icon_6_background_sa, R.mipmap.icon_6_foreground, R.string.AppIconTelegramOriginal),
         ANIME("AnimeIcon", R.mipmap.icon_anime_background, R.mipmap.icon_anime_foreground, R.string.AppIconAnime),
-        COSMOS("CosmosIcon", R.mipmap.icon_cosmos_background, R.mipmap.icon_cosmos_foreground, R.string.AppIconCosmos),
-        MATRIX("MatrixIcon", R.mipmap.icon_matrix_background, R.mipmap.icon_matrix_foreground, R.string.AppIconMatrix),
-        NEON("NeonIcon", R.mipmap.icon_neon_background, R.mipmap.icon_neon_foreground, R.string.AppIconCyberNeon),
-        SUNSET("SunsetIcon", R.mipmap.icon_sunset_background, R.mipmap.icon_sunset_foreground, R.string.AppIconSunset),
-        EMERALD("EmeraldIcon", R.mipmap.icon_emerald_background, R.mipmap.icon_emerald_foreground, R.string.AppIconEmerald),
-        MIDNIGHT("MidnightIcon", R.mipmap.icon_midnight_background, R.mipmap.icon_midnight_foreground, R.string.AppIconMidnight),
-        GOLD("GoldIcon", R.mipmap.icon_gold_background, R.mipmap.icon_gold_foreground, R.string.AppIconGold),
-        CRIMSON("CrimsonIcon", R.mipmap.icon_crimson_background, R.mipmap.icon_crimson_foreground, R.string.AppIconCrimson),
+        COSMOS("CosmosIcon", R.drawable.velora_icon_background, R.drawable.velora_icon_foreground, R.string.AppIconCosmos),
+        MATRIX("MatrixIcon", R.drawable.velora_icon_background, R.drawable.velora_icon_foreground, R.string.AppIconMatrix),
+        NEON("NeonIcon", R.drawable.velora_icon_background, R.drawable.velora_icon_foreground, R.string.AppIconCyberNeon),
+        SUNSET("SunsetIcon", R.drawable.velora_icon_background, R.drawable.velora_icon_foreground, R.string.AppIconSunset),
+        EMERALD("EmeraldIcon", R.drawable.velora_icon_background, R.drawable.velora_icon_foreground, R.string.AppIconEmerald),
+        MIDNIGHT("MidnightIcon", R.drawable.velora_icon_background, R.drawable.velora_icon_foreground, R.string.AppIconMidnight),
+        GOLD("GoldIcon", R.drawable.velora_icon_background, R.drawable.velora_icon_foreground, R.string.AppIconGold),
+        CRIMSON("CrimsonIcon", R.drawable.velora_icon_background, R.drawable.velora_icon_foreground, R.string.AppIconCrimson),
         VINTAGE("VintageIcon", R.drawable.icon_6_background_sa, R.mipmap.icon_6_foreground_sa, R.string.AppIconVintage),
         AQUA("AquaIcon", R.drawable.icon_4_background_sa, R.mipmap.icon_4_foreground_sa, R.string.AppIconAqua),
         PREMIUM("PremiumIcon", R.drawable.icon_3_background_sa, R.mipmap.icon_3_foreground_sa, R.string.AppIconPremium),

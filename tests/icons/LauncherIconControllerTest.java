@@ -127,7 +127,7 @@ public class LauncherIconControllerTest {
             Ctx ctx = fresh(sdk);
             LauncherIconController.tryFixLauncherIconIfNeeded(); selected(ctx, LauncherIcon.VELORA);
             check(LauncherIconController.getNotificationIcon() == R.drawable.velora_notification, "fresh notification default");
-            for (LauncherIcon icon : LauncherIcon.values()) {
+            for (LauncherIcon icon : LauncherIconController.getAvailableIcons(ctx)) {
                 check(LauncherIconController.setIcon(icon), "switch succeeds: " + icon);
                 selected(ctx, icon);
                 clearCache(); LauncherIconController.tryFixLauncherIconIfNeeded(); selected(ctx, icon);
@@ -142,19 +142,52 @@ public class LauncherIconControllerTest {
             check(sdk >= 33 ? ctx.pm.batches > 0 && ctx.pm.singles == 0 : ctx.pm.singles > 0 && ctx.pm.batches == 0, "correct API path");
         }
         // Upgrade with explicit preference while the new alias is manifest-enabled.
-        for (LauncherIcon icon : LauncherIcon.values()) {
+        for (LauncherIcon icon : LauncherIconController.getAvailableIcons(fresh(37))) {
             Ctx ctx = fresh(37); ctx.prefs.values.put("active_icon", icon.name());
             ctx.pm.states.put(icon.getComponentName(ctx), 1);
             LauncherIconController.tryFixLauncherIconIfNeeded(); selected(ctx, icon);
         }
         for (String name : new String[]{"DEFAULT", "BlueIcon", "DefaultIcon"}) {
             Ctx ctx = fresh(37); ctx.prefs.values.put("active_icon", name);
-            LauncherIconController.tryFixLauncherIconIfNeeded(); selected(ctx, LauncherIcon.DEFAULT);
+            LauncherIconController.tryFixLauncherIconIfNeeded(); selected(ctx, LauncherIcon.VELORA);
+        }
+        // Every removed enum/key migrates with or without a saved preference.
+        for (int sdk : new int[]{24, 32, 33, 37}) {
+            for (LauncherIcon retired : new LauncherIcon[]{LauncherIcon.DEFAULT, LauncherIcon.COSMOS,
+                    LauncherIcon.MATRIX, LauncherIcon.NEON, LauncherIcon.SUNSET, LauncherIcon.EMERALD,
+                    LauncherIcon.MIDNIGHT, LauncherIcon.GOLD, LauncherIcon.CRIMSON}) {
+                for (String saved : new String[]{null, retired.name(), retired.key}) {
+                    Ctx ctx = fresh(sdk);
+                    ctx.pm.states.put(LauncherIcon.VELORA.getComponentName(ctx), 2);
+                    ctx.pm.states.put(retired.getComponentName(ctx), 1);
+                    if (saved != null) ctx.prefs.values.put("active_icon", saved);
+                    check(!LauncherIconController.getAvailableIcons(ctx).contains(retired), "retired option hidden");
+                    check(!LauncherIconController.setIcon(retired), "retired option cannot be selected");
+                    LauncherIconController.tryFixLauncherIconIfNeeded(); selected(ctx, LauncherIcon.VELORA);
+                    clearCache(); LauncherIconController.tryFixLauncherIconIfNeeded(); selected(ctx, LauncherIcon.VELORA);
+                }
+            }
+            for (String saved : new String[]{"LavenderIcon", "LAVENDER", "SolarIcon", "SOLAR", "DefaultIcon"}) {
+                Ctx ctx = fresh(sdk); ctx.prefs.values.put("active_icon", saved);
+                LauncherIconController.tryFixLauncherIconIfNeeded(); selected(ctx, LauncherIcon.VELORA);
+            }
         }
         Ctx ctx = fresh(37); ctx.pm.states.put(LauncherIcon.ANIME.getComponentName(ctx), 1);
         LauncherIconController.tryFixLauncherIconIfNeeded(); selected(ctx, LauncherIcon.ANIME);
         ctx = fresh(37); ctx.pm.states.put(LauncherIcon.DEFAULT.getComponentName(ctx), 1);
         LauncherIconController.tryFixLauncherIconIfNeeded(); selected(ctx, LauncherIcon.VELORA);
+        for (int sdk : new int[]{24, 37}) {
+            ctx = fresh(sdk);
+            ctx.prefs.values.put("active_icon", "COSMOS");
+            ctx.pm.states.put(LauncherIcon.VELORA.getComponentName(ctx), 2);
+            ctx.pm.states.put(LauncherIcon.COSMOS.getComponentName(ctx), 1);
+            if (sdk >= 33) ctx.pm.failBatch = true;
+            else ctx.pm.failOnce = LauncherIcon.COSMOS.getComponentName(ctx);
+            LauncherIconController.tryFixLauncherIconIfNeeded();
+            check(ctx.pm.count() >= 1, "migration failure retains a launchable Velora component");
+            check(ctx.prefs.getString("active_icon", "").equals("COSMOS"), "failed migration does not commit preference");
+            clearCache(); LauncherIconController.tryFixLauncherIconIfNeeded(); selected(ctx, LauncherIcon.VELORA);
+        }
         // No alias is enabled: startup repair must recover.
         ctx = fresh(37); for (ComponentName c : ctx.pm.activities.keySet()) ctx.pm.states.put(c, 2);
         LauncherIconController.tryFixLauncherIconIfNeeded(); selected(ctx, LauncherIcon.VELORA);

@@ -372,4 +372,9 @@
     <string name="LlmProviderOpenRouterModel">openrouter/free</string>
     <string name="LlmProviderVercelAIGatewayModel">google/gemma-4-31b-it</string>
     <string name="StyleMaterialDesign3">Material Design 3</string>
+    <string name="AppIconVintage">Винтаж</string>
+    <string name="AppIconAqua">Аква</string>
+    <string name="AppIconPremium">Премиум</string>
+    <string name="AppIconTurbo">Турбо</string>
+    <string name="AppIconNox">Нокс</string>
 </resources>

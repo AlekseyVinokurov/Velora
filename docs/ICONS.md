@@ -1,11 +1,17 @@
 # Иконки Velora V Fusion
 
-Выбор находится в **Настройки → Настройки чатов → Иконка приложения**
-(существующий экран оформления). V Fusion показана первой, «Классическая»
-возвращает прежнюю BlueIcon. Сохранены Anime, Cosmos, Matrix, Neon, Sunset,
-Emerald, Midnight, Gold и Crimson. В standalone дополнительно доступны
-существующие Vintage, Aqua, Premium, Turbo и Nox. Варианты, у которых в данной
-сборке нет launcher-alias, не показываются.
+Выбор находится в **Настройки → Настройки чатов → Иконка приложения**.
+V Fusion показана первой. «Original» использует сохранённый самолёт Telegram.
+Сохранён Anime (Suno): его происхождение не подтверждено как SoundGram/NekoGram.
+В standalone сохранены Vintage, Aqua, Premium, Turbo и Nox.
+Варианты, у которых в данной сборке нет launcher-alias, не показываются.
+
+D01 удаляет подтверждённую графику SoundGram: старую Classic (BlueIcon), Cosmos,
+Matrix, Neon, Sunset, Emerald, Midnight, Gold, Crimson и неиспользуемый Lavender.
+Старые component names и enum identifiers сохранены для совместимости.
+Их aliases используют V Fusion, но эти варианты больше не предлагаются в UI.
+Оригинальные ресурсы Telegram `icon_2`–`icon_6`, `ic_launcher_dr`, стандартные
+interface/navigation icons, notification plane и `player` сохранены без изменений.
 
 В строке **Иконка уведомлений** независимо выбираются Velora и «Классическая».
 Общие уведомления, сообщения и уведомления музыкального плеера используют
@@ -43,24 +49,27 @@ monochrome. Подложка заполняет весь adaptive layer, без 
 # В отдельном Python-окружении с Pillow и CairoSVG:
 python3 scripts/generate-velora-icons.py
 # Проверки без внешних Python-зависимостей, Android SDK и Gradle:
+python3 tests/icons/check_branding.py
 python3 tests/icons/check_resources.py
 python3 tests/icons/run.py
 ```
 
-Вторая проверка компилирует **только controller и тестовые заглушки** обычным
+JVM-проверка `run.py` компилирует **только controller и тестовые заглушки** обычным
 host `javac`, а затем выполняет production-логику на JVM. Это не Android-сборка
-и не доказательство поведения PackageManager на телефоне. Обе проверки также
-включены в существующий GitHub Actions перед Android toolchain/build.
+и не доказательство поведения PackageManager на телефоне. Существующие
+`check_resources.py` и `run.py` включены в GitHub Actions перед Android
+toolchain/build. Новая проверка D01 запускается отдельно.
 
 ## Переключение и миграция
 
 Новые установки получают Velora launcher и Velora smallIcon. Существующее
-`launcher_icon_pref/active_icon` продолжает использоваться: сохранённые имена
-и ключи aliases распознаются, включая DEFAULT/BlueIcon/DefaultIcon. Если старый
-альтернативный alias был явно включён через PackageManager, но preference
-отсутствует, он сохраняется. Автоматически включённая прежней версией BlueIcon
-без сохранённого выбора переходит на Velora. Новой notification-настройки ранее
-не было; её значение по умолчанию — Velora.
+`launcher_icon_pref/active_icon` продолжает использоваться. Удалённые варианты
+распознаются по enum name и alias key, включая DEFAULT/BlueIcon/DefaultIcon,
+Lavender/LavenderIcon и Solar/SolarIcon, и переходят на V Fusion.
+При отсутствии preference явно включённые сохранённые варианты сохраняются;
+удалённые переходят на Velora. Старые aliases до обработки broadcast уже
+содержат Velora artwork, поэтому обновление не оставляет ссылок на удалённые
+ресурсы. Для notification-настройки сохранены независимые Velora/Classic.
 
 На Android 13+ применяется атомарный
 [PackageManager.setComponentEnabledSettings](https://developer.android.com/reference/android/content/pm/PackageManager#setComponentEnabledSettings(java.util.List)).
@@ -95,9 +104,9 @@ Credits, лицензии, applicationId, API-параметры, подпись
 - Чистая установка: одна V Fusion, корректные круглые края, V/Play/полосы целиком
   видны. Проверить также системные тематические иконки со светлыми/тёмными обоями.
 - Обновление поверх прежнего APK с тем же ключом: проверить явно выбранные
-  Classic и альтернативную иконку, затем обновление без сохранённого выбора.
+  старую Classic, каждый удалённый вариант и сохранённую альтернативную иконку, затем обновление без сохранённого выбора.
   После завершения broadcast и перезапуска должна оставаться одна иконка.
-- Переключить V Fusion → Classic → альтернативная → V Fusion; после каждого
+- Переключить V Fusion → Original (Telegram) → Anime → V Fusion; после каждого
   шага запустить приложение, проверить список приложений и рабочий стол,
   перезапуск процесса и телефона, сохранение аккаунтов и настроек.
 - Сменить notification-оформление отдельно от launcher: получить личное/групповое
