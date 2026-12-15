@@ -49,8 +49,7 @@ import org.telegram.tgnet.TLRPC;
 import java.io.File;
 
 /**
- * SoundGram Music Tab Settings in Material Design 3 (MD3).
- * Style customization sliders/colors have been removed in favor of consistent MD3 surfaces.
+ * Music appearance, audio and library settings using Telegram components.
  */
 public class SoundGramStyleSettingsFragment extends BaseFragment {
 
@@ -130,11 +129,11 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
     }
 
     public static int resolvedBgColor(String keyColor) {
-        return Theme.getColor(Theme.key_dialogBackground);
+        return SoundGramDesignTokens.themeColor(Theme.key_dialogBackground);
     }
 
     public static int resolvedStrokeColor(String keyColor) {
-        return Theme.getColor(Theme.key_featuredStickers_addButton);
+        return SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton);
     }
 
     private TextView tracksCountView;
@@ -159,7 +158,7 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
             option.setId(View.generateViewId());
             option.setTag(mode);
             option.setText(getString(labels[mode.ordinal()]));
-            option.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            SoundGramDesignTokens.text(option, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
             option.setChecked(MusicAudioQuality.mode() == mode);
             group.addView(option);
         }
@@ -171,11 +170,11 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         TextView description = new TextView(context);
         description.setText(getString(R.string.sg_music_quality_hint));
         description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-        description.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        SoundGramDesignTokens.text(description, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
         column.addView(description);
         TextView cleanup = new TextView(context);
         cleanup.setText(getString(R.string.sg_music_cache_clear));
-        cleanup.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+        SoundGramDesignTokens.text(cleanup, () -> SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton));
         cleanup.setPadding(0, AndroidUtilities.dp(16), 0, AndroidUtilities.dp(8));
         cleanup.setOnClickListener(view -> {
             cleanup.setEnabled(false);
@@ -205,7 +204,7 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         column.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(12), AndroidUtilities.dp(16), AndroidUtilities.dp(12));
         Switch enabled = new Switch(context);
         enabled.setText(getString(R.string.sg_music_diagnostics_enabled));
-        enabled.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        SoundGramDesignTokens.text(enabled, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
         enabled.setChecked(soundgram.music.MusicDiagnostics.enabled());
         enabled.setOnCheckedChangeListener((button, checked) -> {
             context.getSharedPreferences(SoundGramConfig.KEY, Context.MODE_PRIVATE).edit()
@@ -218,11 +217,11 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         column.addView(enabled);
         TextView hint = new TextView(context);
         hint.setText(getString(R.string.sg_music_diagnostics_hint));
-        hint.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        SoundGramDesignTokens.text(hint, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
         column.addView(hint);
         TextView export = new TextView(context);
         export.setText(getString(R.string.sg_music_diagnostics_export));
-        export.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+        SoundGramDesignTokens.text(export, () -> SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton));
         export.setPadding(0, AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16));
         export.setOnClickListener(view -> {
             android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
@@ -235,7 +234,7 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         column.addView(export);
         TextView clear = new TextView(context);
         clear.setText(getString(R.string.sg_music_diagnostics_clear));
-        clear.setTextColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+        SoundGramDesignTokens.text(clear, () -> SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton));
         clear.setPadding(0, AndroidUtilities.dp(8), 0, AndroidUtilities.dp(16));
         clear.setOnClickListener(view -> soundgram.music.MusicDiagnostics.clear(success -> diagnosticResult(context, success)));
         column.addView(clear);
@@ -273,7 +272,7 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setTitle("Настройки музыки");
         actionBar.setOccupyStatusBar(true);
-        actionBar.setBackgroundColor(Theme.getColor(Theme.key_actionBarDefault));
+        SoundGramDesignTokens.background(actionBar, () -> new android.graphics.drawable.ColorDrawable(SoundGramDesignTokens.themeColor(Theme.key_actionBarDefault)));
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
@@ -296,13 +295,16 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         ScrollView scrollView = new ScrollView(context);
         scrollView.setFillViewport(true);
         scrollView.setVerticalScrollBarEnabled(false);
-        scrollView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        SoundGramDesignTokens.background(scrollView, () -> new android.graphics.drawable.ColorDrawable(SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundGray)));
 
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(32));
 
-        int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+        int accent = SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton);
+
+        content.addView(new MusicAppearanceView(context, this), LayoutHelper.createLinear(
+                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, SoundGramDesignTokens.SPACE_XL));
 
         // 1. Stats MD3 Elevated Card
         content.addView(createSectionHeader(context, "ВАША СТАТИСТИКА"));
@@ -344,7 +346,7 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         bindTitle.setText("Канал для музыки");
         bindTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         bindTitle.setTypeface(AndroidUtilities.bold());
-        bindTitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        SoundGramDesignTokens.text(bindTitle, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
         bindTextCol.addView(bindTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         TextView bindSub = new TextView(context);
@@ -362,7 +364,7 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
             bindSub.setText("Канал не привязан");
         }
         bindSub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-        bindSub.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        SoundGramDesignTokens.text(bindSub, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
         bindTextCol.addView(bindSub, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
         bindRow.addView(bindTextCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 12, 0));
 
@@ -401,13 +403,13 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         pubTitle.setText(getString(R.string.sg_public_library_title));
         pubTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         pubTitle.setTypeface(AndroidUtilities.bold());
-        pubTitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        SoundGramDesignTokens.text(pubTitle, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
         pubTextCol.addView(pubTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         TextView pubSub = new TextView(context);
         pubSub.setText(getString(R.string.sg_public_library_subtitle));
         pubSub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-        pubSub.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        SoundGramDesignTokens.text(pubSub, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
         pubTextCol.addView(pubSub, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
         pubRow.addView(pubTextCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 12, 0));
 
@@ -504,14 +506,14 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         cfTitle.setText("Кроссфейд треков");
         cfTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         cfTitle.setTypeface(AndroidUtilities.bold());
-        cfTitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        SoundGramDesignTokens.text(cfTitle, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
         cfCol.addView(cfTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         int currentCfSec = SoundGramConfig.crossfadeDurationSec;
         TextView cfSub = new TextView(context);
         cfSub.setText(currentCfSec == 0 ? "Выключен" : ("Плавный переход: " + currentCfSec + " сек."));
         cfSub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-        cfSub.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        SoundGramDesignTokens.text(cfSub, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
         cfCol.addView(cfSub, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 10));
 
         SeekBar cfSeek = new SeekBar(context);
@@ -544,13 +546,13 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         raysTitle.setText(getString(R.string.sg_sphere_rays_title));
         raysTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         raysTitle.setTypeface(AndroidUtilities.bold());
-        raysTitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        SoundGramDesignTokens.text(raysTitle, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
         waveCol.addView(raysTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         TextView raysSub = new TextView(context);
         raysSub.setText(getString(R.string.sg_sphere_rays_subtitle));
         raysSub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-        raysSub.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        SoundGramDesignTokens.text(raysSub, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
         waveCol.addView(raysSub, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 10));
 
         SeekBar raysSeek = new SeekBar(context);
@@ -573,14 +575,14 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         sizeTitle.setText(getString(R.string.sg_sphere_size_title));
         sizeTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         sizeTitle.setTypeface(AndroidUtilities.bold());
-        sizeTitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        SoundGramDesignTokens.text(sizeTitle, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
         waveCol.addView(sizeTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         int initialSize = prefs().getInt(KEY_WAVE_SPHERE_SIZE, 100);
         TextView sizeSub = new TextView(context);
         sizeSub.setText(String.format(getString(R.string.sg_sphere_size_subtitle), initialSize));
         sizeSub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-        sizeSub.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        SoundGramDesignTokens.text(sizeSub, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
         waveCol.addView(sizeSub, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 10));
 
         SeekBar sizeSeek = new SeekBar(context);
@@ -618,13 +620,13 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         eqTitle.setText("DSP Эквалайзер и эффекты");
         eqTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         eqTitle.setTypeface(AndroidUtilities.bold());
-        eqTitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        SoundGramDesignTokens.text(eqTitle, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
         eqTextCol.addView(eqTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         TextView eqSub = new TextView(context);
         eqSub.setText("10-полосный эквалайзер, усиление басов, реверберация, пресеты");
         eqSub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-        eqSub.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        SoundGramDesignTokens.text(eqSub, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
         eqTextCol.addView(eqSub, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
         eqRow.addView(eqTextCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 12, 0));
 
@@ -650,13 +652,13 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         importTitle.setText("Импорт треков");
         importTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         importTitle.setTypeface(AndroidUtilities.bold());
-        importTitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        SoundGramDesignTokens.text(importTitle, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
         importTextCol.addView(importTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         TextView importSub = new TextView(context);
         importSub.setText("Spotify, VK, Яндекс Музыка, YouTube, текстовые списки");
         importSub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-        importSub.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        SoundGramDesignTokens.text(importSub, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
         importTextCol.addView(importSub, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
         importRow.addView(importTextCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 12, 0));
 
@@ -681,17 +683,17 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         cacheTitle.setText("Кэш аудиозаписей");
         cacheTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         cacheTitle.setTypeface(AndroidUtilities.bold());
-        cacheTitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        SoundGramDesignTokens.text(cacheTitle, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
         cacheTextCol.addView(cacheTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         TextView cacheSub = new TextView(context);
         cacheSub.setText("Локальные аудиофайлы и кэш обложек");
         cacheSub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-        cacheSub.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        SoundGramDesignTokens.text(cacheSub, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
         cacheTextCol.addView(cacheSub, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
         cacheRow.addView(cacheTextCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 12, 0));
 
-        TextView cacheBtn = createMd3Button(context, "Очистить", Theme.getColor(Theme.key_text_RedRegular), () -> {
+        TextView cacheBtn = createMd3Button(context, "Очистить", SoundGramDesignTokens.themeColor(Theme.key_text_RedRegular), () -> {
             try {
                 File cacheDir = ApplicationLoader.applicationContext.getCacheDir();
                 if (cacheDir != null) {
@@ -742,7 +744,7 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         tv.setText(title);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         tv.setTypeface(AndroidUtilities.bold());
-        tv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
+        SoundGramDesignTokens.text(tv, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlueHeader));
         tv.setPadding(AndroidUtilities.dp(6), 0, 0, AndroidUtilities.dp(8));
         return tv;
     }
@@ -750,9 +752,9 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
     private FrameLayout createMd3Card(Context context) {
         FrameLayout card = new FrameLayout(context);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        bg.setColor(SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhite));
         bg.setCornerRadius(AndroidUtilities.dp(20));
-        card.setBackground(bg);
+        SoundGramDesignTokens.background(card, () -> { bg.setColor(SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhite)); return bg; });
         if (Build.VERSION.SDK_INT >= 21) {
             card.setElevation(AndroidUtilities.dp(2));
         }
@@ -764,13 +766,13 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         btn.setText(text);
         btn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
         btn.setTypeface(AndroidUtilities.bold());
-        btn.setTextColor(Color.WHITE);
+        SoundGramDesignTokens.text(btn, SoundGramDesignTokens.TextRole.ON_ACCENT);
         btn.setGravity(Gravity.CENTER);
         btn.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(8), AndroidUtilities.dp(16), AndroidUtilities.dp(8));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(color);
+        bg.setColor(SoundGramDesignTokens.COLOR_ACCENT);
         bg.setCornerRadius(AndroidUtilities.dp(16));
-        btn.setBackground(bg);
+        SoundGramDesignTokens.background(btn, SoundGramDesignTokens::makePlayButtonDrawable);
         btn.setOnClickListener(v -> {
             if (onClick != null) onClick.run();
         });
@@ -784,7 +786,7 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         pill.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12));
 
         GradientDrawable bg = new GradientDrawable();
-        int surfaceColor = Theme.getColor(Theme.key_windowBackgroundGray);
+        int surfaceColor = SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundGray);
         bg.setColor(surfaceColor);
         bg.setCornerRadius(AndroidUtilities.dp(16));
         pill.setBackground(bg);
@@ -799,14 +801,14 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         valTv.setText(value);
         valTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
         valTv.setTypeface(AndroidUtilities.bold());
-        valTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        SoundGramDesignTokens.text(valTv, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
         valTv.setGravity(Gravity.CENTER);
         pill.addView(valTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 2));
 
         TextView lblTv = new TextView(ctx);
         lblTv.setText(label);
         lblTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
-        lblTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        SoundGramDesignTokens.text(lblTv, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
         lblTv.setGravity(Gravity.CENTER);
         pill.addView(lblTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
@@ -823,10 +825,10 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         container.setOrientation(LinearLayout.VERTICAL);
         container.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(16), AndroidUtilities.dp(20), AndroidUtilities.dp(20));
 
-        int dialogBg = Theme.getColor(Theme.key_dialogBackground);
-        int textColor = Theme.getColor(Theme.key_dialogTextBlack);
-        int grayColor = Theme.getColor(Theme.key_dialogTextGray);
-        int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+        int dialogBg = SoundGramDesignTokens.themeColor(Theme.key_dialogBackground);
+        int textColor = SoundGramDesignTokens.themeColor(Theme.key_dialogTextBlack);
+        int grayColor = SoundGramDesignTokens.themeColor(Theme.key_dialogTextGray);
+        int accent = SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton);
 
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(dialogBg);
@@ -852,7 +854,7 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
 
         EditText inputEt = new EditText(activityCtx);
         inputEt.setHint("https://music.youtube.com/playlist?list=...\nhttps://open.spotify.com/playlist/...\nили:\nLinkin Park - Numb\nQueen - Bohemian Rhapsody");
-        inputEt.setHintTextColor(Theme.getColor(Theme.key_chat_messagePanelHint));
+        inputEt.setHintTextColor(SoundGramDesignTokens.themeColor(Theme.key_chat_messagePanelHint));
         inputEt.setTextColor(textColor);
         inputEt.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         inputEt.setMinLines(3);
@@ -861,10 +863,10 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         inputEt.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12));
 
         GradientDrawable etBg = new GradientDrawable();
-        etBg.setColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        etBg.setColor(SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundGray));
         etBg.setCornerRadius(AndroidUtilities.dp(16));
         etBg.setStroke(AndroidUtilities.dp(1), ColorUtils.setAlphaComponent(accent, 40));
-        inputEt.setBackground(etBg);
+        SoundGramDesignTokens.background(inputEt, () -> { etBg.setColor(SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundGray)); return etBg; });
         inputLayout.addView(inputEt, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
 
         LinearLayout actionsRow = new LinearLayout(activityCtx);
@@ -915,7 +917,7 @@ public class SoundGramStyleSettingsFragment extends BaseFragment {
         GradientDrawable actionBg = new GradientDrawable();
         actionBg.setColor(accent);
         actionBg.setCornerRadius(AndroidUtilities.dp(16));
-        actionBtn.setBackground(actionBg);
+        SoundGramDesignTokens.background(actionBtn, () -> { actionBg.setColor(SoundGramDesignTokens.COLOR_ACCENT); return actionBg; });
         container.addView(actionBtn, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         builder.setCustomView(container);

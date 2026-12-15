@@ -74,6 +74,7 @@ public final class MusicHomeView extends FrameLayout {
             states.put(section, new SectionState());
             visible.add(section);
         }
+        SoundGramDesignTokens.background(this, SoundGramDesignTokens::makeBackgroundDrawable);
         list = new RecyclerListView(context);
         list.setLayoutManager(new LinearLayoutManager(context));
         list.setClipToPadding(false);
@@ -193,7 +194,7 @@ public final class MusicHomeView extends FrameLayout {
     private TextView label(int size, boolean muted) {
         TextView view = new TextView(getContext());
         view.setTextSize(size);
-        view.setTextColor(muted ? SoundGramDesignTokens.COLOR_TEXT_MUTED : SoundGramDesignTokens.COLOR_TEXT);
+        SoundGramDesignTokens.text(view, () -> muted ? SoundGramDesignTokens.COLOR_TEXT_MUTED : SoundGramDesignTokens.COLOR_TEXT);
         view.setMaxLines(2);
         view.setEllipsize(TextUtils.TruncateAt.END);
         return view;
@@ -226,11 +227,11 @@ public final class MusicHomeView extends FrameLayout {
             column.setOrientation(LinearLayout.VERTICAL);
             column.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(12), 0, AndroidUtilities.dp(8));
             column.setLayoutParams(new RecyclerView.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-            heading = label(20, false);
+            heading = label(SoundGramDesignTokens.TYPE_SECTION, false);
             heading.setTypeface(AndroidUtilities.bold());
             heading.setMinHeight(AndroidUtilities.dp(32));
             column.addView(heading, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-            status = label(14, true);
+            status = label(SoundGramDesignTokens.TYPE_BODY, true);
             status.setPadding(0, AndroidUtilities.dp(8), AndroidUtilities.dp(20), AndroidUtilities.dp(12));
             column.addView(status, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             rail = new RecyclerListView(getContext());
@@ -239,7 +240,7 @@ public final class MusicHomeView extends FrameLayout {
             rail.setItemAnimator(null);
             rail.setClipToPadding(false);
             rail.setPadding(0, 0, AndroidUtilities.dp(12), 0);
-            column.addView(rail, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 186));
+            column.addView(rail, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, SoundGramDesignTokens.homeCardHeight()));
         }
 
         void bind(MusicHomeRepository.Section section) {
@@ -268,29 +269,36 @@ public final class MusicHomeView extends FrameLayout {
 
     private final class CardHolder extends RecyclerView.ViewHolder {
         final BackupImageView cover;
+        final ColorDrawable placeholder = new ColorDrawable(0);
         final TextView title, subtitle;
 
         CardHolder() {
             super(new LinearLayout(getContext()));
             LinearLayout column = (LinearLayout) itemView;
             column.setOrientation(LinearLayout.VERTICAL);
-            column.setLayoutParams(new RecyclerView.LayoutParams(AndroidUtilities.dp(144), AndroidUtilities.dp(186)));
+            column.setLayoutParams(new RecyclerView.LayoutParams(AndroidUtilities.dp(144), AndroidUtilities.dp(SoundGramDesignTokens.homeCardHeight())));
             column.setPadding(0, AndroidUtilities.dp(6), AndroidUtilities.dp(12), 0);
             cover = new BackupImageView(getContext());
-            cover.setRoundRadius(AndroidUtilities.dp(14));
+            SoundGramDesignTokens.refreshWithTheme(cover, () -> {
+                placeholder.setColor(SoundGramDesignTokens.getSurface3Color());
+                cover.invalidate();
+            });
+            cover.setRoundRadius(AndroidUtilities.dp(SoundGramDesignTokens.RADIUS_ARTWORK));
             column.addView(cover, LayoutHelper.createLinear(120, 120));
-            title = label(14, false);
+            title = label(SoundGramDesignTokens.TYPE_BODY, false);
             title.setSingleLine(true);
-            column.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 24));
-            subtitle = label(12, true);
+            title.setMinHeight(AndroidUtilities.dp(24));
+            column.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            subtitle = label(SoundGramDesignTokens.TYPE_CAPTION, true);
             subtitle.setSingleLine(true);
-            column.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 20));
+            subtitle.setMinHeight(AndroidUtilities.dp(20));
+            column.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
 
         void bind(MusicHomeRepository.Item item, List<MusicHomeRepository.Item> section) {
             title.setText(item.title);
             subtitle.setText(item.artist);
-            cover.setImage(item.cover, "150_150", new ColorDrawable(Theme.getColor(Theme.key_graySection)));
+            cover.setImage(item.cover, "150_150", placeholder);
             itemView.setContentDescription(item.title + (TextUtils.isEmpty(item.artist) ? "" : ", " + item.artist));
             itemView.setOnClickListener(v -> {
                 if (isCurrentAccount()) listener.onItem(item, section);

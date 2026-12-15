@@ -443,4 +443,18 @@
     <string name="sg_home_resolving">Ищем аудиопоток…</string>
     <string name="sg_home_unavailable">Трек сейчас недоступен. Попробуйте другой.</string>
     <string name="sg_home_tune">Настроить волну</string>
+    <string name="sg_appearance_title">Оформление музыки</string>
+    <string name="sg_appearance_hint">Поверхности Aurora следуют светлой или тёмной теме Telegram. Выберите акцент.</string>
+    <string name="sg_appearance_aurora">Аврора</string>
+    <string name="sg_appearance_indigo">Индиго</string>
+    <string name="sg_appearance_amethyst">Аметист</string>
+    <string name="sg_appearance_sapphire">Сапфир</string>
+    <string name="sg_appearance_emerald">Изумруд</string>
+    <string name="sg_appearance_amber">Янтарь</string>
+    <string name="sg_appearance_monochrome">Монохром</string>
+    <string name="sg_appearance_custom">Свой акцент…</string>
+    <string name="sg_appearance_dynamic">Акцент из текущей обложки</string>
+    <string name="sg_appearance_reset">Сбросить оформление</string>
+    <string name="sg_appearance_apply">Применить</string>
+    <string name="sg_appearance_cancel">Отмена</string>
 </resources>

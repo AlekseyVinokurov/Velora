@@ -31,6 +31,7 @@ public class SoundGramStyleManager {
 
     /** Вызывает onStyleChanged() у всех прикреплённых View немедленно */
     public static void dispatchStyleChanged() {
+        MusicAppearance.refresh();
         for (java.util.Map.Entry<View, StyleListener> e : new java.util.ArrayList<>(sListeners.entrySet())) {
             View v = e.getKey(); StyleListener l = e.getValue();
             if (v != null && l != null && v.isAttachedToWindow()) v.post(l::onStyleChanged);
@@ -55,6 +56,9 @@ public class SoundGramStyleManager {
             String keyStrokeColor,
             float  cornerDp) {
 
+        if (SoundGramStyleSettingsFragment.KEY_ALPHA_MINI.equals(keyAlpha)) {
+            return SoundGramDesignTokens.makeMiniPlayerDrawable();
+        }
         SharedPreferences p = ApplicationLoader.applicationContext
                 .getSharedPreferences(SoundGramStyleSettingsFragment.PREFS_NAME, Context.MODE_PRIVATE);
 
@@ -117,8 +121,7 @@ public class SoundGramStyleManager {
                     keySwitch, keyAlpha, keyBgColor, keyStrokeColor, cornerDp));
             if (afterApply != null) afterApply.run();
         };
-        fn.run();
-        addStyleListener(view, fn::run);
+        SoundGramDesignTokens.refreshWithTheme(view, fn);
     }
 
 }

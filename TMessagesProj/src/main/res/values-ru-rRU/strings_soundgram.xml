@@ -370,4 +370,18 @@
     <string name="sg_music_quality_saver">Экономия трафика</string>
     <string name="sg_music_quality_hint">Применяется со следующего трека. Авто учитывает измеренную скорость соединения. Доступные форматы зависят от источника.</string>
     <string name="sg_music_quality_kbps">кбит/с</string>
+    <string name="sg_appearance_title">Оформление музыки</string>
+    <string name="sg_appearance_hint">Поверхности Aurora следуют светлой или тёмной теме Telegram. Выберите акцент.</string>
+    <string name="sg_appearance_aurora">Аврора</string>
+    <string name="sg_appearance_indigo">Индиго</string>
+    <string name="sg_appearance_amethyst">Аметист</string>
+    <string name="sg_appearance_sapphire">Сапфир</string>
+    <string name="sg_appearance_emerald">Изумруд</string>
+    <string name="sg_appearance_amber">Янтарь</string>
+    <string name="sg_appearance_monochrome">Монохром</string>
+    <string name="sg_appearance_custom">Свой акцент…</string>
+    <string name="sg_appearance_dynamic">Акцент из текущей обложки</string>
+    <string name="sg_appearance_reset">Сбросить оформление</string>
+    <string name="sg_appearance_apply">Применить</string>
+    <string name="sg_appearance_cancel">Отмена</string>
 </resources>

@@ -1,37 +1,30 @@
 package soundgram.ui;
 
-import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import androidx.core.graphics.ColorUtils;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 
-/**
- * SoundGram design tokens and aesthetic primitives.
- * Dynamic Telegram theme inheritance with glowing diffusing surfaces and asymmetric shapes.
- * No borders, soft glowing radiance, clean typography.
- */
+/** Semantic Velora music tokens backed by Telegram themes and music appearance preferences. */
 public class SoundGramDesignTokens {
-    // ── Theme Inherited Colors (Updated dynamically from Theme) ────────────────
-    public static int COLOR_BG           = 0xFF111111; // Фон экранов
-    public static int COLOR_SURFACE_1    = 0xFF1B1B1B; // Поля ввода, карточки
-    public static int COLOR_SURFACE_2    = 0xFF1E1E1E; // Мини-плеер
-    public static int COLOR_SURFACE_3    = 0xFF2A2A2A; // Плейсхолдер обложки
-    public static int COLOR_LINE         = 0xFF2E2E2E; // Разделители, 0.5-1 px
-    public static int COLOR_LINE_STRONG  = 0xFF3A3A3A; // Рамки чипов, дальние строки
-    public static int COLOR_TEXT         = 0xFFEEEEEE; // Основной текст
-    public static int COLOR_TEXT_2       = 0xFFBDBDBD; // Вторичный
-    public static int COLOR_TEXT_SECONDARY = COLOR_TEXT_2;
-    public static int COLOR_TEXT_MUTED   = 0xFF8A8A8A; // Моно-подписи
-    public static int COLOR_TEXT_DIM     = 0xFF5C5C5C; // Неактивные строки
-    public static int COLOR_ACCENT       = 0xFFC8F169; // Единственный акцент
-    public static int COLOR_ACCENT_HOVER = 0xFFD8F58A; // Акцент при нажатии
-    public static int COLOR_ON_ACCENT    = 0xFF111111; // Текст на акценте
+    private static final MusicPalette DEFAULT_PALETTE = new MusicPalette(true, 0, 0, MusicPalette.Preset.AURORA.color);
+    public static int COLOR_BG = DEFAULT_PALETTE.background;
+    public static int COLOR_SURFACE_1 = DEFAULT_PALETTE.surface;
+    public static int COLOR_SURFACE_2 = DEFAULT_PALETTE.raised;
+    public static int COLOR_SURFACE_3 = DEFAULT_PALETTE.placeholder;
+    public static int COLOR_LINE = DEFAULT_PALETTE.border;
+    public static int COLOR_LINE_STRONG = DEFAULT_PALETTE.control;
+    public static int COLOR_TEXT = DEFAULT_PALETTE.primary;
+    public static int COLOR_TEXT_2 = DEFAULT_PALETTE.secondary;
+    public static int COLOR_TEXT_SECONDARY = DEFAULT_PALETTE.secondary;
+    public static int COLOR_TEXT_MUTED = DEFAULT_PALETTE.secondary;
+    public static int COLOR_TEXT_DIM = DEFAULT_PALETTE.secondary;
+    public static int COLOR_ACCENT = DEFAULT_PALETTE.accent;
+    public static int COLOR_ACCENT_HOVER = DEFAULT_PALETTE.hover;
+    public static int COLOR_ON_ACCENT = DEFAULT_PALETTE.onAccent;
 
     public static boolean isTooClose(int c1, int c2) {
         if (c1 == c2) return true;
@@ -52,69 +45,122 @@ public class SoundGramDesignTokens {
         return color;
     }
 
+    public static final int SPACE_XS = 4, SPACE_SM = 8, SPACE_MD = 12, SPACE_LG = 16, SPACE_XL = 20, SPACE_XXL = 24;
+    public static final int RADIUS_CONTROL = 8, RADIUS_ARTWORK = 14, RADIUS_CARD = 18, RADIUS_BUTTON = 22;
+    public static final int TYPE_CAPTION = 12, TYPE_BODY = 14, TYPE_SUBTITLE = 16, TYPE_SECTION = 20, TYPE_TITLE = 28;
+    public static final int DURATION_PRESS = 70, DURATION_COLOR = 180, DURATION_NAVIGATION = 200, DURATION_REVEAL = 280;
+    public static final String FONT_BODY = "fonts/rregular.ttf", FONT_EMPHASIS = "fonts/rmedium.ttf";
+
+    public static int miniPlayerHeight() {
+        float scale = org.telegram.messenger.ApplicationLoader.applicationContext.getResources().getConfiguration().fontScale;
+        return Math.max(64, (int) Math.ceil(SPACE_XXL + (TYPE_BODY + TYPE_CAPTION) * scale * 1.3f));
+    }
+
+    public static int homeCardHeight() {
+        float scale = org.telegram.messenger.ApplicationLoader.applicationContext.getResources().getConfiguration().fontScale;
+        return Math.max(186, (int) Math.ceil(134 + Math.max(24, TYPE_BODY * scale * 1.5f)
+                + Math.max(20, TYPE_CAPTION * scale * 1.5f)));
+    }
+
+    public static int COLOR_SELECTION = DEFAULT_PALETTE.selection;
+    public static int COLOR_CONTROL = DEFAULT_PALETTE.control;
+    public static int COLOR_GRADIENT = DEFAULT_PALETTE.gradient;
+    public static int COLOR_ACCENT_TEXT = DEFAULT_PALETTE.accentText;
+
+    private static MusicPalette appliedPalette;
+
     public static void updateColors() {
-        try {
-            int bg = Theme.getColor(Theme.key_windowBackgroundWhite);
-            if (bg != 0) COLOR_BG = bg;
+        MusicPalette p = MusicAppearance.palette();
+        if (p == appliedPalette) return;
+        appliedPalette = p;
+        COLOR_BG = p.background;
+        COLOR_SURFACE_1 = p.surface;
+        COLOR_SURFACE_2 = p.raised;
+        COLOR_SURFACE_3 = p.placeholder;
+        COLOR_TEXT = p.primary;
+        COLOR_TEXT_2 = COLOR_TEXT_SECONDARY = COLOR_TEXT_MUTED = COLOR_TEXT_DIM = p.secondary;
+        COLOR_LINE = p.border;
+        COLOR_LINE_STRONG = p.control;
+        COLOR_ACCENT = p.accent;
+        COLOR_ACCENT_TEXT = p.accentText;
+        COLOR_ACCENT_HOVER = p.hover;
+        COLOR_ON_ACCENT = p.onAccent;
+        COLOR_SELECTION = p.selection;
+        COLOR_CONTROL = p.control;
+        COLOR_GRADIENT = p.gradient;
+    }
 
-            int s1 = Theme.getColor(Theme.key_chat_inBubble);
-            if (s1 == 0 || isTooClose(s1, bg)) {
-                s1 = Theme.getColor(Theme.key_dialogBackground);
-            }
-            if (s1 == 0 || isTooClose(s1, bg)) {
-                s1 = Theme.getColor(Theme.key_windowBackgroundGray);
-            }
-            s1 = ensureContrast(s1, bg, 0.045f);
-            COLOR_SURFACE_1 = s1;
+    /** Translate music widget theme keys without mutating the global Telegram theme. */
+    public static int themeColor(int key) {
+        updateColors();
+        if (key == Theme.key_windowBackgroundWhite) return COLOR_BG;
+        if (key == Theme.key_dialogBackground || key == Theme.key_chat_inBubble || key == Theme.key_windowBackgroundGray) return COLOR_SURFACE_1;
+        if (key == Theme.key_graySection) return COLOR_SURFACE_3;
+        if (key == Theme.key_windowBackgroundWhiteBlackText || key == Theme.key_dialogTextBlack) return COLOR_TEXT;
+        if (key == Theme.key_windowBackgroundWhiteGrayText || key == Theme.key_dialogTextGray || key == Theme.key_dialogIcon || key == Theme.key_windowBackgroundWhiteGrayIcon) return COLOR_TEXT_SECONDARY;
+        if (key == Theme.key_featuredStickers_addButton || key == Theme.key_chats_actionBackground) return COLOR_ACCENT;
+        if (key == Theme.key_windowBackgroundWhiteBlueHeader) return COLOR_ACCENT_TEXT;
+        if (key == Theme.key_chats_actionIcon) return COLOR_ON_ACCENT;
+        if (key == Theme.key_featuredStickers_buttonText) return COLOR_ON_ACCENT;
+        if (key == Theme.key_divider) return COLOR_LINE;
+        if (key == Theme.key_listSelector) return COLOR_SELECTION;
+        if (key == Theme.key_player_actionBarTitle) return COLOR_TEXT;
+        if (key == Theme.key_player_actionBarSubtitle || key == Theme.key_player_time) return COLOR_TEXT_SECONDARY;
+        if (key == Theme.key_player_button || key == Theme.key_inappPlayerClose) return COLOR_CONTROL;
+        if (key == Theme.key_player_progress || key == Theme.key_featuredStickers_addButtonPressed) return COLOR_ACCENT_TEXT;
+        return Theme.getColor(key);
+    }
 
-            int s2 = Theme.getColor(Theme.key_chat_inBubble);
-            if (s2 == 0 || isTooClose(s2, bg)) {
-                s2 = ensureContrast(s1, bg, 0.065f);
-            }
-            COLOR_SURFACE_2 = s2;
+    public enum TextRole { PRIMARY, SECONDARY, ACCENT, ON_ACCENT }
 
-            int s3 = Theme.getColor(Theme.key_graySection);
-            if (s3 == 0 || isTooClose(s3, bg)) {
-                s3 = ensureContrast(s2, bg, 0.085f);
-            }
-            COLOR_SURFACE_3 = s3;
+    public static void text(android.widget.TextView view, TextRole role) {
+        text(view, () -> role == TextRole.PRIMARY ? getTextColor() : role == TextRole.SECONDARY
+                ? getText2Color() : role == TextRole.ACCENT ? MusicAppearance.palette().accentText : getOnAccentColor());
+    }
 
-            int line = Theme.getColor(Theme.key_divider);
-            if (line != 0) {
-                COLOR_LINE = line;
-                COLOR_LINE_STRONG = line;
-            } else {
-                COLOR_LINE = ensureContrast(bg, bg, 0.04f);
-                COLOR_LINE_STRONG = ensureContrast(bg, bg, 0.08f);
-            }
-            int text = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
-            if (text != 0) COLOR_TEXT = text;
-            int text2 = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText);
-            if (text2 != 0) {
-                COLOR_TEXT_2 = text2;
-                COLOR_TEXT_SECONDARY = text2;
-                COLOR_TEXT_MUTED = text2;
-                COLOR_TEXT_DIM = text2;
-            }
-            int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
-            if (accent == 0) {
-                accent = Theme.getColor(Theme.key_chats_actionBackground);
-            }
-            if (accent != 0) {
-                COLOR_ACCENT = accent;
-                COLOR_ACCENT_HOVER = accent;
-            }
-            int onAccent = Theme.getColor(Theme.key_featuredStickers_buttonText);
-            if (onAccent != 0) COLOR_ON_ACCENT = onAccent;
-        } catch (Exception ignored) {}
+    public static void text(android.widget.TextView view, java.util.function.IntSupplier color) {
+        org.telegram.ui.ActionBar.ThemeDescription description = new org.telegram.ui.ActionBar.ThemeDescription(
+                view, org.telegram.ui.ActionBar.ThemeDescription.FLAG_TEXTCOLOR, null, (Paint) null, null, null, 0);
+        MusicThemeBinding.bind(view, "text", () -> {
+            int value = color.getAsInt();
+            description.setColor(value == COLOR_ACCENT ? COLOR_ACCENT_TEXT : value, false, false);
+        });
+    }
+
+    public static void icon(android.widget.ImageView view, java.util.function.IntSupplier color) {
+        org.telegram.ui.ActionBar.ThemeDescription description = new org.telegram.ui.ActionBar.ThemeDescription(
+                view, org.telegram.ui.ActionBar.ThemeDescription.FLAG_IMAGECOLOR, null, (Paint) null, null, null, 0);
+        MusicThemeBinding.bind(view, "icon", () -> {
+            int value = color.getAsInt();
+            description.setColor(value == COLOR_ACCENT ? COLOR_ACCENT_TEXT : value, false, false);
+        });
+    }
+
+    public static void background(android.view.View view, java.util.function.Supplier<Drawable> drawable) {
+        MusicThemeBinding.bind(view, "background", () -> view.setBackground(drawable.get()));
+    }
+
+    public static void refreshWithTheme(android.view.View view, Runnable refresh) {
+        MusicThemeBinding.bind(view, "custom", refresh);
+    }
+
+    public static GradientDrawable makeSelectionDrawable(boolean active) {
+        MusicPalette palette = MusicAppearance.palette();
+        return makeAsymmetricDrawable(active ? palette.selection : palette.surface,
+                active ? palette.control : palette.border, 1, RADIUS_CARD, RADIUS_CARD, RADIUS_CARD, RADIUS_CARD);
+    }
+
+    public static GradientDrawable makeBackgroundDrawable() {
+        updateColors();
+        return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{COLOR_GRADIENT, COLOR_BG});
     }
 
     public static Drawable getSelectorDrawable() {
-        return Theme.getSelectorDrawable(false);
+        return Theme.createSelectorDrawable(MusicAppearance.palette().selection, 2);
     }
 
     public static Drawable getCircleSelectorDrawable() {
-        int sel = Theme.getColor(Theme.key_listSelector);
+        int sel = MusicAppearance.palette().selection;
         if (sel == 0) sel = 0x22888888;
         return Theme.createSelectorDrawable(sel, 1);
     }
@@ -182,52 +228,17 @@ public class SoundGramDesignTokens {
 
     public static boolean isDark() {
         updateColors();
-        return AndroidUtilities.computePerceivedBrightness(getBgColor()) < 0.65f;
+        return Theme.isCurrentThemeDark();
     }
 
     public static int getPlaylistCardColor() {
         updateColors();
-        int bg = getBgColor();
-        if (isDark()) {
-            int card = Theme.getColor(Theme.key_windowBackgroundGray);
-            if (card == 0 || isTooClose(card, bg)) {
-                card = Theme.getColor(Theme.key_chat_inBubble);
-            }
-            if (card == 0 || isTooClose(card, bg)) {
-                card = Theme.getColor(Theme.key_dialogBackground);
-            }
-            return ensureContrast(card, bg, 0.09f);
-        } else {
-            int card = Theme.getColor(Theme.key_windowBackgroundGray);
-            if (card == 0 || isTooClose(card, bg)) {
-                card = ColorUtils.blendARGB(bg, Color.BLACK, 0.045f);
-            }
-            return card;
-        }
+        return COLOR_SURFACE_1;
     }
 
     public static int resolvePlaylistCardColor(int tintColor) {
         updateColors();
-        int bg = getBgColor();
-        if (isDark()) {
-            return tintColor != 0 ? tintColor : getPlaylistCardColor();
-        }
-        int baseCard = getPlaylistCardColor();
-        if (tintColor == 0) {
-            return baseCard;
-        }
-        int r = Color.red(tintColor);
-        int g = Color.green(tintColor);
-        int b = Color.blue(tintColor);
-        int avg = (r + g + b) / 3;
-        int dr = r - avg;
-        int dg = g - avg;
-        int db = b - avg;
-        int cr = Math.min(255, Math.max(0, Color.red(baseCard) + dr * 2));
-        int cg = Math.min(255, Math.max(0, Color.green(baseCard) + dg * 2));
-        int cb = Math.min(255, Math.max(0, Color.blue(baseCard) + db * 2));
-        int tintedLight = Color.rgb(cr, cg, cb);
-        return ColorUtils.blendARGB(baseCard, tintedLight, 0.70f);
+        return COLOR_SURFACE_1;
     }
 
     public static GradientDrawable makePlaylistCardDrawable(float tl, float tr, float br, float bl) {
@@ -268,7 +279,7 @@ public class SoundGramDesignTokens {
     }
 
     public static GradientDrawable makeCardDrawable() {
-        return makeAsymmetricDrawable(getSurface1Color(), getLineColor(), 0.75f, 4, 4, 4, 24);
+        return makeAsymmetricDrawable(getSurface1Color(), getLineColor(), 0.75f, RADIUS_CARD, RADIUS_CARD, RADIUS_CARD, RADIUS_CARD);
     }
 
     public static GradientDrawable makeMainPlaylistCardDrawable() {
@@ -295,6 +306,7 @@ public class SoundGramDesignTokens {
         GradientDrawable gd = new GradientDrawable();
         if (active) {
             gd.setColor(getAccentColor());
+            gd.setStroke(AndroidUtilities.dp(1), MusicAppearance.palette().control);
         } else {
             gd.setColor(getSurface1Color());
             gd.setStroke(AndroidUtilities.dp(0.75f), getLineStrongColor());
@@ -306,7 +318,7 @@ public class SoundGramDesignTokens {
     public static GradientDrawable makeMiniPlayerDrawable() {
         GradientDrawable gd = new GradientDrawable();
         gd.setColor(getSurface2Color());
-        gd.setCornerRadius(AndroidUtilities.dp(18));
+        gd.setCornerRadius(AndroidUtilities.dp(RADIUS_CARD));
         gd.setStroke(AndroidUtilities.dp(0.75f), getLineColor());
         return gd;
     }
@@ -314,7 +326,8 @@ public class SoundGramDesignTokens {
     public static GradientDrawable makePlayButtonDrawable() {
         GradientDrawable gd = new GradientDrawable();
         gd.setColor(getAccentColor());
-        gd.setCornerRadius(AndroidUtilities.dp(22));
+        gd.setCornerRadius(AndroidUtilities.dp(RADIUS_BUTTON));
+        gd.setStroke(AndroidUtilities.dp(1), MusicAppearance.palette().control);
         return gd;
     }
 

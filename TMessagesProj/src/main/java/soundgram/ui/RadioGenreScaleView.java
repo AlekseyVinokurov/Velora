@@ -70,6 +70,13 @@ public class RadioGenreScaleView extends View {
         textPaint.setLetterSpacing(0.02f);
 
         needlePaint.setColor(SoundGramDesignTokens.COLOR_ACCENT);
+        SoundGramDesignTokens.refreshWithTheme(this, () -> {
+            majorTickPaint.setColor(SoundGramDesignTokens.COLOR_LINE_STRONG);
+            minorTickPaint.setColor(SoundGramDesignTokens.COLOR_LINE);
+            textPaint.setColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+            needlePaint.setColor(SoundGramDesignTokens.COLOR_ACCENT_TEXT);
+            invalidate();
+        });
         needlePaint.setStyle(Paint.Style.FILL);
 
         scrollOffset = lastSnappedIndex * slotWidth;

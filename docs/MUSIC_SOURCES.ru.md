@@ -1044,3 +1044,70 @@ seed/deadline/Stop, сохранение настроек и смена акка
 Host-тесты используют управляемые providers и UI doubles. Они не подтверждают
 плавность жестов, фактический Android background lifecycle или доступность живых рекомендаций.
 Автоматический переход предназначен для локальной Wave-очереди; Cast требует отдельной приёмки.
+
+
+## D02: semantic tokens Aurora
+
+Оформление находится в существующих настройках музыки, в разделе «Оформление музыки».
+Выбор глобален для музыкальных экранов. Пресеты: Aurora `#50DCCA` (по умолчанию),
+Indigo `#777FE0`, Amethyst `#9565E8`, Sapphire `#559BFF`, Emerald `#45C88A`,
+Amber `#E8B45C`, Monochrome `#D4D7E0`. Свой цвет выбирается штатным Telegram
+`ColorPicker`: Apply сохраняет, Cancel оставляет выбор прежним.
+«Сбросить оформление» удаляет только visual keys, сохраняя audio/EQ/жанры.
+
+`MusicAppearance` хранит `music_accent_preset`, `music_accent_custom` и
+`music_accent_artwork` в существующих preferences `soundgram_style`.
+Dynamic accent выключен по умолчанию. При включении он временно использует
+средний цвет текущей уже загруженной обложки через `AndroidUtilities.calcBitmapColor`.
+Нет дополнительной загрузки изображения, таймера или фонового сервиса.
+Без обложки и после холодного старта до её получения используется выбранный
+пресет/custom. Dynamic color не перезаписывает сохранённый ручной выбор.
+
+Источники для будущих музыкальных экранов:
+
+| Источник | Контракт |
+| --- | --- |
+| `soundgram/ui/MusicPalette.java` | Immutable sRGB palette, пресеты, contrast calculation |
+| `MusicAppearance.palette()` | Текущая palette; snapshot кэшируется до смены настроек/темы |
+| `SoundGramDesignTokens` | Совместимые `COLOR_*`, semantic getters, размеры, typography, drawable factories |
+| `MusicThemeBinding` | Внутренние view-owned подписки на Telegram `NotificationCenter` |
+
+| Роль | Токены / единицы |
+| --- | --- |
+| Фон / поверхности | `COLOR_BG`, `COLOR_SURFACE_1/2/3`, `COLOR_GRADIENT` |
+| Текст | `COLOR_TEXT`, `COLOR_TEXT_SECONDARY`, `TextRole.PRIMARY/SECONDARY` |
+| Акцент | `COLOR_ACCENT` — исходная заливка; `COLOR_ACCENT_TEXT` / `TextRole.ACCENT` — читаемый текст и glyphs |
+| Текст на заливке | `COLOR_ON_ACCENT` / `TextRole.ON_ACCENT`; только поверх raw accent |
+| Выбор / границы | `COLOR_SELECTION`, декоративный `COLOR_LINE`, контрастный `COLOR_CONTROL` / `COLOR_LINE_STRONG` |
+| Отступы | `SPACE_XS/SM/MD/LG/XL/XXL`: 4/8/12/16/20/24 dp |
+| Радиусы | `RADIUS_CONTROL/ARTWORK/CARD/BUTTON`: 8/14/18/22 dp |
+| Typography | `TYPE_CAPTION/BODY/SUBTITLE/SECTION/TITLE`: 12/14/16/20/28 sp; `FONT_BODY`, `FONT_EMPHASIS` — Telegram font assets |
+| Длительности | `DURATION_PRESS/COLOR/NAVIGATION/REVEAL`: 70/180/200/280 ms; смена палитры выполняется сразу |
+
+Тёмная база: фон `#101116`, поверхность `#1C1E24`, текст `#F5F5FA`, вторичный
+текст `#9699AC`. Светлая база использует светлые Telegram background/surface,
+с защитным neutral fallback для несовместимых цветов пользовательской темы.
+Основной, вторичный и accent text проверяются на WCAG 4.5:1 относительно всех
+семантических поверхностей; control outlines — не ниже 3:1. Цвет текста кнопки
+и pressed fill образуют контрастную пару. Декоративная линия не заменяет control
+outline. Над произвольной обложкой эти гарантии не действуют: используйте подложку.
+Сохранённый raw accent остаётся точным; корректируется только цвет readable roles.
+
+В UI используйте `SoundGramDesignTokens.text(view, TextRole…)`, `icon(view, supplier)`
+и `background(view, drawableFactory)`. Они обновляют существующие View через
+`ThemeDescription.setColor(..., save=false)` и `NotificationCenter`, не меняя
+глобальную Telegram theme. Для custom Canvas/paint используйте `refreshWithTheme`.
+Регистрация привязана к attach/detach; повторный bind заменяет свойство.
+Изменения настроек и binding выполняются в UI thread. Новые экраны не должны
+копировать RGB-константы из palette или сбрасывать adapter/navigation ради цвета.
+
+Построение Home не менялось. `homeCardHeight()` и `miniPlayerHeight()` сохраняют
+прежние размеры при font scale 1 и резервируют место при крупном шрифте;
+нижние scroll insets учитывают высоту панели. Мини-плеер остаётся непрозрачным.
+Legacy helper identifiers и сигнатуры сохранены; фиксированные tint заливки
+playlist cards заменены нейтральной semantic surface. D03 не начинался.
+
+Host: `python3 tests/music/appearance_run.py` проверяет production palette,
+preferences (в том числе восстановление в отдельном JVM), bindings и RU/EN.
+Рендеринг, native ColorPicker, accessibility и системные theme transitions требуют
+проверки на устройстве; host doubles не заменяют Android acceptance.

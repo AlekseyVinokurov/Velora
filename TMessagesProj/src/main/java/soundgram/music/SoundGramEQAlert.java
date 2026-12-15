@@ -83,7 +83,7 @@ public class SoundGramEQAlert extends BottomSheet {
         setApplyBottomPadding(false);
 
         FrameLayout rootSheet = new FrameLayout(context);
-        rootSheet.setBackground(SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.getBgColor(), 28, 28, 0, 0));
+        SoundGramDesignTokens.background(rootSheet, () -> SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.getBgColor(), 28, 28, 0, 0));
 
         ScrollView scrollView = new ScrollView(context);
         scrollView.setVerticalScrollBarEnabled(false);
@@ -95,7 +95,7 @@ public class SoundGramEQAlert extends BottomSheet {
 
         // 0. Drag handle
         View handleView = new View(context);
-        handleView.setBackground(SoundGramDesignTokens.makePillDrawable(SoundGramDesignTokens.getLineStrongColor(), 2));
+        SoundGramDesignTokens.background(handleView, () -> SoundGramDesignTokens.makePillDrawable(SoundGramDesignTokens.getLineStrongColor(), 2));
         contentCol.addView(handleView, LayoutHelper.createLinear(36, 4, Gravity.CENTER_HORIZONTAL, 0, 2, 0, 16));
 
         // 1. Top row: «звук» (left) · чип «включён» / «выключен» (right)
@@ -107,7 +107,7 @@ public class SoundGramEQAlert extends BottomSheet {
         titleView.setText("звук");
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         titleView.setTypeface(getMonoTypeface());
-        titleView.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+        SoundGramDesignTokens.text(titleView, () -> SoundGramDesignTokens.getTextMutedColor());
         titleView.setLetterSpacing(0.02f);
         topHeaderRow.addView(titleView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
 
@@ -134,14 +134,14 @@ public class SoundGramEQAlert extends BottomSheet {
         bigGainText.setText("+5,0");
         bigGainText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 44);
         bigGainText.setTypeface(AndroidUtilities.bold());
-        bigGainText.setTextColor(SoundGramDesignTokens.getTextColor());
+        SoundGramDesignTokens.text(bigGainText, () -> SoundGramDesignTokens.getTextColor());
         gainRow.addView(bigGainText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 10, 0));
 
         freqDetailText = new TextView(context);
         freqDetailText.setText("910 гц · дб");
         freqDetailText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         freqDetailText.setTypeface(getMonoTypeface());
-        freqDetailText.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+        SoundGramDesignTokens.text(freqDetailText, () -> SoundGramDesignTokens.getTextMutedColor());
         freqDetailText.setLetterSpacing(0.02f);
         gainRow.addView(freqDetailText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
         contentCol.addView(gainRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 10));
@@ -164,7 +164,7 @@ public class SoundGramEQAlert extends BottomSheet {
         presetsHeader.setText("пресеты");
         presetsHeader.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         presetsHeader.setTypeface(getMonoTypeface());
-        presetsHeader.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+        SoundGramDesignTokens.text(presetsHeader, () -> SoundGramDesignTokens.getTextMutedColor());
         presetsHeader.setLetterSpacing(0.02f);
         presetsHeaderRow.addView(presetsHeader, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
 
@@ -172,7 +172,7 @@ public class SoundGramEQAlert extends BottomSheet {
         savePresetBtn.setText("+ сохранить");
         savePresetBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         savePresetBtn.setTypeface(getMonoTypeface());
-        savePresetBtn.setTextColor(SoundGramDesignTokens.getAccentColor());
+        SoundGramDesignTokens.text(savePresetBtn, () -> SoundGramDesignTokens.getAccentColor());
         savePresetBtn.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(4), AndroidUtilities.dp(8), AndroidUtilities.dp(4));
         savePresetBtn.setOnClickListener(v -> showSavePresetDialog());
         presetsHeaderRow.addView(savePresetBtn, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
@@ -203,14 +203,14 @@ public class SoundGramEQAlert extends BottomSheet {
         bassLabel.setText("бас");
         bassLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         bassLabel.setTypeface(getMonoTypeface());
-        bassLabel.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+        SoundGramDesignTokens.text(bassLabel, () -> SoundGramDesignTokens.getTextMutedColor());
         bassCol.addView(bassLabel, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 2));
 
         bassValText = new TextView(context);
         bassValText.setText(Math.round(bassKnob.getProgress() * 100) + "%");
         bassValText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         bassValText.setTypeface(AndroidUtilities.bold());
-        bassValText.setTextColor(SoundGramDesignTokens.getTextColor());
+        SoundGramDesignTokens.text(bassValText, () -> SoundGramDesignTokens.getTextColor());
         bassCol.addView(bassValText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
         bassKnob.setOnKnobChangeListener((p, fromUser) -> {
@@ -233,14 +233,14 @@ public class SoundGramEQAlert extends BottomSheet {
         virtLabel.setText("3D-звук");
         virtLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         virtLabel.setTypeface(getMonoTypeface());
-        virtLabel.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+        SoundGramDesignTokens.text(virtLabel, () -> SoundGramDesignTokens.getTextMutedColor());
         virtCol.addView(virtLabel, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 2));
 
         virtValText = new TextView(context);
         virtValText.setText(Math.round(virtKnob.getProgress() * 100) + "%");
         virtValText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         virtValText.setTypeface(AndroidUtilities.bold());
-        virtValText.setTextColor(SoundGramDesignTokens.getTextColor());
+        SoundGramDesignTokens.text(virtValText, () -> SoundGramDesignTokens.getTextColor());
         virtCol.addView(virtValText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
         virtKnob.setOnKnobChangeListener((p, fromUser) -> {
@@ -263,7 +263,7 @@ public class SoundGramEQAlert extends BottomSheet {
         speedLabel.setText("скорость");
         speedLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         speedLabel.setTypeface(getMonoTypeface());
-        speedLabel.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+        SoundGramDesignTokens.text(speedLabel, () -> SoundGramDesignTokens.getTextMutedColor());
         speedLabel.setLetterSpacing(0.02f);
         speedHeaderRow.addView(speedLabel, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
 
@@ -272,7 +272,7 @@ public class SoundGramEQAlert extends BottomSheet {
         speedValText.setText(formatSpeed(currentSpeed));
         speedValText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         speedValText.setTypeface(getMonoTypeface());
-        speedValText.setTextColor(SoundGramDesignTokens.getAccentColor());
+        SoundGramDesignTokens.text(speedValText, () -> SoundGramDesignTokens.getAccentColor());
         speedHeaderRow.addView(speedValText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
         contentCol.addView(speedHeaderRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
 
@@ -318,7 +318,7 @@ public class SoundGramEQAlert extends BottomSheet {
         pitchLabel.setText("тон");
         pitchLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         pitchLabel.setTypeface(getMonoTypeface());
-        pitchLabel.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+        SoundGramDesignTokens.text(pitchLabel, () -> SoundGramDesignTokens.getTextMutedColor());
         pitchLabel.setLetterSpacing(0.02f);
         pitchHeaderRow.addView(pitchLabel, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
 
@@ -327,7 +327,7 @@ public class SoundGramEQAlert extends BottomSheet {
         pitchValText.setText(formatSpeed(currentPitch));
         pitchValText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         pitchValText.setTypeface(getMonoTypeface());
-        pitchValText.setTextColor(SoundGramDesignTokens.getAccentColor());
+        SoundGramDesignTokens.text(pitchValText, () -> SoundGramDesignTokens.getAccentColor());
         pitchHeaderRow.addView(pitchValText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
         contentCol.addView(pitchHeaderRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
 
@@ -394,9 +394,9 @@ public class SoundGramEQAlert extends BottomSheet {
         chip.setText(title);
         chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         chip.setTypeface(getMonoTypeface());
-        chip.setTextColor(SoundGramDesignTokens.getTextColor());
+        SoundGramDesignTokens.text(chip, () -> SoundGramDesignTokens.getTextColor());
         chip.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(10), AndroidUtilities.dp(16), AndroidUtilities.dp(10));
-        chip.setBackground(SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.getSurface1Color(),
+        SoundGramDesignTokens.background(chip, () -> SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.getSurface1Color(),
                 SoundGramDesignTokens.getLineStrongColor(), 1f, 12, 12, 12, 12));
         chip.setOnClickListener(v -> onClick.run());
         return chip;
@@ -404,8 +404,8 @@ public class SoundGramEQAlert extends BottomSheet {
 
     private void updateStatusChipStyle(boolean enabled) {
         statusChip.setText(enabled ? "включён" : "выключен");
-        statusChip.setTextColor(enabled ? SoundGramDesignTokens.getTextColor() : SoundGramDesignTokens.getTextDimColor());
-        statusChip.setBackground(SoundGramDesignTokens.makeAsymmetricDrawable(
+        SoundGramDesignTokens.text(statusChip, () -> enabled ? SoundGramDesignTokens.getTextColor() : SoundGramDesignTokens.getTextDimColor());
+        SoundGramDesignTokens.background(statusChip, () -> SoundGramDesignTokens.makeAsymmetricDrawable(
                 enabled ? SoundGramDesignTokens.getSurface1Color() : SoundGramDesignTokens.getBgColor(),
                 SoundGramDesignTokens.getLineStrongColor(), 1f, 999, 999, 999, 999));
     }
@@ -513,9 +513,9 @@ public class SoundGramEQAlert extends BottomSheet {
         final android.widget.EditText editText = new android.widget.EditText(context);
         editText.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         editText.setHint("Название пресета");
-        editText.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
-        editText.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
-        editText.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(4), Theme.getColor(Theme.key_windowBackgroundGray)));
+        SoundGramDesignTokens.text(editText, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextBlack));
+        editText.setHintTextColor(SoundGramDesignTokens.themeColor(Theme.key_dialogTextHint));
+        editText.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(4), SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundGray)));
         editText.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10));
         container.addView(editText, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         builder.setView(container);

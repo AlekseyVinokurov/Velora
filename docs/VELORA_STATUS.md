@@ -1,5 +1,78 @@
 # Velora: состояние проекта
 
+## D02: runtime design tokens Aurora для музыки — 2026-12-15
+
+Локальная реализация поверх `38a9551cc24df96a8773be34be3ac338fd7fe6f7`.
+Версия остаётся `0.1.7 / 100007`. D03 и последующие стадии не начинались.
+
+Расширен существующий `SoundGramDesignTokens`, без переименования legacy API.
+Чистый immutable `MusicPalette` задаёт dark graphite `#101116` / `#1C1E24`,
+primary `#F5F5FA` / secondary `#9699AC`, семь точных accent presets, custom accent,
+selection, границы, control colors, raw/on-accent/readable roles и subtle gradient.
+Светлые поверхности наследуют Telegram theme с neutral fallback. Readable roles
+проверяются на 4.5:1, control outlines — на 3:1; raw preset/custom не изменяется.
+Определены spacing, radii, SP typography/font assets и animation duration tokens.
+Полный краткий API-reference добавлен в `docs/MUSIC_SOURCES.ru.md`.
+
+`MusicAppearanceView` встроен в существующий экран настроек музыки. Добавлены
+RU/EN/ru-RU названия, preview swatches, persistent selection, штатный Telegram
+ColorPicker с Apply/Cancel, appearance-only reset и opt-in artwork accent.
+Три visual keys используют существующие `soundgram_style` preferences.
+Dynamic accent использует только уже доставленную обложку мини-плеера/плеера,
+событийный bounded average через существующий `calcBitmapColor`; без обложки
+используется сохранённый preset/custom. Сэмплирование не происходит в draw loop,
+дополнительных сетевых запросов и continuous background processing нет.
+
+Цвета обновляют существующие View через Telegram `NotificationCenter`,
+`ThemeDescription` с `save=false` и небольшие view-owned bindings. Подписки
+удаляются при detach и восстанавливаются при attach; повторный bind не добавляет
+наблюдателя. Палитра кэшируется до изменения конфигурации/темы. Глобальная Telegram
+theme не записывается, screens/adapters/navigation не пересоздаются ради цвета.
+Применены tokens к Home, общим controls, library/artist/album/playlist surfaces,
+мини-плееру, существующему `AudioPlayerAlert`, EQ и экрану музыкальных настроек.
+Canvas controls обновляют paint без изменения gesture/genre callbacks.
+
+Artwork и image cache сохранены. Placeholder меняет собственную заливку без
+повторного запроса изображения. Мини-плеер остаётся непрозрачным, включая legacy
+`applyGlass` путь. При font scale 1 размеры Home/панели и отступы сохраняются;
+для крупного шрифта добавлен запас высоты, SP размеры мини-плеера и соответствующие
+scroll insets. Заголовок Home и shortcuts допускают рост текста. Структура Home,
+очереди, recommendation algorithms, M05.5 Apply/Cancel/Next, audio quality,
+proxy, updater и permanent signing не менялись. Telegram icons, Velora artwork,
+D01 migration и пользовательские `docs/design` не затронуты.
+
+Выполненные lightweight host checks без Android toolchain/build:
+
+- `python3 tests/music/appearance_run.py`: PASS, 619 проверок palette/contrast,
+  persistence, unknown preset fallback, custom/dynamic/reset, palette cache,
+  runtime attach/detach/rebind, theme isolation, font sizing и 3 restore checks
+  в отдельном JVM с file-backed preferences double. Компилируются пять production
+  appearance/UI classes, проверяются native resource keys, picker API и RU/EN.
+- `python3 tests/music/home_run.py`: PASS, 261 проверка wiring/artwork/queue,
+  lifecycle/cache/SQLite и syntax. Обновлён только UI double для новых styling API;
+  проверка непрозрачной панели подкреплена production palette test.
+- `python3 tests/music/wave_run.py`: PASS, Wave 54, history integration 22,
+  queue failure 14, preferences queue 29, M05.5 draft/apply/cancel и RU/EN.
+- `python3 tests/music/run.py`: PASS, sources 73, YouTube 107, reliability 74,
+  caching 38, diagnostics/performance 52, quality 37 + restore 2.
+- `python3 tests/icons/check_resources.py`: PASS, 33 XML, 17 aliases, notification
+  wiring и 10 Velora PNG. `check_branding.py`: PASS, 4279 source/XML файлов;
+  сохранены hash fixtures 171 Telegram / 18 Velora / 88 ambiguous/shared resources.
+- Полный Java syntax parse 15 изменённых/новых production файлов: PASS.
+- `git diff --check`: PASS.
+
+Остаётся Pixel 8 acceptance: все presets в light/dark, custom Apply/Cancel/reset,
+сохранение после завершения процесса/reboot, dynamic on/off с cached/remote/missing
+artwork, смена Telegram theme, отсутствие stale colors после возврата по stack,
+scroll position и выбранные фильтры. Во время смены оформления проверить
+воспроизведение/очередь/позицию, мини-плеер и полный player, TalkBack, font scale
+100–200%, clipping и insets. Повторить R017-FIX2 taps/artwork/loading/error и
+M05.5 просмотр/Cancel/Apply/естественная граница/Next/Pause/Stop.
+Host doubles не подтверждают Android rendering, platform resource linking,
+ColorPicker/PackageManager или измеренную производительность устройства.
+Новые зависимости, Android builds, push/merge, CI dispatch/polling и публикации
+не выполнялись.
+
 ## D01: удаление подтверждённого визуального брендинга SoundGram/NekoGram — 2026-12-15
 
 Локальная работа поверх `e3ab484e4ad576fd098381dee5279be5403eaed1`.

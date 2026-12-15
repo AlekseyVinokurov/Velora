@@ -75,6 +75,7 @@ public class RadioSectionStripView extends FrameLayout {
 
         addView(tabsRow, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         updateTabStyles();
+        SoundGramDesignTokens.refreshWithTheme(this, () -> { updateTabStyles(); invalidate(); });
     }
 
     public void setOnTabSelectedListener(OnTabSelectedListener listener) {
@@ -157,7 +158,7 @@ public class RadioSectionStripView extends FrameLayout {
             if (tabViews[i] == null) continue;
             boolean active = (i == selectedTab);
             tabViews[i].setTextColor(active ? SoundGramDesignTokens.getTextColor() : SoundGramDesignTokens.getTextMutedColor());
-            tabViews[i].setAlpha(active ? 1.0f : 0.75f);
+            tabViews[i].setAlpha(1.0f);
         }
     }
 
@@ -177,7 +178,7 @@ public class RadioSectionStripView extends FrameLayout {
         int h = getHeight();
         if (w <= 0 || h <= 0) return;
 
-        arrowPaint.setColor(SoundGramDesignTokens.getAccentColor());
+        arrowPaint.setColor(MusicAppearance.palette().accentText);
 
         // Dial scale baseline Y (at the bottom)
         float lineY = h - AndroidUtilities.dp(14);

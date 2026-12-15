@@ -114,7 +114,7 @@ public class WaveUi {
  public final Runnable waveStatusUpdater=this::updateWavePlayButton;
  public static class TextView {public String text="";public void setText(String s){text=s;}public void setTextColor(int c){} public void setImageResource(int r){}}
  public static class AudioPlayerAlert {public static final int SOURCE_WAVE=1;public static int currentSource;public static String currentSourceLabel;}
- public static class SoundGramDesignTokens {public static final int COLOR_ACCENT=1,COLOR_TEXT=2;}
+ public static class SoundGramDesignTokens {public static final int COLOR_ACCENT=1,COLOR_ACCENT_TEXT=1,COLOR_TEXT=2;public static void text(TextView v,java.util.function.IntSupplier c){v.setTextColor(c.getAsInt());}}
  public static class Toast {public static int errors;public static final int LENGTH_SHORT=0;public static Toast makeText(Context c,String s,int n){errors++;return new Toast();}public void show(){}}
  public static class R {public static class string {public static int sg_wave_error=1,sg_wave_switching=2,sg_wave_genre_preparing=3,sg_wave_genre_queued=4,sg_wave_genre_ready=5;} public static class drawable {public static int ic_pause,ic_play;}}
  public String getString(int id){return id==2 ? "Переключаем волну…" : "error";}public void applySpringClick(Object v){}

@@ -453,4 +453,18 @@
     <string name="sg_wave_genre_preparing">Preparing selected genre…</string>
     <string name="sg_wave_genre_queued">Selected genre is ready for the next track</string>
     <string name="sg_wave_genre_ready">Selected genre is ready. Press Play to start Wave.</string>
+    <string name="sg_appearance_title">Music appearance</string>
+    <string name="sg_appearance_hint">Aurora surfaces follow the light or dark Telegram theme. Choose an accent below.</string>
+    <string name="sg_appearance_aurora">Aurora</string>
+    <string name="sg_appearance_indigo">Indigo</string>
+    <string name="sg_appearance_amethyst">Amethyst</string>
+    <string name="sg_appearance_sapphire">Sapphire</string>
+    <string name="sg_appearance_emerald">Emerald</string>
+    <string name="sg_appearance_amber">Amber</string>
+    <string name="sg_appearance_monochrome">Monochrome</string>
+    <string name="sg_appearance_custom">Custom accent…</string>
+    <string name="sg_appearance_dynamic">Accent from current artwork</string>
+    <string name="sg_appearance_reset">Reset appearance</string>
+    <string name="sg_appearance_apply">Apply</string>
+    <string name="sg_appearance_cancel">Cancel</string>
 </resources>

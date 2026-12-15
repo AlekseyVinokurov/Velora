@@ -71,12 +71,12 @@ public class AndroidUtilities {
 'org/telegram/messenger/FileLog.java': 'package org.telegram.messenger;public class FileLog {public static void e(String m){}public static void e(String m,Throwable e){}}',
 'org/telegram/messenger/UserConfig.java': 'package org.telegram.messenger;public class UserConfig {public static long user=101;public static UserConfig getInstance(int a){return new UserConfig();}public long getClientUserId(){return user;}}',
 'org/telegram/messenger/LocaleController.java': 'package org.telegram.messenger;public class LocaleController {public static String getString(int id){return "fixture";}}',
-'android/graphics/drawable/ColorDrawable.java': 'package android.graphics.drawable;public class ColorDrawable {public ColorDrawable(int color){}}',
+'android/graphics/drawable/ColorDrawable.java': 'package android.graphics.drawable;public class ColorDrawable {public ColorDrawable(int color){}public void setColor(int color){}}',
 'android/text/TextUtils.java': 'package android.text;public class TextUtils {public static boolean isEmpty(String s){return s==null||s.isEmpty();}public static String join(CharSequence d, Object[] a){return String.join(d,java.util.Arrays.copyOf(a,a.length,String[].class));}public enum TruncateAt {END}}',
 'android/view/Gravity.java': 'package android.view;public class Gravity {public static final int CENTER=1;}',
 'android/view/View.java': '''package android.view;import android.content.Context;
 public class View {public static final int GONE=8,VISIBLE=0;private final Context context;public View(Context c){context=c;}
- public Context getContext(){return context;}public void setVisibility(int v){}public void setPadding(int a,int b,int c,int d){}
+ public void invalidate(){}public Context getContext(){return context;}public void setVisibility(int v){}public void setPadding(int a,int b,int c,int d){}
  public boolean enabled=true;private Click click; public void setEnabled(boolean e){enabled=e;}public boolean isEnabled(){return enabled;}
  public boolean performClick(){if(!enabled||click==null)return false;click.onClick(this);return true;}
  public void setLayoutParams(Object p){}public void setOnClickListener(Click c){click=c;}public void setContentDescription(String s){}
@@ -112,7 +112,13 @@ public class RecyclerListView extends androidx.recyclerview.widget.RecyclerView 
 'org/telegram/ui/ActionBar/Theme.java': 'package org.telegram.ui.ActionBar;public class Theme {public static int key_graySection=3;public static int getColor(int k){return k;}}',
 'org/telegram/ui/Components/BackupImageView.java': 'package org.telegram.ui.Components;import android.content.Context;public class BackupImageView extends android.view.View {public BackupImageView(Context c){super(c);}public String image;public android.graphics.drawable.ColorDrawable placeholder;public void setRoundRadius(int r){}public void setImage(String s,String f,android.graphics.drawable.ColorDrawable d){image=s;placeholder=d;}}',
 'org/telegram/ui/Components/LayoutHelper.java': 'package org.telegram.ui.Components;public class LayoutHelper {public static final int MATCH_PARENT=-1,WRAP_CONTENT=-2;public static Object createFrame(int a,int b){return null;}public static Object createLinear(int a,int b){return null;}}',
-'soundgram/ui/SoundGramDesignTokens.java': 'package soundgram.ui;public class SoundGramDesignTokens {public static final int COLOR_TEXT=1,COLOR_TEXT_MUTED=2,COLOR_SURFACE_1=3;}',
+'soundgram/ui/SoundGramDesignTokens.java': '''package soundgram.ui;public class SoundGramDesignTokens {
+ public static final int COLOR_TEXT=1,COLOR_TEXT_MUTED=2,COLOR_SURFACE_1=3,TYPE_SECTION=20,TYPE_BODY=14,TYPE_CAPTION=12,RADIUS_ARTWORK=14;
+ public static int themeColor(int key){return key;}public static int getSurface3Color(){return 3;}public static int homeCardHeight(){return 186;}public static void refreshWithTheme(android.view.View v,Runnable r){r.run();}
+ public static void text(android.widget.TextView v,java.util.function.IntSupplier color){v.setTextColor(color.getAsInt());}
+ public static Object makeBackgroundDrawable(){return null;}
+ public static void background(android.view.View v,java.util.function.Supplier<Object> color){}
+}''',
 })
 # Execute production artwork methods and the home section-to-queue adapter.
 message = (SRC / 'org/telegram/messenger/MessageObject.java').read_text()
@@ -186,7 +192,7 @@ assert 'message.updateMusicArtwork(result.track.coverUrl);' in media
 assert 'LocaleController.getString(R.string.sg_music_resolving)' in media
 assert 'R.string.sg_music_timeout : R.string.sg_music_unavailable' in media
 mini = channel[channel.index('    public class MiniPlayerView'):channel.index('    private void loadNextSearchPage')]
-assert 'Theme.key_dialogBackground) | 0xFF000000' in mini
+assert 'SoundGramDesignTokens::makeMiniPlayerDrawable' in mini
 assert 'setAudioCover(coverImage, playing,' in mini
 assert 'BlurredBackground' not in mini
 assert 'musicHome.setBottomInset(pad)' in channel

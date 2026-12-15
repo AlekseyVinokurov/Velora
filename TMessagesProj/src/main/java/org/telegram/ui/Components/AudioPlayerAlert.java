@@ -2494,6 +2494,7 @@ public class AudioPlayerAlert extends BottomSheet
         blurredView.setVisibility(View.INVISIBLE);
         getContainer().addView(blurredView);
 
+        soundgram.ui.SoundGramDesignTokens.refreshWithTheme(containerView, this::updateColors);
         updateTitle(false);
         try {
             updateRepeatButtonBoth();
@@ -2677,7 +2678,7 @@ public class AudioPlayerAlert extends BottomSheet
     public void updateColors() {
         if (playbackSpeedButton != null) {
             float currentPlaybackSpeed = MediaController.getInstance().getPlaybackSpeed(true);
-            final int color = getThemedColor(
+            final int color = soundgram.ui.SoundGramDesignTokens.themeColor(
                     !equals(currentPlaybackSpeed, 1.0f) ? Theme.key_featuredStickers_addButtonPressed
                             : Theme.key_inappPlayerClose);
             if (speedIcon != null) {
@@ -2689,48 +2690,48 @@ public class AudioPlayerAlert extends BottomSheet
         }
         if (castItem != null) {
             castItem.setEnabledByColor(castItemButton != null && castItemButton.isConnected(),
-                    getThemedColor(Theme.key_actionBarDefaultSubmenuItem),
-                    getThemedColor(Theme.key_actionBarDefaultSubmenuItemIcon),
-                    getThemedColor(Theme.key_featuredStickers_addButton));
+                    soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_actionBarDefaultSubmenuItem),
+                    soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_actionBarDefaultSubmenuItemIcon),
+                    soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton));
             castItem.setSelectorColor(castItemButton != null && castItemButton.isConnected()
-                    ? Theme.multAlpha(getThemedColor(Theme.key_featuredStickers_addButton), .10f)
-                    : getThemedColor(Theme.key_listSelector));
+                    ? Theme.multAlpha(soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton), .10f)
+                    : soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_listSelector));
         }
         if (forwardButton != null) {
-            forwardButton.setTextColor(getThemedColor(Theme.key_player_button));
+            forwardButton.setTextColor(soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_player_button));
         }
         if (backwardButton != null) {
-            backwardButton.setTextColor(getThemedColor(Theme.key_player_button));
+            backwardButton.setTextColor(soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_player_button));
         }
-        final int titleColor = getThemedColor(Theme.key_player_actionBarTitle);
-        final int subtitleColor = getThemedColor(Theme.key_player_actionBarSubtitle);
-        final int timeColor = getThemedColor(Theme.key_player_time);
-        final int accentColor = getThemedColor(Theme.key_featuredStickers_addButton);
-        final int playerBg = getThemedColor(Theme.key_dialogBackground);
-        final int onAccentColor = getThemedColor(Theme.key_featuredStickers_buttonText);
+        final int titleColor = soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_player_actionBarTitle);
+        final int subtitleColor = soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_player_actionBarSubtitle);
+        final int timeColor = soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_player_time);
+        final int accentColor = soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton);
+        final int playerBg = soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_dialogBackground);
+        final int onAccentColor = soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_buttonText);
 
-        int surfaceColor = getThemedColor(Theme.key_windowBackgroundGray);
+        int surfaceColor = soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundGray);
         if (surfaceColor == 0 || soundgram.ui.SoundGramDesignTokens.isTooClose(surfaceColor, playerBg)) {
-            surfaceColor = getThemedColor(Theme.key_chat_inBubble);
+            surfaceColor = soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_chat_inBubble);
         }
         if (surfaceColor == 0 || soundgram.ui.SoundGramDesignTokens.isTooClose(surfaceColor, playerBg)) {
-            surfaceColor = getThemedColor(Theme.key_actionBarDefaultSubmenuBackground);
+            surfaceColor = soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_actionBarDefaultSubmenuBackground);
         }
         surfaceColor = soundgram.ui.SoundGramDesignTokens.ensureContrast(surfaceColor, playerBg, 0.08f);
 
-        int dividerColor = getThemedColor(Theme.key_divider);
+        int dividerColor = soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_divider);
         if (dividerColor == 0 || soundgram.ui.SoundGramDesignTokens.isTooClose(dividerColor, playerBg)) {
             dividerColor = soundgram.ui.SoundGramDesignTokens.ensureContrast(playerBg, playerBg, 0.12f);
         }
 
         int progressBg = soundgram.ui.SoundGramDesignTokens.getPlaylistCardColor();
 
-        int progressColor = getThemedColor(Theme.key_player_progress);
+        int progressColor = soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_player_progress);
         if (progressColor == 0 || soundgram.ui.SoundGramDesignTokens.isTooClose(progressColor, playerBg)) {
             progressColor = accentColor != 0 ? accentColor : soundgram.ui.SoundGramDesignTokens.getAccentColor();
         }
 
-        final int iconColor = getThemedColor(Theme.key_player_button);
+        final int iconColor = soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_player_button);
 
         if (seekBarView != null) {
             seekBarView.setWavy(true);
@@ -2841,7 +2842,7 @@ public class AudioPlayerAlert extends BottomSheet
                 AndroidUtilities.dp(28), AndroidUtilities.dp(28),
                 0, 0, 0, 0
         });
-        base.setColor(getThemedColor(Theme.key_dialogBackground));
+        base.setColor(soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_dialogBackground));
         playerLayout.setBackground(base);
     }
 
@@ -5970,6 +5971,7 @@ public class AudioPlayerAlert extends BottomSheet
                 final int index = i;
                 imageViews[i].getImageReceiver().setDelegate((imageReceiver, set, thumb, memCache) -> {
                     if (index == activeIndex) {
+                        if (set && !thumb) soundgram.ui.MusicAppearance.artwork(imageReceiver.getBitmap());
                         onImageUpdated(imageReceiver);
                     }
                 });

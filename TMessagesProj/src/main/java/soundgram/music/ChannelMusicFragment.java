@@ -939,13 +939,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(accentColor);
         bg.setCornerRadius(AndroidUtilities.dp(22));
-        tab.setBackground(bg);
-        tab.setTextColor(Theme.getColor(Theme.key_chats_actionIcon));
+        SoundGramDesignTokens.background(tab, () -> { bg.setColor(SoundGramDesignTokens.COLOR_ACCENT); return bg; });
+        SoundGramDesignTokens.text(tab, () -> SoundGramDesignTokens.themeColor(Theme.key_chats_actionIcon));
     }
 
     private void applyTabInactive(TextView tab, int inactiveColor) {
-        tab.setBackground(null);
-        tab.setTextColor(inactiveColor);
+        SoundGramDesignTokens.background(tab, () -> null);
+        SoundGramDesignTokens.text(tab, SoundGramDesignTokens.TextRole.SECONDARY);
     }
 
     // ── Управление вкладкой Альбомы ──────────────────────────────
@@ -1021,13 +1021,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         GradientDrawable dotBg = new GradientDrawable();
         dotBg.setShape(GradientDrawable.OVAL);
         dotBg.setColor(soundgram.ui.SoundGramDesignTokens.COLOR_ACCENT);
-        redDot.setBackground(dotBg);
+        SoundGramDesignTokens.background(redDot, () -> { dotBg.setColor(soundgram.ui.SoundGramDesignTokens.COLOR_ACCENT); return dotBg; });
         studioBadge.addView(redDot, LayoutHelper.createLinear(7, 7, 0, 0, 8, 0));
         TextView badgeText = new TextView(context);
         badgeText.setText(getString(R.string.sg_home_wave));
         badgeText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10);
         badgeText.setTypeface(monoTf);
-        badgeText.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
+        SoundGramDesignTokens.text(badgeText, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
         badgeText.setLetterSpacing(0.06f);
         studioBadge.addView(badgeText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
         content.addView(studioBadge, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 10));
@@ -1042,14 +1042,14 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         genreTitle.setText(SmartRadioEngine.currentConfig.query);
         genreTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 28);
         genreTitle.setTypeface(titleTf);
-        genreTitle.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_TEXT);
+        SoundGramDesignTokens.text(genreTitle, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT);
         topGenreRow.addView(genreTitle, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
 
         TextView freqBanner = new TextView(context);
         freqBanner.setText("92.4 мгц");
         freqBanner.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
         freqBanner.setTypeface(monoTf);
-        freqBanner.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
+        SoundGramDesignTokens.text(freqBanner, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
         freqBanner.setGravity(Gravity.RIGHT);
         topGenreRow.addView(freqBanner, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
 
@@ -1063,7 +1063,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         statusCaption.setText("тяните шкалу, чтобы сменить жанр");
         statusCaption.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
         statusCaption.setTypeface(monoTf);
-        statusCaption.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
+        SoundGramDesignTokens.text(statusCaption, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
         statusCaption.setGravity(Gravity.LEFT);
         tuningControls.addView(statusCaption, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 16));
 
@@ -1115,14 +1115,14 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         moodLeft.setText(LocaleController.getString("sg_mood_calm", R.string.sg_mood_calm));
         moodLeft.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
         moodLeft.setTypeface(monoTf);
-        moodLeft.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
+        SoundGramDesignTokens.text(moodLeft, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
         moodLabelsRow.addView(moodLeft, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
         TextView moodCenter = new TextView(context);
         moodCenter.setText(SmartRadioEngine.currentConfig.mood);
         moodCenter.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         moodCenter.setTypeface(monoTf);
-        moodCenter.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_ACCENT);
+        SoundGramDesignTokens.text(moodCenter, () -> soundgram.ui.SoundGramDesignTokens.COLOR_ACCENT_TEXT);
         moodCenter.setGravity(Gravity.CENTER);
         moodLabelsRow.addView(moodCenter, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
 
@@ -1130,7 +1130,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         moodRight.setText(LocaleController.getString("sg_mood_energetic", R.string.sg_mood_energetic));
         moodRight.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
         moodRight.setTypeface(monoTf);
-        moodRight.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
+        SoundGramDesignTokens.text(moodRight, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
         moodLabelsRow.addView(moodRight, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
         tuningControls.addView(moodLabelsRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 24));
@@ -1161,12 +1161,12 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         liveBtnBg.setColor(soundgram.ui.SoundGramDesignTokens.COLOR_SURFACE_1);
         liveBtnBg.setStroke(AndroidUtilities.dp(1), soundgram.ui.SoundGramDesignTokens.COLOR_LINE);
         liveBtnBg.setCornerRadius(AndroidUtilities.dp(18));
-        liveBtnContainer.setBackground(liveBtnBg);
+        SoundGramDesignTokens.background(liveBtnContainer, () -> { liveBtnBg.setColor(soundgram.ui.SoundGramDesignTokens.COLOR_SURFACE_1); liveBtnBg.setStroke(AndroidUtilities.dp(1), soundgram.ui.SoundGramDesignTokens.COLOR_LINE); return liveBtnBg; });
 
         playWaveBtn = new ImageView(context);
         playWaveBtn.setImageResource(R.drawable.ic_play);
         playWaveBtn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        playWaveBtn.setColorFilter(soundgram.ui.SoundGramDesignTokens.COLOR_TEXT, PorterDuff.Mode.SRC_IN);
+        SoundGramDesignTokens.icon(playWaveBtn, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT);
         playWaveBtn.setVisibility(View.GONE);
         liveBtnContainer.addView(playWaveBtn, LayoutHelper.createLinear(24, 24, 0, 0, 8, 0));
 
@@ -1175,7 +1175,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         liveBtnText.setText("В эфир");
         liveBtnText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         liveBtnText.setTypeface(AndroidUtilities.bold());
-        liveBtnText.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_TEXT);
+        SoundGramDesignTokens.text(liveBtnText, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT);
         liveBtnText.setGravity(Gravity.CENTER);
         liveBtnContainer.addView(liveBtnText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
@@ -1193,11 +1193,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 if (MediaController.getInstance().isMessagePaused()) {
                     MediaController.getInstance().playMessage(playingMsg);
                     liveBtnText.setText("В эфире");
-                    liveBtnText.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_ACCENT);
+                    SoundGramDesignTokens.text(liveBtnText, () -> soundgram.ui.SoundGramDesignTokens.COLOR_ACCENT_TEXT);
                 } else {
                     MediaController.getInstance().pauseMessage(playingMsg);
                     liveBtnText.setText("В эфир");
-                    liveBtnText.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_TEXT);
+                    SoundGramDesignTokens.text(liveBtnText, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT);
                 }
             } else {
                 startGenreWave(context);
@@ -1243,11 +1243,12 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     private TextView homeAction(Context context, String title, Runnable action) {
         TextView button = new TextView(context);
         button.setText(title);
-        button.setTextSize(14);
-        button.setTextColor(SoundGramDesignTokens.COLOR_TEXT);
+        button.setTextSize(SoundGramDesignTokens.TYPE_BODY);
+        button.setMinHeight(AndroidUtilities.dp(44));
+        SoundGramDesignTokens.text(button, () -> SoundGramDesignTokens.COLOR_TEXT);
         button.setGravity(Gravity.CENTER);
         button.setPadding(AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12), 0);
-        button.setBackground(SoundGramDesignTokens.makeChipDrawable(false));
+        SoundGramDesignTokens.background(button, () -> SoundGramDesignTokens.makeChipDrawable(false));
         button.setOnClickListener(v -> action.run());
         return button;
     }
@@ -1255,22 +1256,23 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     private void addHomeActions(Context context, LinearLayout container) {
         TextView title = new TextView(context);
         title.setText(getString(R.string.sg_home_title));
-        title.setTextSize(28);
+        title.setTextSize(SoundGramDesignTokens.TYPE_TITLE);
+        title.setMinHeight(AndroidUtilities.dp(44));
         title.setTypeface(AndroidUtilities.bold());
-        title.setTextColor(SoundGramDesignTokens.COLOR_TEXT);
-        container.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44));
+        SoundGramDesignTokens.text(title, () -> SoundGramDesignTokens.COLOR_TEXT);
+        container.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         container.addView(homeAction(context, getString(R.string.sg_home_search), this::openSearch),
                 LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0, 4, 0, 12));
         LinearLayout shortcuts = new LinearLayout(context);
         shortcuts.addView(homeAction(context, getString(R.string.sg_home_albums),
-                this::openHomeLibrary), LayoutHelper.createLinear(0, 44, 1));
+                this::openHomeLibrary), LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1));
         shortcuts.addView(homeAction(context, getString(R.string.sg_home_artists), () -> {
             openSearch();
             if (homeArtistSearchChip != null) homeArtistSearchChip.performClick();
-        }), LayoutHelper.createLinear(0, 44, 1));
+        }), LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1));
         shortcuts.addView(homeAction(context, getString(R.string.sg_home_playlists),
-                this::openHomeLibrary), LayoutHelper.createLinear(0, 44, 1));
-        container.addView(shortcuts, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44, 0, 0, 0, 12));
+                this::openHomeLibrary), LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1));
+        container.addView(shortcuts, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
         container.addView(homeAction(context, getString(R.string.sg_home_refresh), () -> {
             if (musicHome != null) musicHome.refresh(true);
         }), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36, 0, 0, 0, 16));
@@ -1370,7 +1372,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
             @Override
             protected void onDraw(Canvas canvas) {
-                int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite);
+                int bgColor = SoundGramDesignTokens.getBgColor();
                 bgPaint.setColor(bgColor);
                 
                 // Плавно скрываем фон приложения, чтобы показать WaveGLSurfaceView (MediaOverlay) под ним
@@ -1407,6 +1409,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             }
         };
 
+        SoundGramDesignTokens.refreshWithTheme(content, content::invalidate);
+
         final boolean isInTabs = !isStandalone && !isForeignLibrary && app.nimarkogram.messenger.NimarkoConfig.showMainTabs;
         // Register Window Insets listener to track navigation bar height
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
@@ -1422,7 +1426,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     miniPlayerView.setLayoutParams(lp);
                 }
             }
-            int pad = AndroidUtilities.dp(baseTabs + 88);
+            int pad = AndroidUtilities.dp(baseTabs + SoundGramDesignTokens.miniPlayerHeight() + 24);
             if (musicHome != null) musicHome.setBottomInset(pad);
             if (listView != null && listView.getPaddingBottom() != pad) {
                 listView.setPadding(0, 0, 0, pad);
@@ -1747,7 +1751,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         viewPager.setCurrentItem(isForeignLibrary ? 1 : 0, false);
         if (musicHome != null) {
             int navDp = (int) Math.ceil(AndroidUtilities.navigationBarHeight / AndroidUtilities.density);
-            musicHome.setBottomInset(AndroidUtilities.dp((isInTabs ? 88 : 0) + navDp + 88));
+            musicHome.setBottomInset(AndroidUtilities.dp((isInTabs ? 88 : 0) + navDp + SoundGramDesignTokens.miniPlayerHeight() + 24));
             if (!isForeignLibrary) musicHome.refresh(false);
         }
 
@@ -1800,7 +1804,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         miniPlayerView = new MiniPlayerView(context, this);
         int navBarDp = (int) Math.ceil(AndroidUtilities.navigationBarHeight / AndroidUtilities.density);
         int bottomTabsOffset = (isInTabs ? 88 : 0) + navBarDp;
-        content.addView(miniPlayerView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 64, Gravity.BOTTOM, 8, 0, 8, bottomTabsOffset + 8));
+        content.addView(miniPlayerView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, SoundGramDesignTokens.miniPlayerHeight(), Gravity.BOTTOM, 8, 0, 8, bottomTabsOffset + 8));
         SoundGramStyleManager.applyGlass(
                 miniPlayerView,
                 SoundGramStyleSettingsFragment.KEY_GLASS_MINI,
@@ -1813,7 +1817,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
         setupImportBanner(context, content, bottomTabsOffset);
 
-        int listBottomPad = bottomTabsOffset + 88;
+        int listBottomPad = bottomTabsOffset + SoundGramDesignTokens.miniPlayerHeight() + 24;
         listView.setPadding(0, 0, 0, AndroidUtilities.dp(listBottomPad));
         savedAlbumsListView.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(listBottomPad));
 
@@ -1869,8 +1873,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         importBannerView.setVisibility(View.GONE);
 
         GradientDrawable bg = new GradientDrawable();
-        int dialogBg = Theme.getColor(Theme.key_dialogBackground);
-        int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+        int dialogBg = SoundGramDesignTokens.themeColor(Theme.key_dialogBackground);
+        int accent = SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton);
         bg.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(dialogBg, 245));
         bg.setCornerRadius(AndroidUtilities.dp(16));
         bg.setStroke(AndroidUtilities.dp(1), androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 80));
@@ -1896,13 +1900,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         importBannerTitle = new TextView(context);
         importBannerTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         importBannerTitle.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-        importBannerTitle.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        SoundGramDesignTokens.text(importBannerTitle, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextBlack));
         importBannerTitle.setText("Импорт музыки...");
         textCol.addView(importBannerTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         importBannerSubtitle = new TextView(context);
         importBannerSubtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
-        importBannerSubtitle.setTextColor(Theme.getColor(Theme.key_dialogTextGray));
+        SoundGramDesignTokens.text(importBannerSubtitle, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextGray));
         importBannerSubtitle.setSingleLine(true);
         importBannerSubtitle.setEllipsize(TextUtils.TruncateAt.END);
         textCol.addView(importBannerSubtitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
@@ -1913,7 +1917,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         importBannerCancelBtn.setText("Отмена");
         importBannerCancelBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         importBannerCancelBtn.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-        int redColor = Theme.getColor(Theme.key_text_RedBold);
+        int redColor = SoundGramDesignTokens.themeColor(Theme.key_text_RedBold);
         importBannerCancelBtn.setTextColor(redColor);
         importBannerCancelBtn.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(4), AndroidUtilities.dp(10), AndroidUtilities.dp(4));
         GradientDrawable cancelBg = new GradientDrawable();
@@ -2067,13 +2071,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         container.setOrientation(LinearLayout.VERTICAL);
 
         // Жидкое стекло: полупрозрачный фон + скруглённые углы сверху
-        int bgColor = Theme.getColor(Theme.key_dialogBackground);
+        int bgColor = SoundGramDesignTokens.themeColor(Theme.key_dialogBackground);
         GradientDrawable sheetBg = new GradientDrawable();
         sheetBg.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(bgColor, 242));
         float radius = AndroidUtilities.dp(28);
         sheetBg.setCornerRadii(new float[]{radius, radius, radius, radius, 0, 0, 0, 0});
         sheetBg.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.getLineColor());
-        container.setBackground(sheetBg);
+        SoundGramDesignTokens.background(container, () -> { sheetBg.setColor(SoundGramDesignTokens.getSurface1Color()); sheetBg.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.getLineColor()); return sheetBg; });
         container.setPadding(0, AndroidUtilities.dp(8), 0, AndroidUtilities.dp(12));
 
         // ── Ручка drag ────────────────────────────────────────────────────────
@@ -2081,7 +2085,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         GradientDrawable handleBg = new GradientDrawable();
         handleBg.setColor(SoundGramDesignTokens.getLineColor());
         handleBg.setCornerRadius(AndroidUtilities.dp(3));
-        handle.setBackground(handleBg);
+        SoundGramDesignTokens.background(handle, () -> { handleBg.setColor(SoundGramDesignTokens.getLineColor()); return handleBg; });
         FrameLayout handleWrapper = new FrameLayout(context);
         handleWrapper.addView(handle, new FrameLayout.LayoutParams(
                 AndroidUtilities.dp(40), AndroidUtilities.dp(4), Gravity.CENTER));
@@ -2089,13 +2093,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 LayoutHelper.MATCH_PARENT, 24, 0, 0, 0, 16));
 
         // ── Заголовок листа ───────────────────────────────────────────────────
-        int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+        int accent = SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton);
 
         TextView sheetTitle = new TextView(context);
         sheetTitle.setText(getString(R.string.sg_wave_settings_title));
         sheetTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
         sheetTitle.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-        sheetTitle.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        SoundGramDesignTokens.text(sheetTitle, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextBlack));
         sheetTitle.setGravity(Gravity.CENTER);
         container.addView(sheetTitle, LayoutHelper.createLinear(
                 LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
@@ -2106,7 +2110,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         genreLabel.setText(getString(R.string.sg_wave_genre_label));
         genreLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
         genreLabel.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-        genreLabel.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        SoundGramDesignTokens.text(genreLabel, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
         genreLabel.setLetterSpacing(0.10f);
         container.addView(genreLabel, LayoutHelper.createLinear(
                 LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
@@ -2142,14 +2146,14 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         applyBtn.setGravity(Gravity.CENTER);
         applyBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         applyBtn.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-        applyBtn.setTextColor(Theme.getColor(Theme.key_chats_actionIcon));
+        SoundGramDesignTokens.text(applyBtn, () -> SoundGramDesignTokens.themeColor(Theme.key_chats_actionIcon));
 
         GradientDrawable applyBg = new GradientDrawable();
-        applyBg.setColor(Theme.getColor(Theme.key_chats_actionBackground));
+        applyBg.setColor(SoundGramDesignTokens.themeColor(Theme.key_chats_actionBackground));
         applyBg.setCornerRadius(AndroidUtilities.dp(16));
         applyBg.setStroke(AndroidUtilities.dp(1),
-                androidx.core.graphics.ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), 55));
-        applyBtn.setBackground(applyBg);
+                androidx.core.graphics.ColorUtils.setAlphaComponent(SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText), 55));
+        SoundGramDesignTokens.background(applyBtn, () -> { applyBg.setColor(SoundGramDesignTokens.themeColor(Theme.key_chats_actionBackground)); return applyBg; });
         if (Build.VERSION.SDK_INT >= 21) applyBtn.setElevation(AndroidUtilities.dp(4));
 
         applyBtn.setOnClickListener(v -> {
@@ -2310,8 +2314,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     ? getString(SmartRadioEngine.isGenrePreparing(currentAccount) ? R.string.sg_wave_genre_preparing
                     : SmartRadioEngine.getSessionId(currentAccount) != 0 ? R.string.sg_wave_genre_queued : R.string.sg_wave_genre_ready)
                     : loading ? getString(R.string.sg_wave_switching) : isPlayingWave ? "В эфире" : "В эфир");
-            waveLiveText.setTextColor(isPlayingWave && !loading
-                    ? SoundGramDesignTokens.COLOR_ACCENT : SoundGramDesignTokens.COLOR_TEXT);
+            SoundGramDesignTokens.text(waveLiveText, () -> isPlayingWave && !loading
+                    ? SoundGramDesignTokens.COLOR_ACCENT_TEXT : SoundGramDesignTokens.COLOR_TEXT);
         }
     }
 
@@ -2459,13 +2463,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         container.setGravity(Gravity.CENTER_HORIZONTAL);
 
         // Жидкое стекло: полупрозрачный диалоговый фон + скруглённые верхние углы
-        int bgColor = Theme.getColor(Theme.key_dialogBackground);
+        int bgColor = SoundGramDesignTokens.themeColor(Theme.key_dialogBackground);
         android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
         gd.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(bgColor, 230));
         float r = AndroidUtilities.dp(24);
         gd.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         gd.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.getLineColor());
-        container.setBackground(gd);
+        SoundGramDesignTokens.background(container, () -> { gd.setColor(SoundGramDesignTokens.getSurface1Color()); gd.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.getLineColor()); return gd; });
         if (Build.VERSION.SDK_INT >= 21) container.setElevation(AndroidUtilities.dp(8));
         container.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(20),
                 AndroidUtilities.dp(24), AndroidUtilities.dp(36));
@@ -2475,7 +2479,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         android.graphics.drawable.GradientDrawable handleBg = new android.graphics.drawable.GradientDrawable();
         handleBg.setColor(SoundGramDesignTokens.getLineColor());
         handleBg.setCornerRadius(AndroidUtilities.dp(2));
-        handle.setBackground(handleBg);
+        SoundGramDesignTokens.background(handle, () -> { handleBg.setColor(SoundGramDesignTokens.getLineColor()); return handleBg; });
         FrameLayout handleWrapper = new FrameLayout(getParentActivity());
         handleWrapper.addView(handle, new FrameLayout.LayoutParams(
                 AndroidUtilities.dp(36), AndroidUtilities.dp(4), Gravity.CENTER_HORIZONTAL));
@@ -2483,7 +2487,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 20, 0, 0, 0, 20));
 
         // Иконка — фиолетовый круг с инфо-иконкой
-        int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+        int accent = SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton);
         FrameLayout iconCircle = new FrameLayout(getParentActivity());
         android.graphics.drawable.GradientDrawable iconBg = new android.graphics.drawable.GradientDrawable();
         iconBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
@@ -2506,7 +2510,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         titleView.setText(getString(R.string.stat));
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22);
         titleView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-        titleView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        SoundGramDesignTokens.text(titleView, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextBlack));
         titleView.setGravity(Gravity.CENTER);
         container.addView(titleView,
                 LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
@@ -2563,7 +2567,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         card.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(14),
                 AndroidUtilities.dp(8), AndroidUtilities.dp(14));
 
-        int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+        int accent = SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton);
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
         bg.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 25));
         bg.setCornerRadius(AndroidUtilities.dp(18));
@@ -2583,7 +2587,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         valueTv.setText(value);
         valueTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
         valueTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-        valueTv.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        SoundGramDesignTokens.text(valueTv, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextBlack));
         valueTv.setGravity(Gravity.CENTER);
         valueTv.setMaxLines(2);
         valueTv.setEllipsize(TextUtils.TruncateAt.END);
@@ -2593,7 +2597,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         TextView labelTv = new TextView(context);
         labelTv.setText(label);
         labelTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
-        labelTv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        SoundGramDesignTokens.text(labelTv, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
         labelTv.setGravity(Gravity.CENTER);
         card.addView(labelTv, LayoutHelper.createLinear(
                 LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
@@ -3049,7 +3053,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     public static void setAudioCover(BackupImageView coverImage, MessageObject msg, String filter, int radius) {
         if (coverImage == null) return;
         coverImage.setRoundRadius(AndroidUtilities.dp(radius));
-        android.graphics.drawable.Drawable placeholder = Theme.createRoundRectDrawable(AndroidUtilities.dp(radius), Theme.getColor(Theme.key_graySection));
+        android.graphics.drawable.ShapeDrawable placeholder = Theme.createRoundRectDrawable(AndroidUtilities.dp(radius), SoundGramDesignTokens.getSurface3Color());
+        SoundGramDesignTokens.refreshWithTheme(coverImage, () -> {
+            placeholder.getPaint().setColor(SoundGramDesignTokens.getSurface3Color());
+            coverImage.invalidate();
+        });
 
         if (msg == null) {
             coverImage.setImageDrawable(placeholder);
@@ -3648,21 +3656,10 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         return glassBg;
     }
 
-    private static final int[] ALBUM_PLACEHOLDER_COLORS = new int[]{
-        0xFF363636, 0xFF2B3B48, 0xFF3B4D28, 0xFF3E3048, 0xFF4A3A2A, 0xFF2D403E
-    };
-
     public static android.graphics.drawable.GradientDrawable createAlbumPlaceholderDrawable(int index) {
-        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
-        int color = ALBUM_PLACEHOLDER_COLORS[Math.abs(index) % ALBUM_PLACEHOLDER_COLORS.length];
-        gd.setColor(color);
-        gd.setCornerRadii(new float[]{
-                AndroidUtilities.dp(4), AndroidUtilities.dp(4),
-                AndroidUtilities.dp(4), AndroidUtilities.dp(4),
-                AndroidUtilities.dp(4), AndroidUtilities.dp(4),
-                AndroidUtilities.dp(40), AndroidUtilities.dp(40)
-        });
-        return gd;
+        return SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.getSurface3Color(),
+                SoundGramDesignTokens.RADIUS_ARTWORK, SoundGramDesignTokens.RADIUS_ARTWORK,
+                SoundGramDesignTokens.RADIUS_ARTWORK, SoundGramDesignTokens.RADIUS_ARTWORK);
     }
 
     // 4. Адаптер для 3-й вкладки (Альбомы из канала)
@@ -3695,7 +3692,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             layout.addView(coverFrame, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
 
             TextView titleText = new TextView(mContext);
-            titleText.setTextColor(SoundGramDesignTokens.getTextColor());
+            SoundGramDesignTokens.text(titleText, () -> SoundGramDesignTokens.getTextColor());
             titleText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             titleText.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
             titleText.setGravity(Gravity.START);
@@ -3704,7 +3701,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             layout.addView(titleText, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 2));
 
             TextView artistText = new TextView(mContext);
-            artistText.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+            SoundGramDesignTokens.text(artistText, () -> SoundGramDesignTokens.getTextMutedColor());
             artistText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
             artistText.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
             artistText.setGravity(Gravity.START);
@@ -3745,10 +3742,10 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 title = p[1].trim();
             }
 
-            titleText.setTextColor(SoundGramDesignTokens.getTextColor());
+            SoundGramDesignTokens.text(titleText, () -> SoundGramDesignTokens.getTextColor());
             titleText.setText(title);
 
-            artistText.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+            SoundGramDesignTokens.text(artistText, () -> SoundGramDesignTokens.getTextMutedColor());
             if (!TextUtils.isEmpty(artist) && !"Unknown".equalsIgnoreCase(artist) && !artist.toLowerCase().contains("неизвестный")) {
                 artistText.setText(artist);
                 artistText.setVisibility(View.VISIBLE);
@@ -3825,8 +3822,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     }
 
     private void createSearchMenu(Context context, LinearLayout container) {
-        int accentColor = Theme.getColor(Theme.key_featuredStickers_addButton);
-        int bgColor = Theme.getColor(Theme.key_windowBackgroundWhite);
+        int accentColor = SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton);
+        int bgColor = SoundGramDesignTokens.getBgColor();
 
         FrameLayout topBar = new FrameLayout(context);
 
@@ -3841,8 +3838,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         if (needBackBtn) {
             backBtn = new ImageView(context);
             backBtn.setImageResource(R.drawable.ic_ab_back);
-            backBtn.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), PorterDuff.Mode.SRC_IN);
-            backBtn.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 1));
+            SoundGramDesignTokens.icon(backBtn, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
+            backBtn.setBackground(Theme.createSelectorDrawable(SoundGramDesignTokens.themeColor(Theme.key_listSelector), 1));
             backBtn.setScaleType(ImageView.ScaleType.CENTER);
             backBtn.setContentDescription(LocaleController.getString(R.string.Back));
             backBtn.setOnClickListener(v -> finishFragment());
@@ -3850,8 +3847,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
         statsBtn = new ImageView(context);
         statsBtn.setImageResource(R.drawable.msg_info);
-        statsBtn.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon), PorterDuff.Mode.SRC_IN);
-        statsBtn.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 1));
+        SoundGramDesignTokens.icon(statsBtn, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayIcon));
+        statsBtn.setBackground(Theme.createSelectorDrawable(SoundGramDesignTokens.themeColor(Theme.key_listSelector), 1));
         statsBtn.setScaleType(ImageView.ScaleType.CENTER);
         statsBtn.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
 
@@ -3884,7 +3881,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         headerTitle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         headerTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
         headerTitle.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-        headerTitle.setTextColor(soundgram.ui.SoundGramDesignTokens.COLOR_TEXT);
+        SoundGramDesignTokens.text(headerTitle, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT);
         headerTitle.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         headerTitle.setLetterSpacing(0.02f);
         headerTitle.setSingleLine(true);
@@ -3892,8 +3889,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
         searchIconBtn = new ImageView(context);
         searchIconBtn.setImageResource(R.drawable.msg_search);
-        searchIconBtn.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon), PorterDuff.Mode.SRC_IN);
-        searchIconBtn.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 1));
+        SoundGramDesignTokens.icon(searchIconBtn, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayIcon));
+        searchIconBtn.setBackground(Theme.createSelectorDrawable(SoundGramDesignTokens.themeColor(Theme.key_listSelector), 1));
         searchIconBtn.setScaleType(ImageView.ScaleType.CENTER);
         searchIconBtn.setContentDescription(LocaleController.getString(R.string.Search));
         searchIconBtn.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -3901,8 +3898,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
         refreshBtn = new ImageView(context);
         refreshBtn.setImageResource(R.drawable.msg_download);
-        refreshBtn.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon), PorterDuff.Mode.SRC_IN);
-        refreshBtn.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 1));
+        SoundGramDesignTokens.icon(refreshBtn, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayIcon));
+        refreshBtn.setBackground(Theme.createSelectorDrawable(SoundGramDesignTokens.themeColor(Theme.key_listSelector), 1));
         refreshBtn.setScaleType(ImageView.ScaleType.CENTER);
         refreshBtn.setContentDescription(getString(R.string.ImportMusicTrack));
         refreshBtn.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -3933,7 +3930,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         searchBackBtn.setImageResource(R.drawable.ic_ab_back);
         searchBackBtn.setColorFilter(new PorterDuffColorFilter(SoundGramDesignTokens.COLOR_TEXT, PorterDuff.Mode.SRC_IN));
         searchBackBtn.setScaleType(ImageView.ScaleType.CENTER);
-        searchBackBtn.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 1));
+        searchBackBtn.setBackground(Theme.createSelectorDrawable(SoundGramDesignTokens.themeColor(Theme.key_listSelector), 1));
         searchBackBtn.setContentDescription(LocaleController.getString(R.string.Back));
         searchBackBtn.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         searchBackBtn.setOnClickListener(v -> { applySpringClick(v); SoundGramTTS.speak(v, searchBackBtn.getContentDescription()); closeSearch(); });
@@ -3944,7 +3941,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         searchBg.setColor(SoundGramDesignTokens.COLOR_SURFACE_1);
         searchBg.setCornerRadius(AndroidUtilities.dp(24));
         searchBg.setStroke(AndroidUtilities.dp(1f), SoundGramDesignTokens.COLOR_LINE);
-        searchFieldContainer.setBackground(searchBg);
+        SoundGramDesignTokens.background(searchFieldContainer, () -> { searchBg.setColor(SoundGramDesignTokens.COLOR_SURFACE_1); searchBg.setStroke(AndroidUtilities.dp(1f), SoundGramDesignTokens.COLOR_LINE); return searchBg; });
         searchFieldContainer.setPadding(AndroidUtilities.dp(14), 0, AndroidUtilities.dp(10), 0);
 
         ImageView searchInnerIcon = new ImageView(context);
@@ -3957,7 +3954,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         searchField.setContentDescription(LocaleController.getString(R.string.sg_search_hint));
         searchField.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         searchField.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-        searchField.setTextColor(SoundGramDesignTokens.COLOR_TEXT);
+        SoundGramDesignTokens.text(searchField, () -> SoundGramDesignTokens.COLOR_TEXT);
         searchField.setHintTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
         searchField.setSingleLine(true);
         searchField.setBackgroundDrawable(null);
@@ -4029,13 +4026,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
             Runnable updateChipStyle = () -> {
                 boolean active = (currentSearchFilter == chipIdx);
-                chipTv.setTextColor(active ? SoundGramDesignTokens.COLOR_ON_ACCENT : SoundGramDesignTokens.COLOR_TEXT_SECONDARY);
+                SoundGramDesignTokens.text(chipTv, () -> active ? SoundGramDesignTokens.COLOR_ON_ACCENT : SoundGramDesignTokens.COLOR_TEXT_SECONDARY);
                 GradientDrawable chipBg = new GradientDrawable();
                 chipBg.setColor(active ? SoundGramDesignTokens.COLOR_ACCENT : SoundGramDesignTokens.COLOR_SURFACE_1);
                 chipBg.setCornerRadius(AndroidUtilities.dp(14));
-                chipTv.setBackground(chipBg);
+                SoundGramDesignTokens.background(chipTv, () -> { chipBg.setColor(active ? SoundGramDesignTokens.COLOR_ACCENT : SoundGramDesignTokens.COLOR_SURFACE_1); return chipBg; });
             };
-            updateChipStyle.run();
+            SoundGramDesignTokens.refreshWithTheme(chipTv, updateChipStyle);
             chipTv.setTag(updateChipStyle);
             if (chipIdx == 2) homeArtistSearchChip = chipTv;
             chipTv.setOnClickListener(v -> {
@@ -4055,7 +4052,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         searchHeaderLayout.addView(chipsScroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         musicSearchStatus = new TextView(context);
         musicSearchStatus.setTextSize(12);
-        musicSearchStatus.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+        SoundGramDesignTokens.text(musicSearchStatus, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
         musicSearchStatus.setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16), AndroidUtilities.dp(6));
         searchHeaderLayout.addView(musicSearchStatus, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
@@ -4458,7 +4455,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
             BackupImageView box = new BackupImageView(context);
             box.setRoundRadius(AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(20));
-            box.setBackground(SoundGramDesignTokens.makePlaylistCardDrawable(4, 4, 4, 20));
+            SoundGramDesignTokens.background(box, () -> SoundGramDesignTokens.makePlaylistCardDrawable(4, 4, 4, 20));
             setLibPlaylistCover(box, m, 8);
             item.addView(box, LayoutHelper.createLinear(68, 68));
 
@@ -4466,7 +4463,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             label.setText(m.title);
             label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
             label.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-            label.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+            SoundGramDesignTokens.text(label, () -> SoundGramDesignTokens.getTextMutedColor());
             label.setSingleLine(true);
             label.setEllipsize(TextUtils.TruncateAt.END);
             label.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -4513,20 +4510,20 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             emptyCard.setOrientation(LinearLayout.VERTICAL);
             emptyCard.setGravity(Gravity.CENTER);
             emptyCard.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(20), AndroidUtilities.dp(16), AndroidUtilities.dp(20));
-            emptyCard.setBackground(SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.getSurface1Color(), 16, 16, 16, 16));
+            SoundGramDesignTokens.background(emptyCard, () -> SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.getSurface1Color(), 16, 16, 16, 16));
 
             TextView emptyTitle = new TextView(context);
             emptyTitle.setText("+ Создать первый плейлист");
             emptyTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             emptyTitle.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-            emptyTitle.setTextColor(SoundGramDesignTokens.getAccentColor());
+            SoundGramDesignTokens.text(emptyTitle, () -> SoundGramDesignTokens.getAccentColor());
             emptyCard.addView(emptyTitle);
 
             TextView emptySub = new TextView(context);
             emptySub.setText("соберите свою коллекцию треков");
             emptySub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
             emptySub.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-            emptySub.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+            SoundGramDesignTokens.text(emptySub, () -> SoundGramDesignTokens.getTextMutedColor());
             emptyCard.addView(emptySub, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
 
             emptyCard.setOnClickListener(v -> {
@@ -4547,7 +4544,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 heroCard.setOrientation(LinearLayout.HORIZONTAL);
                 heroCard.setGravity(Gravity.CENTER_VERTICAL);
                 heroCard.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16));
-                heroCard.setBackground(SoundGramDesignTokens.makePlaylistCardDrawable(4, 4, 4, 56, 0xFF282828));
+                SoundGramDesignTokens.background(heroCard, () -> SoundGramDesignTokens.makePlaylistCardDrawable(4, 4, 4, 56));
 
                 BackupImageView cover = new BackupImageView(context);
                 cover.setRoundRadius(AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(40));
@@ -4562,7 +4559,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 title.setText(m.title);
                 title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22);
                 title.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-                title.setTextColor(SoundGramDesignTokens.getTextColor());
+                SoundGramDesignTokens.text(title, () -> SoundGramDesignTokens.getTextColor());
                 title.setSingleLine(true);
                 title.setEllipsize(TextUtils.TruncateAt.END);
                 textCol.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -4571,7 +4568,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 sub.setText(soundgram.ui.SoundGramDesignTokens.formatTracksCount(m.trackCount));
                 sub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
                 sub.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-                sub.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+                SoundGramDesignTokens.text(sub, () -> SoundGramDesignTokens.getTextMutedColor());
                 textCol.addView(sub, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
 
                 heroCard.addView(textCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
@@ -4593,7 +4590,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 tallCard.setOrientation(LinearLayout.VERTICAL);
                 tallCard.setGravity(Gravity.BOTTOM);
                 tallCard.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(14), AndroidUtilities.dp(14), AndroidUtilities.dp(14));
-                tallCard.setBackground(SoundGramDesignTokens.makePlaylistCardDrawable(56, 4, 4, 4, 0xFF23322C));
+                SoundGramDesignTokens.background(tallCard, () -> SoundGramDesignTokens.makePlaylistCardDrawable(56, 4, 4, 4));
 
                 BackupImageView tallCover = new BackupImageView(context);
                 tallCover.setRoundRadius(AndroidUtilities.dp(28), AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(4));
@@ -4604,7 +4601,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 tallTitle.setText(tallM.title);
                 tallTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 tallTitle.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-                tallTitle.setTextColor(SoundGramDesignTokens.getTextColor());
+                SoundGramDesignTokens.text(tallTitle, () -> SoundGramDesignTokens.getTextColor());
                 tallTitle.setSingleLine(true);
                 tallTitle.setEllipsize(TextUtils.TruncateAt.END);
                 tallCard.addView(tallTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -4613,7 +4610,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 tallSub.setText(soundgram.ui.SoundGramDesignTokens.formatTracksCount(tallM.trackCount));
                 tallSub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
                 tallSub.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-                tallSub.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+                SoundGramDesignTokens.text(tallSub, () -> SoundGramDesignTokens.getTextMutedColor());
                 tallCard.addView(tallSub, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
 
                 tallCard.setOnClickListener(v -> {
@@ -4631,7 +4628,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     cardSm1.setOrientation(LinearLayout.HORIZONTAL);
                     cardSm1.setGravity(Gravity.CENTER_VERTICAL);
                     cardSm1.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(8), AndroidUtilities.dp(10), AndroidUtilities.dp(8));
-                    cardSm1.setBackground(SoundGramDesignTokens.makePlaylistCardDrawable(4, 4, 24, 4, 0xFF2A2533));
+                    SoundGramDesignTokens.background(cardSm1, () -> SoundGramDesignTokens.makePlaylistCardDrawable(4, 4, 24, 4));
 
                     BackupImageView sm1Cover = new BackupImageView(context);
                     sm1Cover.setRoundRadius(AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(16), AndroidUtilities.dp(4));
@@ -4645,7 +4642,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     t1.setText(sm1.title);
                     t1.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                     t1.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-                    t1.setTextColor(SoundGramDesignTokens.getTextColor());
+                    SoundGramDesignTokens.text(t1, () -> SoundGramDesignTokens.getTextColor());
                     t1.setSingleLine(true);
                     t1.setEllipsize(TextUtils.TruncateAt.END);
                     sm1Text.addView(t1);
@@ -4653,7 +4650,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     s1.setText(soundgram.ui.SoundGramDesignTokens.formatTracksCount(sm1.trackCount));
                     s1.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
                     s1.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-                    s1.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+                    SoundGramDesignTokens.text(s1, () -> SoundGramDesignTokens.getTextMutedColor());
                     sm1Text.addView(s1);
                     cardSm1.addView(sm1Text, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
 
@@ -4669,7 +4666,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                         cardSm2.setOrientation(LinearLayout.HORIZONTAL);
                         cardSm2.setGravity(Gravity.CENTER_VERTICAL);
                         cardSm2.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(8), AndroidUtilities.dp(10), AndroidUtilities.dp(8));
-                        cardSm2.setBackground(SoundGramDesignTokens.makePlaylistCardDrawable(4, 4, 4, 24, 0xFF332D29));
+                        SoundGramDesignTokens.background(cardSm2, () -> SoundGramDesignTokens.makePlaylistCardDrawable(4, 4, 4, 24));
 
                         BackupImageView sm2Cover = new BackupImageView(context);
                         sm2Cover.setRoundRadius(AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(16));
@@ -4683,7 +4680,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                         t2.setText(sm2.title);
                         t2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                         t2.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-                        t2.setTextColor(SoundGramDesignTokens.getTextColor());
+                        SoundGramDesignTokens.text(t2, () -> SoundGramDesignTokens.getTextColor());
                         t2.setSingleLine(true);
                         t2.setEllipsize(TextUtils.TruncateAt.END);
                         sm2Text.addView(t2);
@@ -4691,7 +4688,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                         s2.setText(soundgram.ui.SoundGramDesignTokens.formatTracksCount(sm2.trackCount));
                         s2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
                         s2.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-                        s2.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+                        SoundGramDesignTokens.text(s2, () -> SoundGramDesignTokens.getTextMutedColor());
                         sm2Text.addView(s2);
                         cardSm2.addView(sm2Text, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
 
@@ -4715,7 +4712,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 accCard.setOrientation(LinearLayout.HORIZONTAL);
                 accCard.setGravity(Gravity.CENTER_VERTICAL);
                 accCard.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(10), AndroidUtilities.dp(16), AndroidUtilities.dp(10));
-                accCard.setBackground(SoundGramDesignTokens.makeAccentChatCardDrawable());
+                SoundGramDesignTokens.background(accCard, () -> SoundGramDesignTokens.makeAccentChatCardDrawable());
 
                 BackupImageView accCover = new BackupImageView(context);
                 accCover.setRoundRadius(AndroidUtilities.dp(4), AndroidUtilities.dp(20), AndroidUtilities.dp(4), AndroidUtilities.dp(4));
@@ -4730,7 +4727,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 tAcc.setText(accM.title);
                 tAcc.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
                 tAcc.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-                tAcc.setTextColor(SoundGramDesignTokens.getOnAccentColor());
+                SoundGramDesignTokens.text(tAcc, () -> SoundGramDesignTokens.getOnAccentColor());
                 tAcc.setSingleLine(true);
                 tAcc.setEllipsize(TextUtils.TruncateAt.END);
                 accText.addView(tAcc);
@@ -4739,7 +4736,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 sAcc.setText(soundgram.ui.SoundGramDesignTokens.formatTracksCount(accM.trackCount));
                 sAcc.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
                 sAcc.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-                sAcc.setTextColor(androidx.core.graphics.ColorUtils.setAlphaComponent(SoundGramDesignTokens.getOnAccentColor(), 180));
+                SoundGramDesignTokens.text(sAcc, () -> androidx.core.graphics.ColorUtils.setAlphaComponent(SoundGramDesignTokens.getOnAccentColor(), 180));
                 accText.addView(sAcc, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
 
                 accCard.addView(accText, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
@@ -4761,7 +4758,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 cardD1.setOrientation(LinearLayout.HORIZONTAL);
                 cardD1.setGravity(Gravity.CENTER_VERTICAL);
                 cardD1.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(8), AndroidUtilities.dp(10), AndroidUtilities.dp(8));
-                cardD1.setBackground(SoundGramDesignTokens.makePlaylistCardDrawable(18, 4, 4, 4, 0xFF253038));
+                SoundGramDesignTokens.background(cardD1, () -> SoundGramDesignTokens.makePlaylistCardDrawable(18, 4, 4, 4));
 
                 BackupImageView d1Cover = new BackupImageView(context);
                 d1Cover.setRoundRadius(AndroidUtilities.dp(12), AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(4));
@@ -4775,7 +4772,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 td1.setText(d1.title);
                 td1.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 td1.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-                td1.setTextColor(SoundGramDesignTokens.getTextColor());
+                SoundGramDesignTokens.text(td1, () -> SoundGramDesignTokens.getTextColor());
                 td1.setSingleLine(true);
                 td1.setEllipsize(TextUtils.TruncateAt.END);
                 d1Text.addView(td1);
@@ -4783,7 +4780,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 sd1.setText(soundgram.ui.SoundGramDesignTokens.formatTracksCount(d1.trackCount));
                 sd1.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
                 sd1.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-                sd1.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+                SoundGramDesignTokens.text(sd1, () -> SoundGramDesignTokens.getTextMutedColor());
                 d1Text.addView(sd1);
                 cardD1.addView(d1Text, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
 
@@ -4799,7 +4796,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     cardD2.setOrientation(LinearLayout.HORIZONTAL);
                     cardD2.setGravity(Gravity.CENTER_VERTICAL);
                     cardD2.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(8), AndroidUtilities.dp(10), AndroidUtilities.dp(8));
-                    cardD2.setBackground(SoundGramDesignTokens.makePlaylistCardDrawable(4, 4, 18, 4, 0xFF382A2C));
+                    SoundGramDesignTokens.background(cardD2, () -> SoundGramDesignTokens.makePlaylistCardDrawable(4, 4, 18, 4));
 
                     BackupImageView d2Cover = new BackupImageView(context);
                     d2Cover.setRoundRadius(AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(12), AndroidUtilities.dp(4));
@@ -4813,7 +4810,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     td2.setText(d2.title);
                     td2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                     td2.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-                    td2.setTextColor(SoundGramDesignTokens.getTextColor());
+                    SoundGramDesignTokens.text(td2, () -> SoundGramDesignTokens.getTextColor());
                     td2.setSingleLine(true);
                     td2.setEllipsize(TextUtils.TruncateAt.END);
                     d2Text.addView(td2);
@@ -4821,7 +4818,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     sd2.setText(soundgram.ui.SoundGramDesignTokens.formatTracksCount(d2.trackCount));
                     sd2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
                     sd2.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-                    sd2.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+                    SoundGramDesignTokens.text(sd2, () -> SoundGramDesignTokens.getTextMutedColor());
                     d2Text.addView(sd2);
                     cardD2.addView(d2Text, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
 
@@ -4841,7 +4838,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 eCard.setOrientation(LinearLayout.HORIZONTAL);
                 eCard.setGravity(Gravity.CENTER_VERTICAL);
                 eCard.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(10), AndroidUtilities.dp(16), AndroidUtilities.dp(10));
-                eCard.setBackground(SoundGramDesignTokens.makePlaylistCardDrawable(4, 4, 56, 4, 0xFF262838));
+                SoundGramDesignTokens.background(eCard, () -> SoundGramDesignTokens.makePlaylistCardDrawable(4, 4, 56, 4));
 
                 BackupImageView eCover = new BackupImageView(context);
                 eCover.setRoundRadius(AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(28), AndroidUtilities.dp(4));
@@ -4856,7 +4853,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 tE.setText(eM.title);
                 tE.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
                 tE.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-                tE.setTextColor(SoundGramDesignTokens.getTextColor());
+                SoundGramDesignTokens.text(tE, () -> SoundGramDesignTokens.getTextColor());
                 tE.setSingleLine(true);
                 tE.setEllipsize(TextUtils.TruncateAt.END);
                 eText.addView(tE);
@@ -4865,7 +4862,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 sE.setText(soundgram.ui.SoundGramDesignTokens.formatTracksCount(eM.trackCount));
                 sE.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
                 sE.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-                sE.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+                SoundGramDesignTokens.text(sE, () -> SoundGramDesignTokens.getTextMutedColor());
                 eText.addView(sE, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
 
                 eCard.addView(eText, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
@@ -4932,7 +4929,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             albTitle.setText(title);
             albTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             albTitle.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-            albTitle.setTextColor(SoundGramDesignTokens.getTextColor());
+            SoundGramDesignTokens.text(albTitle, () -> SoundGramDesignTokens.getTextColor());
             albTitle.setSingleLine(true);
             albTitle.setEllipsize(TextUtils.TruncateAt.END);
             albCol.addView(albTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 0));
@@ -4947,7 +4944,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             }
             albArtist.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
             albArtist.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-            albArtist.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+            SoundGramDesignTokens.text(albArtist, () -> SoundGramDesignTokens.getTextMutedColor());
             albArtist.setSingleLine(true);
             albArtist.setEllipsize(TextUtils.TruncateAt.END);
             albCol.addView(albArtist, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
@@ -4999,13 +4996,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         mainTitle.setText("Библиотека");
         mainTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 38);
         mainTitle.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-        mainTitle.setTextColor(SoundGramDesignTokens.getTextColor());
+        SoundGramDesignTokens.text(mainTitle, () -> SoundGramDesignTokens.getTextColor());
         titleBlock.addView(mainTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         librarySubTitle = new TextView(context);
         librarySubTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         librarySubTitle.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-        librarySubTitle.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+        SoundGramDesignTokens.text(librarySubTitle, () -> SoundGramDesignTokens.getTextMutedColor());
         librarySubTitle.setLetterSpacing(0.02f);
         titleBlock.addView(librarySubTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
 
@@ -5058,7 +5055,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         emptyAlbumsSectionText.setText("нет сохранённых альбомов");
         emptyAlbumsSectionText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         emptyAlbumsSectionText.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-        emptyAlbumsSectionText.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+        SoundGramDesignTokens.text(emptyAlbumsSectionText, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
         emptyAlbumsSectionText.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(12), AndroidUtilities.dp(18), AndroidUtilities.dp(12));
         emptyAlbumsSectionText.setVisibility(View.GONE);
 
@@ -5102,7 +5099,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         albCollLabel = new TextView(context);
         albCollLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         albCollLabel.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-        albCollLabel.setTextColor(SoundGramDesignTokens.COLOR_TEXT_2);
+        SoundGramDesignTokens.text(albCollLabel, () -> SoundGramDesignTokens.COLOR_TEXT_2);
         albumsCollapsedView.addView(albCollLabel, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 14, 0, 0, 0));
 
         albumsSectionContent.addView(albumsCollapsedView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -5145,9 +5142,9 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         final EditText input = new EditText(activity);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setHint(getString(R.string.enttit));
-        input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
-        input.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
-        input.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(4), Theme.getColor(Theme.key_windowBackgroundGray)));
+        SoundGramDesignTokens.text(input, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextBlack));
+        input.setHintTextColor(SoundGramDesignTokens.themeColor(Theme.key_dialogTextHint));
+        input.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(4), SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundGray)));
         input.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10));
         container.addView(input, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         builder.setView(container);
@@ -5583,13 +5580,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         public View createView(Context context) {
             actionBar.setBackButtonImage(R.drawable.ic_ab_back);
             actionBar.setTitle(getString(R.string.addtrc));
-            actionBar.setBackgroundColor(Theme.getColor(Theme.key_actionBarDefault));
+            SoundGramDesignTokens.background(actionBar, () -> new android.graphics.drawable.ColorDrawable(SoundGramDesignTokens.themeColor(Theme.key_actionBarDefault)));
             actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
                 @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
             });
 
             SizeNotifierFrameLayout content = new SizeNotifierFrameLayout(context);
-            content.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            SoundGramDesignTokens.background(content, () -> new android.graphics.drawable.ColorDrawable(SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhite)));
             fragmentView = content;
 
             listView = new RecyclerListView(context);
@@ -5634,11 +5631,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 if (isAdded) {
                     cell.optionsButton.setImageResource(R.drawable.ic_ab_done);
                     cell.optionsButton.setContentDescription(getString(R.string.AccDescrMusicAdded));
-                    cell.optionsButton.setColorFilter(Theme.getColor(Theme.key_chats_actionBackground), PorterDuff.Mode.SRC_IN);
+                    SoundGramDesignTokens.icon(cell.optionsButton, () -> SoundGramDesignTokens.themeColor(Theme.key_chats_actionBackground));
                 } else {
                     cell.optionsButton.setImageResource(R.drawable.msg_add);
                     cell.optionsButton.setContentDescription(getString(R.string.AccDescrMusicAdd));
-                    cell.optionsButton.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon), PorterDuff.Mode.SRC_IN);
+                    SoundGramDesignTokens.icon(cell.optionsButton, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayIcon));
                 }
                 cell.optionsButton.setClickable(false);
             }
@@ -5757,7 +5754,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             actionBar.setBackButtonImage(R.drawable.ic_ab_back);
             actionBar.setTitle("");
             actionBar.setOccupyStatusBar(true);
-            actionBar.setBackgroundColor(SoundGramDesignTokens.COLOR_BG);
+            SoundGramDesignTokens.background(actionBar, () -> new android.graphics.drawable.ColorDrawable(SoundGramDesignTokens.COLOR_BG));
             actionBar.setItemsColor(SoundGramDesignTokens.COLOR_TEXT, false);
 
             ActionBarMenu menu = actionBar.createMenu();
@@ -5766,13 +5763,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 addBtn.setText("+ добавить");
                 addBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
                 addBtn.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-                addBtn.setTextColor(SoundGramDesignTokens.COLOR_ACCENT);
+                SoundGramDesignTokens.text(addBtn, () -> SoundGramDesignTokens.COLOR_ACCENT_TEXT);
                 addBtn.setGravity(Gravity.CENTER);
                 GradientDrawable addBtnBg = new GradientDrawable();
                 addBtnBg.setColor(SoundGramDesignTokens.COLOR_SURFACE_1);
                 addBtnBg.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.COLOR_LINE_STRONG);
                 addBtnBg.setCornerRadius(AndroidUtilities.dp(10));
-                addBtn.setBackground(addBtnBg);
+                SoundGramDesignTokens.background(addBtn, () -> { addBtnBg.setColor(SoundGramDesignTokens.COLOR_SURFACE_1); addBtnBg.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.COLOR_LINE_STRONG); return addBtnBg; });
                 addBtn.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(6), AndroidUtilities.dp(14), AndroidUtilities.dp(6));
                 addBtn.setOnClickListener(v -> {
                     applySpringClick(v);
@@ -5813,13 +5810,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 editBtn.setText(isEditingMode ? "готово" : "изменить");
                 editBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
                 editBtn.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-                editBtn.setTextColor(SoundGramDesignTokens.COLOR_ACCENT);
+                SoundGramDesignTokens.text(editBtn, () -> SoundGramDesignTokens.COLOR_ACCENT_TEXT);
                 editBtn.setGravity(Gravity.CENTER);
                 GradientDrawable editBtnBg = new GradientDrawable();
                 editBtnBg.setColor(SoundGramDesignTokens.COLOR_SURFACE_1);
                 editBtnBg.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.COLOR_LINE_STRONG);
                 editBtnBg.setCornerRadius(AndroidUtilities.dp(10));
-                editBtn.setBackground(editBtnBg);
+                SoundGramDesignTokens.background(editBtn, () -> { editBtnBg.setColor(SoundGramDesignTokens.COLOR_SURFACE_1); editBtnBg.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.COLOR_LINE_STRONG); return editBtnBg; });
                 editBtn.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(6), AndroidUtilities.dp(14), AndroidUtilities.dp(6));
                 editBtn.setOnClickListener(v -> {
                     applySpringClick(v);
@@ -5853,7 +5850,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             });
 
             SizeNotifierFrameLayout content = new SizeNotifierFrameLayout(context);
-            content.setBackgroundColor(SoundGramDesignTokens.COLOR_BG);
+            SoundGramDesignTokens.background(content, () -> new android.graphics.drawable.ColorDrawable(SoundGramDesignTokens.COLOR_BG));
             fragmentView = content;
 
             listView = new RecyclerListView(context);
@@ -5861,7 +5858,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             adapter = new PlaylistMusicAdapter(context);
             listView.setAdapter(adapter);
             listView.addItemDecoration(new TrackItemDecoration(6, 12, true));
-            listView.setPadding(0, 0, 0, AndroidUtilities.dp(88));
+            listView.setPadding(0, 0, 0, AndroidUtilities.dp(SoundGramDesignTokens.miniPlayerHeight() + 24));
             listView.setClipToPadding(false);
             listView.setOnItemClickListener((view, position) -> {
                 int viewType = adapter.getItemViewType(position);
@@ -5891,11 +5888,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             int initialNavBar = AndroidUtilities.navigationBarHeight;
             int initBottomMargin = initialNavBar + AndroidUtilities.dp(8);
             MiniPlayerView miniPlayerView = new MiniPlayerView(context, this);
-            content.addView(miniPlayerView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 64, Gravity.BOTTOM, 8, 0, 8, 0));
+            content.addView(miniPlayerView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, SoundGramDesignTokens.miniPlayerHeight(), Gravity.BOTTOM, 8, 0, 8, 0));
             FrameLayout.LayoutParams miniLp = (FrameLayout.LayoutParams) miniPlayerView.getLayoutParams();
             miniLp.bottomMargin = initBottomMargin;
             miniPlayerView.setLayoutParams(miniLp);
-            listView.setPadding(0, 0, 0, initBottomMargin + AndroidUtilities.dp(72));
+            listView.setPadding(0, 0, 0, initBottomMargin + AndroidUtilities.dp(SoundGramDesignTokens.miniPlayerHeight() + 8));
 
             androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
                 int nb = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()).bottom;
@@ -5908,7 +5905,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                         miniPlayerView.setLayoutParams(lp);
                     }
                 }
-                int targetListPad = targetBottom + AndroidUtilities.dp(72);
+                int targetListPad = targetBottom + AndroidUtilities.dp(SoundGramDesignTokens.miniPlayerHeight() + 8);
                 if (listView != null && listView.getPaddingBottom() != targetListPad) {
                     listView.setPadding(0, 0, 0, targetListPad);
                 }
@@ -6276,9 +6273,9 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             container.setOrientation(LinearLayout.VERTICAL);
 
             android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
-            gd.setColor(Theme.getColor(Theme.key_dialogBackground));
+            gd.setColor(SoundGramDesignTokens.themeColor(Theme.key_dialogBackground));
             gd.setCornerRadii(new float[]{AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), 0, 0, 0, 0});
-            container.setBackground(gd);
+            SoundGramDesignTokens.background(container, () -> { gd.setColor(SoundGramDesignTokens.themeColor(Theme.key_dialogBackground)); return gd; });
             container.setPadding(0, AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16));
 
             LinearLayout header = new LinearLayout(context);
@@ -6295,14 +6292,14 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
             TextView title = new TextView(context);
             title.setText(msg.getMusicTitle());
-            title.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+            SoundGramDesignTokens.text(title, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextBlack));
             title.setTextSize(16);
             title.setSingleLine(true);
             title.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
 
             TextView artist = new TextView(context);
             artist.setText(msg.getMusicAuthor());
-            artist.setTextColor(Theme.getColor(Theme.key_dialogTextGray2));
+            SoundGramDesignTokens.text(artist, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextGray2));
             artist.setTextSize(14);
             artist.setSingleLine(true);
 
@@ -6313,7 +6310,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             container.addView(header);
 
             View divider = new View(context);
-            divider.setBackgroundColor(Theme.getColor(Theme.key_divider));
+            SoundGramDesignTokens.background(divider, () -> new android.graphics.drawable.ColorDrawable(SoundGramDesignTokens.themeColor(Theme.key_divider)));
             container.addView(divider, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 1, 0, 0, 0, 8));
 
             if (isForeign) {
@@ -6321,7 +6318,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 addRow.setOrientation(LinearLayout.HORIZONTAL);
                 addRow.setGravity(Gravity.CENTER_VERTICAL);
                 addRow.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(12), AndroidUtilities.dp(16), AndroidUtilities.dp(12));
-                addRow.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 0));
+                addRow.setBackground(Theme.createSelectorDrawable(SoundGramDesignTokens.themeColor(Theme.key_listSelector), 0));
                 addRow.setOnClickListener(v -> {
                     builder.getDismissRunnable().run();
                     PublicLibraryManager.copyTrackToMyLibrary(currentAccount, channelId, msg, () -> {
@@ -6331,12 +6328,12 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
                 ImageView addIcon = new ImageView(context);
                 addIcon.setImageResource(R.drawable.msg_add);
-                addIcon.setColorFilter(Theme.getColor(Theme.key_dialogTextBlack), PorterDuff.Mode.SRC_IN);
+                SoundGramDesignTokens.icon(addIcon, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextBlack));
                 addRow.addView(addIcon, LayoutHelper.createLinear(24, 24));
 
                 TextView addText = new TextView(context);
                 addText.setText(getString(R.string.sg_add_to_library));
-                addText.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+                SoundGramDesignTokens.text(addText, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextBlack));
                 addText.setTextSize(16);
 
                 addRow.addView(addText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 16, 0, 0, 0));
@@ -6346,7 +6343,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 deleteRow.setOrientation(LinearLayout.HORIZONTAL);
                 deleteRow.setGravity(Gravity.CENTER_VERTICAL);
                 deleteRow.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(12), AndroidUtilities.dp(16), AndroidUtilities.dp(12));
-                deleteRow.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 0));
+                deleteRow.setBackground(Theme.createSelectorDrawable(SoundGramDesignTokens.themeColor(Theme.key_listSelector), 0));
                 deleteRow.setOnClickListener(v -> {
                     builder.getDismissRunnable().run();
                     if (onDeleteCallback != null) onDeleteCallback.run();
@@ -6354,11 +6351,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
                 ImageView deleteIcon = new ImageView(context);
                 deleteIcon.setImageResource(R.drawable.msg_delete);
-                deleteIcon.setColorFilter(Theme.getColor(Theme.key_dialogIcon), PorterDuff.Mode.SRC_IN);
+                SoundGramDesignTokens.icon(deleteIcon, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogIcon));
 
                 TextView deleteText = new TextView(context);
                 deleteText.setText(getString(R.string.dlpl));
-                deleteText.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+                SoundGramDesignTokens.text(deleteText, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextBlack));
                 deleteText.setTextSize(16);
 
                 deleteRow.addView(deleteIcon, LayoutHelper.createLinear(24, 24));
@@ -6421,7 +6418,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     LinearLayout headerRoot = new LinearLayout(mContext);
                     headerRoot.setOrientation(LinearLayout.VERTICAL);
                     headerRoot.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(14), AndroidUtilities.dp(18), AndroidUtilities.dp(12));
-                    headerRoot.setBackgroundColor(SoundGramDesignTokens.COLOR_BG);
+                    SoundGramDesignTokens.background(headerRoot, () -> new android.graphics.drawable.ColorDrawable(SoundGramDesignTokens.COLOR_BG));
                     headerRoot.setLayoutParams(new RecyclerView.LayoutParams(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -6440,13 +6437,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     TextView changeCoverBadge = new TextView(mContext);
                     changeCoverBadge.setText("изменить");
                     changeCoverBadge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
-                    changeCoverBadge.setTextColor(SoundGramDesignTokens.getTextColor());
+                    SoundGramDesignTokens.text(changeCoverBadge, () -> SoundGramDesignTokens.getTextColor());
                     changeCoverBadge.setGravity(Gravity.CENTER);
                     GradientDrawable badgeBg = new GradientDrawable();
                     badgeBg.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(SoundGramDesignTokens.getSurface1Color(), 220));
                     badgeBg.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.getLineColor());
                     badgeBg.setCornerRadius(AndroidUtilities.dp(8));
-                    changeCoverBadge.setBackground(badgeBg);
+                    SoundGramDesignTokens.background(changeCoverBadge, () -> { badgeBg.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(SoundGramDesignTokens.getSurface1Color(), 220)); badgeBg.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.getLineColor()); return badgeBg; });
                     changeCoverBadge.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(4), AndroidUtilities.dp(10), AndroidUtilities.dp(4));
                     editBadgeContainer.addView(changeCoverBadge, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
                     editBadgeContainer.setVisibility(isEditingMode ? View.VISIBLE : View.GONE);
@@ -6471,12 +6468,12 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     categoryTv.setText("плейлист");
                     categoryTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
                     categoryTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-                    categoryTv.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                    SoundGramDesignTokens.text(categoryTv, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                     metaCol.addView(categoryTv, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 4));
 
                     TextView titleTv = new TextView(mContext);
                     titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 30);
-                    titleTv.setTextColor(SoundGramDesignTokens.COLOR_TEXT);
+                    SoundGramDesignTokens.text(titleTv, () -> SoundGramDesignTokens.COLOR_TEXT);
                     titleTv.setTypeface(AndroidUtilities.getTypeface("fonts/roundedmplus1c_bold.ttf") != null ? AndroidUtilities.getTypeface("fonts/roundedmplus1c_bold.ttf") : AndroidUtilities.bold());
                     titleTv.setSingleLine(true);
                     titleTv.setEllipsize(TextUtils.TruncateAt.END);
@@ -6485,7 +6482,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
                     EditText titleEdit = new EditText(mContext);
                     titleEdit.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22);
-                    titleEdit.setTextColor(SoundGramDesignTokens.COLOR_TEXT);
+                    SoundGramDesignTokens.text(titleEdit, () -> SoundGramDesignTokens.COLOR_TEXT);
                     titleEdit.setTypeface(AndroidUtilities.getTypeface("fonts/roundedmplus1c_bold.ttf") != null ? AndroidUtilities.getTypeface("fonts/roundedmplus1c_bold.ttf") : AndroidUtilities.bold());
                     titleEdit.setSingleLine(true);
                     titleEdit.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
@@ -6498,7 +6495,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     TextView metaTv = new TextView(mContext);
                     metaTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
                     metaTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-                    metaTv.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                    SoundGramDesignTokens.text(metaTv, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                     metaCol.addView(metaTv, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
                     topRow.addView(metaCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
@@ -6511,14 +6508,14 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
                     TextView playButton = new TextView(mContext);
                     playButton.setText("▷  Слушать");
-                    playButton.setTextColor(SoundGramDesignTokens.COLOR_ON_ACCENT);
+                    SoundGramDesignTokens.text(playButton, () -> SoundGramDesignTokens.COLOR_ON_ACCENT);
                     playButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
                     playButton.setTypeface(AndroidUtilities.bold());
                     playButton.setGravity(Gravity.CENTER);
                     GradientDrawable playBg = new GradientDrawable();
                     playBg.setColor(SoundGramDesignTokens.COLOR_ACCENT);
                     playBg.setCornerRadius(AndroidUtilities.dp(18));
-                    playButton.setBackground(playBg);
+                    SoundGramDesignTokens.background(playButton, () -> { playBg.setColor(SoundGramDesignTokens.COLOR_ACCENT); return playBg; });
                     playButton.setOnClickListener(v -> {
                         AudioPlayerAlert.currentSource = AudioPlayerAlert.SOURCE_PLAYLIST;
                         AudioPlayerAlert.currentSourceLabel = currentPlaylistName;
@@ -6530,13 +6527,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
                     ImageView shuffleButton = new ImageView(mContext);
                     shuffleButton.setImageResource(R.drawable.player_new_shuffle);
-                    shuffleButton.setColorFilter(SoundGramDesignTokens.COLOR_TEXT, PorterDuff.Mode.SRC_IN);
+                    SoundGramDesignTokens.icon(shuffleButton, () -> SoundGramDesignTokens.COLOR_TEXT);
                     shuffleButton.setScaleType(ImageView.ScaleType.CENTER);
                     GradientDrawable shufBg = new GradientDrawable();
                     shufBg.setColor(SoundGramDesignTokens.COLOR_SURFACE_1);
                     shufBg.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.COLOR_LINE_STRONG);
                     shufBg.setCornerRadius(AndroidUtilities.dp(18));
-                    shuffleButton.setBackground(shufBg);
+                    SoundGramDesignTokens.background(shuffleButton, () -> { shufBg.setColor(SoundGramDesignTokens.COLOR_SURFACE_1); shufBg.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.COLOR_LINE_STRONG); return shufBg; });
                     shuffleButton.setOnClickListener(v -> {
                         AudioPlayerAlert.currentSource = AudioPlayerAlert.SOURCE_PLAYLIST;
                         AudioPlayerAlert.currentSourceLabel = currentPlaylistName;
@@ -6554,7 +6551,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
                     TextView waveButton = new TextView(mContext);
                     waveButton.setText("Моя волна");
-                    waveButton.setTextColor(SoundGramDesignTokens.COLOR_TEXT);
+                    SoundGramDesignTokens.text(waveButton, () -> SoundGramDesignTokens.COLOR_TEXT);
                     waveButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                     waveButton.setTypeface(AndroidUtilities.bold());
                     waveButton.setGravity(Gravity.CENTER);
@@ -6563,7 +6560,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     waveBg.setColor(SoundGramDesignTokens.COLOR_SURFACE_1);
                     waveBg.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.COLOR_LINE_STRONG);
                     waveBg.setCornerRadius(AndroidUtilities.dp(18));
-                    waveButton.setBackground(waveBg);
+                    SoundGramDesignTokens.background(waveButton, () -> { waveBg.setColor(SoundGramDesignTokens.COLOR_SURFACE_1); waveBg.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.COLOR_LINE_STRONG); return waveBg; });
                     waveButton.setOnClickListener(v -> {
                         AudioPlayerAlert.currentSource = AudioPlayerAlert.SOURCE_WAVE;
                         AudioPlayerAlert.currentSourceLabel = "";
@@ -6595,7 +6592,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
                     // Thin divider
                     View div = new View(mContext);
-                    div.setBackgroundColor(SoundGramDesignTokens.COLOR_LINE);
+                    SoundGramDesignTokens.background(div, () -> new android.graphics.drawable.ColorDrawable(SoundGramDesignTokens.COLOR_LINE));
                     headerRoot.addView(div, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 1, 0, 0, 0, 14));
 
                     // Sorting chips row: [мой порядок] [недавние] [а—я]
@@ -6628,7 +6625,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     editHint.setText("перетащите ручку, чтобы поменять порядок");
                     editHint.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
                     editHint.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-                    editHint.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                    SoundGramDesignTokens.text(editHint, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                     editHint.setVisibility(isEditingMode ? View.VISIBLE : View.GONE);
                     editHint.setTag("edit_hint");
                     headerRoot.addView(editHint, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
@@ -6648,13 +6645,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     lp.leftMargin = AndroidUtilities.dp(8);
                     lp.rightMargin = AndroidUtilities.dp(8);
                     addCard.setLayoutParams(lp);
-                    addCard.setBackground(SoundGramDesignTokens.makePlaylistCardDrawable(4, 4, 4, 14));
+                    SoundGramDesignTokens.background(addCard, () -> SoundGramDesignTokens.makePlaylistCardDrawable(4, 4, 4, 14));
 
                     FrameLayout iconBox = new FrameLayout(mContext);
                     GradientDrawable iconBg = new GradientDrawable();
                     iconBg.setShape(GradientDrawable.OVAL);
                     iconBg.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(SoundGramDesignTokens.getAccentColor(), 35));
-                    iconBox.setBackground(iconBg);
+                    SoundGramDesignTokens.background(iconBox, () -> { iconBg.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(SoundGramDesignTokens.getAccentColor(), 35)); return iconBg; });
 
                     ImageView plusIcon = new ImageView(mContext);
                     plusIcon.setImageResource(R.drawable.msg_add);
@@ -6672,7 +6669,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     titleTv.setText("Добавить треки");
                     titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
                     titleTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-                    titleTv.setTextColor(SoundGramDesignTokens.getAccentColor());
+                    SoundGramDesignTokens.text(titleTv, () -> SoundGramDesignTokens.getAccentColor());
                     titleTv.setSingleLine(true);
                     textLayout.addView(titleTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
@@ -6680,7 +6677,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     subtitleTv.setText("выбрать треки из вашей библиотеки");
                     subtitleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
                     subtitleTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
-                    subtitleTv.setTextColor(SoundGramDesignTokens.getTextMutedColor());
+                    SoundGramDesignTokens.text(subtitleTv, () -> SoundGramDesignTokens.getTextMutedColor());
                     subtitleTv.setSingleLine(true);
                     textLayout.addView(subtitleTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
 
@@ -6818,22 +6815,22 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     AndroidUtilities.dp(4), AndroidUtilities.dp(4)
             });
             borderBg.setStroke(AndroidUtilities.dp(1), soundgram.ui.SoundGramDesignTokens.COLOR_LINE);
-            borderView.setBackground(borderBg);
+            SoundGramDesignTokens.background(borderView, () -> { borderBg.setStroke(AndroidUtilities.dp(1), soundgram.ui.SoundGramDesignTokens.COLOR_LINE); return borderBg; });
             coverFrame.addView(borderView, LayoutHelper.createFrame(108, 108));
 
             // Иконка плюса в круглом glowing-контейнере для создания
             FrameLayout createIconWrapper = new FrameLayout(mContext);
             GradientDrawable circleBg = new GradientDrawable();
             circleBg.setShape(GradientDrawable.OVAL);
-            circleBg.setColor(Theme.getColor(Theme.key_chats_actionBackground));
-            createIconWrapper.setBackground(circleBg);
+            circleBg.setColor(SoundGramDesignTokens.themeColor(Theme.key_chats_actionBackground));
+            SoundGramDesignTokens.background(createIconWrapper, () -> { circleBg.setColor(SoundGramDesignTokens.themeColor(Theme.key_chats_actionBackground)); return circleBg; });
             if (android.os.Build.VERSION.SDK_INT >= 21) {
                 createIconWrapper.setElevation(AndroidUtilities.dp(4));
             }
 
             ImageView plusIcon = new ImageView(mContext);
             plusIcon.setImageResource(R.drawable.msg_add);
-            plusIcon.setColorFilter(Theme.getColor(Theme.key_chats_actionIcon), PorterDuff.Mode.SRC_IN);
+            SoundGramDesignTokens.icon(plusIcon, () -> SoundGramDesignTokens.themeColor(Theme.key_chats_actionIcon));
             plusIcon.setScaleType(ImageView.ScaleType.CENTER);
             createIconWrapper.addView(plusIcon, LayoutHelper.createFrame(24, 24, Gravity.CENTER));
 
@@ -6844,7 +6841,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
             // ② Название плейлиста
             TextView nameText = new TextView(mContext);
-            nameText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            SoundGramDesignTokens.text(nameText, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
             nameText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             nameText.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
             nameText.setSingleLine(true);
@@ -6854,7 +6851,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
             // ③ Мета-информация (Количество треков)
             TextView countText = new TextView(mContext);
-            countText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            SoundGramDesignTokens.text(countText, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
             countText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
             countText.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
             countText.setSingleLine(true);
@@ -6887,12 +6884,12 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                         AndroidUtilities.dp(4), AndroidUtilities.dp(4)
                 });
                 defaultBorder.setStroke(AndroidUtilities.dp(1), soundgram.ui.SoundGramDesignTokens.COLOR_LINE);
-                borderView.setBackground(defaultBorder);
+                SoundGramDesignTokens.background(borderView, () -> { defaultBorder.setStroke(AndroidUtilities.dp(1), soundgram.ui.SoundGramDesignTokens.COLOR_LINE); return defaultBorder; });
 
                 PlaylistSyncManager.PlaylistData pData = foreignPlaylists.get(position);
                 String pName = !android.text.TextUtils.isEmpty(pData.title) ? pData.title : "Playlist";
                 nameText.setText(pName);
-                nameText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+                SoundGramDesignTokens.text(nameText, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
 
                 MessageObject coverMsg = null;
                 int trackCount = pData.trackLines != null ? pData.trackLines.size() : 0;
@@ -6932,14 +6929,14 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     AndroidUtilities.dp(4), AndroidUtilities.dp(4)
             });
             defaultBorder.setStroke(AndroidUtilities.dp(1), soundgram.ui.SoundGramDesignTokens.COLOR_LINE);
-            borderView.setBackground(defaultBorder);
+            SoundGramDesignTokens.background(borderView, () -> { defaultBorder.setStroke(AndroidUtilities.dp(1), soundgram.ui.SoundGramDesignTokens.COLOR_LINE); return defaultBorder; });
 
             if (position < 0 || position >= playlistFiles.size()) return;
             File pFile = playlistFiles.get(position);
             PlaylistSyncManager.PlaylistData pData = PlaylistSyncManager.readPlaylistFile(pFile);
             String pName = !android.text.TextUtils.isEmpty(pData.title) ? pData.title : pFile.getName().replace(".txt", "");
             nameText.setText(pName);
-            nameText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            SoundGramDesignTokens.text(nameText, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
 
             MessageObject coverMsg = null;
             int trackCount = pData.trackLines != null ? pData.trackLines.size() : 0;
@@ -6997,6 +6994,9 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             FrameLayout coverFrame = new FrameLayout(context);
 
             coverImage = new BackupImageView(context);
+            coverImage.getImageReceiver().setDelegate((receiver, set, thumb, memCache) -> {
+                if (set && !thumb) soundgram.ui.MusicAppearance.artwork(receiver.getBitmap());
+            });
             coverImage.setRoundRadius(AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(14));
             coverFrame.addView(coverImage, LayoutHelper.createFrame(44, 44));
 
@@ -7012,13 +7012,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             titleTextView = new TextView(context);
             titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             titleTextView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-            titleTextView.setTextColor(SoundGramDesignTokens.COLOR_TEXT);
+            SoundGramDesignTokens.text(titleTextView, () -> SoundGramDesignTokens.COLOR_TEXT);
             titleTextView.setSingleLine(true);
             titleTextView.setEllipsize(TextUtils.TruncateAt.END);
             titleTextView.setHasTransientState(true);
 
             artistTextView = new TextView(context);
-            artistTextView.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+            SoundGramDesignTokens.text(artistTextView, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
             artistTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
             artistTextView.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
             artistTextView.setLetterSpacing(0.02f);
@@ -7034,7 +7034,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             TextView durTextView = new TextView(context);
             durTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
             durTextView.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
-            durTextView.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+            SoundGramDesignTokens.text(durTextView, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
             durTextView.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
             durTextView.setTag("track_dur_text");
             addView(durTextView, LayoutHelper.createFrame(48, LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 36, 0));
@@ -7042,7 +7042,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             optionsButton = new ImageView(context);
             optionsButton.setImageResource(R.drawable.ic_ab_other);
             optionsButton.setScaleType(ImageView.ScaleType.CENTER);
-            optionsButton.setColorFilter(SoundGramDesignTokens.COLOR_TEXT_MUTED, PorterDuff.Mode.SRC_IN);
+            SoundGramDesignTokens.icon(optionsButton, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
             optionsButton.setBackground(SoundGramDesignTokens.getCircleSelectorDrawable());
             addView(optionsButton, LayoutHelper.createFrame(36, 36, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 4, 0));
 
@@ -7102,9 +7102,9 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             }
 
             if (isPlaying) {
-                titleTextView.setTextColor(SoundGramDesignTokens.COLOR_ACCENT);
+                SoundGramDesignTokens.text(titleTextView, () -> SoundGramDesignTokens.COLOR_ACCENT_TEXT);
             } else {
-                titleTextView.setTextColor(SoundGramDesignTokens.COLOR_TEXT);
+                SoundGramDesignTokens.text(titleTextView, () -> SoundGramDesignTokens.COLOR_TEXT);
             }
             playingIndicator.setVisibility(View.GONE);
             Object tag = coverImage.getTag();
@@ -7280,8 +7280,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         LinearLayout container = new LinearLayout(context);
         container.setOrientation(LinearLayout.VERTICAL);
 
-        int bgColor   = Theme.getColor(Theme.key_dialogBackground);
-        int accentColor = Theme.getColor(Theme.key_featuredStickers_addButton);
+        int bgColor   = SoundGramDesignTokens.themeColor(Theme.key_dialogBackground);
+        int accentColor = SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton);
 
         // ЖИДКОЕ СТЕКЛО ДЛЯ МЕНЮ
         container.setBackground(createLiquidGlassDrawable(bgColor, accentColor, 20));
@@ -7289,9 +7289,9 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
         View handle = new View(context);
         GradientDrawable hBg = new GradientDrawable();
-        hBg.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        hBg.setColor(SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
         hBg.setCornerRadius(AndroidUtilities.dp(2));
-        handle.setBackground(hBg);
+        SoundGramDesignTokens.background(handle, () -> { hBg.setColor(SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText)); return hBg; });
         FrameLayout hw = new FrameLayout(context);
         hw.addView(handle, new FrameLayout.LayoutParams(AndroidUtilities.dp(36), AndroidUtilities.dp(4), Gravity.CENTER_HORIZONTAL));
         container.addView(hw, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 20, 0, 4, 0, 8));
@@ -7311,14 +7311,14 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
         TextView title = new TextView(context);
         title.setText(msg.getMusicTitle());
-        title.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        SoundGramDesignTokens.text(title, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextBlack));
         title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         title.setSingleLine(true);
         title.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
 
         TextView artist = new TextView(context);
         artist.setText(msg.getMusicAuthor());
-        artist.setTextColor(Theme.getColor(Theme.key_dialogTextGray2));
+        SoundGramDesignTokens.text(artist, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextGray2));
         artist.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         artist.setSingleLine(true);
 
@@ -7329,7 +7329,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         container.addView(header);
 
         View divider = new View(context);
-        divider.setBackgroundColor(androidx.core.graphics.ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_divider), 80));
+        divider.setBackgroundColor(androidx.core.graphics.ColorUtils.setAlphaComponent(SoundGramDesignTokens.themeColor(Theme.key_divider), 80));
         container.addView(divider, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 1, 0, 0, 0, 4));
 
         if (isForeignLibrary) {
@@ -7379,17 +7379,17 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         row.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(14), AndroidUtilities.dp(20), AndroidUtilities.dp(14));
         row.setBackground(Theme.createSelectorDrawable(
                 androidx.core.graphics.ColorUtils.setAlphaComponent(
-                        Theme.getColor(Theme.key_listSelector), 50), 0));
+                        SoundGramDesignTokens.themeColor(Theme.key_listSelector), 50), 0));
         row.setOnClickListener(v -> { applySpringClick(v); onClick.run(); });
         row.setHasTransientState(true);
 
         ImageView icon = new ImageView(context);
         icon.setImageResource(iconRes);
-        icon.setColorFilter(Theme.getColor(Theme.key_featuredStickers_addButton), PorterDuff.Mode.SRC_IN);
+        SoundGramDesignTokens.icon(icon, () -> SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton));
 
         TextView textView = new TextView(context);
         textView.setText(text);
-        textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        SoundGramDesignTokens.text(textView, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextBlack));
         textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
 
         row.addView(icon, LayoutHelper.createLinear(22, 22));
@@ -7411,21 +7411,21 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
         LinearLayout container = new LinearLayout(context);
         container.setOrientation(LinearLayout.VERTICAL);
-        int bgColor = Theme.getColor(Theme.key_dialogBackground);
+        int bgColor = SoundGramDesignTokens.themeColor(Theme.key_dialogBackground);
         GradientDrawable gd = new GradientDrawable();
         gd.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(bgColor, 245));
         float r = AndroidUtilities.dp(20);
         gd.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
         gd.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.getLineColor());
-        container.setBackground(gd);
+        SoundGramDesignTokens.background(container, () -> { gd.setColor(SoundGramDesignTokens.getSurface1Color()); gd.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.getLineColor()); return gd; });
         container.setPadding(0, AndroidUtilities.dp(8), 0, AndroidUtilities.dp(16));
 
         // Ручка
         View handle = new View(context);
         GradientDrawable hBg = new GradientDrawable();
-        hBg.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        hBg.setColor(SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
         hBg.setCornerRadius(AndroidUtilities.dp(2));
-        handle.setBackground(hBg);
+        SoundGramDesignTokens.background(handle, () -> { hBg.setColor(SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText)); return hBg; });
         FrameLayout hw = new FrameLayout(context);
         hw.addView(handle, new FrameLayout.LayoutParams(AndroidUtilities.dp(36), AndroidUtilities.dp(4), Gravity.CENTER_HORIZONTAL));
         container.addView(hw, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 20, 0, 4, 0, 4));
@@ -7445,14 +7445,14 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
         TextView title = new TextView(context);
         title.setText(track.title);
-        title.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        SoundGramDesignTokens.text(title, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextBlack));
         title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         title.setSingleLine(true);
         title.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
 
         TextView artist = new TextView(context);
         artist.setText(track.artist);
-        artist.setTextColor(Theme.getColor(Theme.key_dialogTextGray2));
+        SoundGramDesignTokens.text(artist, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextGray2));
         artist.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         artist.setSingleLine(true);
 
@@ -7464,7 +7464,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
         View divider = new View(context);
         divider.setBackgroundColor(androidx.core.graphics.ColorUtils.setAlphaComponent(
-                Theme.getColor(Theme.key_divider), 80));
+                SoundGramDesignTokens.themeColor(Theme.key_divider), 80));
         container.addView(divider, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 1, 0, 0, 0, 4));
 
         MessageObject inLibMsg = findInLibrary(currentAccount, track.title, track.artist);
@@ -7498,13 +7498,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         container.setOrientation(LinearLayout.VERTICAL);
 
         android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
-        gd.setColor(Theme.getColor(Theme.key_dialogBackground));
+        gd.setColor(SoundGramDesignTokens.themeColor(Theme.key_dialogBackground));
         gd.setCornerRadii(new float[]{AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), 0, 0, 0, 0});
-        container.setBackground(gd);
+        SoundGramDesignTokens.background(container, () -> { gd.setColor(SoundGramDesignTokens.themeColor(Theme.key_dialogBackground)); return gd; });
 
         TextView title = new TextView(context);
         title.setText(getString(R.string.addpl));
-        title.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        SoundGramDesignTokens.text(title, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextBlack));
         title.setTextSize(18);
         title.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
         title.setGravity(Gravity.CENTER);
@@ -7543,16 +7543,16 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(12), AndroidUtilities.dp(16), AndroidUtilities.dp(12));
-        row.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 0));
+        row.setBackground(Theme.createSelectorDrawable(SoundGramDesignTokens.themeColor(Theme.key_listSelector), 0));
         row.setOnClickListener(v -> onClick.run());
 
         ImageView icon = new ImageView(context);
         icon.setImageResource(iconRes);
-        icon.setColorFilter(Theme.getColor(Theme.key_dialogIcon), PorterDuff.Mode.SRC_IN);
+        SoundGramDesignTokens.icon(icon, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogIcon));
 
         TextView textView = new TextView(context);
         textView.setText(text);
-        textView.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        SoundGramDesignTokens.text(textView, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextBlack));
         textView.setTextSize(16);
 
         row.addView(icon, LayoutHelper.createLinear(24, 24));
@@ -7570,9 +7570,9 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         container.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(6), AndroidUtilities.dp(24), 0);
         final EditText input = new EditText(getParentActivity());
         input.setHint(getString(R.string.chus));
-        input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
-        input.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint));
-        input.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(4), Theme.getColor(Theme.key_windowBackgroundGray)));
+        SoundGramDesignTokens.text(input, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextBlack));
+        input.setHintTextColor(SoundGramDesignTokens.themeColor(Theme.key_dialogTextHint));
+        input.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(4), SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundGray)));
         input.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10));
         container.addView(input, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         builder.setView(container);
@@ -7628,16 +7628,16 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         container.setOrientation(LinearLayout.VERTICAL);
 
         android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
-        gd.setColor(Theme.getColor(Theme.key_dialogBackground));
+        gd.setColor(SoundGramDesignTokens.themeColor(Theme.key_dialogBackground));
         gd.setCornerRadii(new float[]{AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), 0, 0, 0, 0});
-        container.setBackground(gd);
+        SoundGramDesignTokens.background(container, () -> { gd.setColor(SoundGramDesignTokens.themeColor(Theme.key_dialogBackground)); return gd; });
 
         HashSet<Integer> selectedIds = new HashSet<>();
         TextView importButton = new TextView(getParentActivity());
         importButton.setText(getString(R.string.imports));
         importButton.setGravity(Gravity.CENTER);
-        importButton.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(6), Theme.getColor(Theme.key_featuredStickers_addButton)));
-        importButton.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
+        importButton.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(6), SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton)));
+        SoundGramDesignTokens.text(importButton, () -> SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_buttonText));
 
         RecyclerListView sheetList = new RecyclerListView(getParentActivity());
         sheetList.setLayoutManager(new LinearLayoutManager(getParentActivity()));
@@ -7686,7 +7686,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     public static void setPlaylistCover(BackupImageView coverImage, String playlistName, MessageObject defaultMsg, MessageObject playlistMsg, int radius) {
         if (coverImage == null) return;
         coverImage.setRoundRadius(AndroidUtilities.dp(radius));
-        android.graphics.drawable.Drawable placeholder = Theme.createRoundRectDrawable(AndroidUtilities.dp(radius), Theme.getColor(Theme.key_graySection));
+        android.graphics.drawable.Drawable placeholder = Theme.createRoundRectDrawable(AndroidUtilities.dp(radius), SoundGramDesignTokens.themeColor(Theme.key_graySection));
 
         File coverFile = new File(getPlaylistsDir(), playlistName + "_cover.jpg");
         if (coverFile.exists()) {
@@ -7737,6 +7737,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         private BackupImageView coverImage;
         private ImageView playPauseBtn;
         private Context parentContext;
+        private MessageObject artworkMessage;
 
         public MiniPlayerView(Context context, BaseFragment fragment) {
             super(context);
@@ -7799,7 +7800,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                             setAlpha(1.0f);
                         }, 300);
                     } else {
-                        animate().translationX(0).alpha(1.0f).setDuration(200).start();
+                        animate().translationX(0).alpha(1.0f).setDuration(SoundGramDesignTokens.DURATION_NAVIGATION).start();
                     }
                     isSwipingHorizontal = false;
                 }
@@ -7816,9 +7817,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         private void init(Context context, BaseFragment fragment) {
 
 
-            setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(
-                    app.nimarkogram.messenger.utils.ui.MainTabsHelper.getMainTabsHeight() / 2f),
-                    Theme.getColor(Theme.key_dialogBackground) | 0xFF000000));
+            SoundGramDesignTokens.background(this, SoundGramDesignTokens::makeMiniPlayerDrawable);
 
             if (Build.VERSION.SDK_INT >= 21) {
                 setElevation(AndroidUtilities.dp(8));
@@ -7826,6 +7825,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             setClickable(true);
             setVisibility(View.GONE);
             coverImage = new BackupImageView(context);
+            coverImage.getImageReceiver().setDelegate((receiver, set, thumb, memCache) -> {
+                if (set && !thumb && artworkMessage != null && artworkMessage.isMusic()) {
+                    soundgram.ui.MusicAppearance.artwork(receiver.getBitmap());
+                }
+            });
             coverImage.setRoundRadius(AndroidUtilities.dp(10));
             addView(coverImage, LayoutHelper.createFrame(40, 40, Gravity.LEFT | Gravity.CENTER_VERTICAL, 12, 0, 0, 0));
 
@@ -7834,17 +7838,17 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             textLayout.setGravity(Gravity.CENTER_VERTICAL);
 
             titleTextView = new TextView(context);
-            titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-            titleTextView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-            titleTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            titleTextView.setTypeface(AndroidUtilities.getTypeface(SoundGramDesignTokens.FONT_EMPHASIS));
+            SoundGramDesignTokens.text(titleTextView, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
             titleTextView.setSingleLine(true);
             titleTextView.setEllipsize(TextUtils.TruncateAt.MARQUEE);
             titleTextView.setMarqueeRepeatLimit(-1);
             titleTextView.setSelected(true);
 
             artistTextView = new TextView(context);
-            artistTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
-            artistTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            artistTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            SoundGramDesignTokens.text(artistTextView, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
             artistTextView.setSingleLine(true);
             artistTextView.setEllipsize(TextUtils.TruncateAt.END);
 
@@ -7855,8 +7859,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             ImageView prevBtn = new ImageView(context);
             prevBtn.setImageResource(R.drawable.baseline_skip_previous_24_white);
             prevBtn.setScaleType(ImageView.ScaleType.CENTER);
-            prevBtn.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), PorterDuff.Mode.SRC_IN);
-            prevBtn.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 1));
+            SoundGramDesignTokens.icon(prevBtn, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
+            prevBtn.setBackground(Theme.createSelectorDrawable(SoundGramDesignTokens.themeColor(Theme.key_listSelector), 1));
             prevBtn.setHasTransientState(true);
             prevBtn.setOnClickListener(v -> {
                 applyPlayerButtonSpring(v);
@@ -7870,8 +7874,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             playPauseBtn = new ImageView(context);
             playPauseBtn.setScaleType(ImageView.ScaleType.FIT_CENTER);
             playPauseBtn.setPadding(AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10), AndroidUtilities.dp(10));
-            playPauseBtn.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), PorterDuff.Mode.SRC_IN);
-            playPauseBtn.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 1));
+            SoundGramDesignTokens.icon(playPauseBtn, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
+            playPauseBtn.setBackground(Theme.createSelectorDrawable(SoundGramDesignTokens.themeColor(Theme.key_listSelector), 1));
             playPauseBtn.setHasTransientState(true);
             playPauseBtn.setOnClickListener(v -> {
                 applyPlayerButtonSpring(v);
@@ -7887,8 +7891,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             ImageView nextBtn = new ImageView(context);
             nextBtn.setImageResource(R.drawable.baseline_skip_next_24_white);
             nextBtn.setScaleType(ImageView.ScaleType.CENTER);
-            nextBtn.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), PorterDuff.Mode.SRC_IN);
-            nextBtn.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 1));
+            SoundGramDesignTokens.icon(nextBtn, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
+            nextBtn.setBackground(Theme.createSelectorDrawable(SoundGramDesignTokens.themeColor(Theme.key_listSelector), 1));
             nextBtn.setHasTransientState(true);
             nextBtn.setContentDescription(LocaleController.getString(R.string.AccDescrNext));
             nextBtn.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -7917,7 +7921,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         }
 
         private void applyPlayerButtonSpring(View v) {
-            v.animate().scaleX(0.80f).scaleY(0.80f).setDuration(70).withEndAction(() ->
+            v.animate().scaleX(0.80f).scaleY(0.80f).setDuration(SoundGramDesignTokens.DURATION_PRESS).withEndAction(() ->
                     v.animate().scaleX(1f).scaleY(1f).setDuration(300)
                             .setInterpolator(new OvershootInterpolator(4f)).start()
             ).start();
@@ -7951,6 +7955,10 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
         private void updateView() {
             MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+            if (playing == null) {
+                artworkMessage = null;
+                soundgram.ui.MusicAppearance.artwork(null);
+            }
             if (playing == null || (!playing.isMusic() && playing.messageOwner.attachPath == null)) {
                 if (getVisibility() == View.VISIBLE) {
                     animate().translationY(AndroidUtilities.dp(80)).alpha(0f).setDuration(220)
@@ -7960,13 +7968,18 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             }
             if (getVisibility() != View.VISIBLE) {
                 setVisibility(View.VISIBLE);
-                animate().translationY(0).alpha(1f).setDuration(280)
+                animate().translationY(0).alpha(1f).setDuration(SoundGramDesignTokens.DURATION_REVEAL)
                         .setInterpolator(new OvershootInterpolator(1.5f)).start();
             }
             titleTextView.setText(playing.getMusicTitle());
             artistTextView.setText(MediaController.getInstance().isResolvingMusic(playing)
                     ? getString(R.string.sg_music_resolving) : playing.getMusicAuthor());
-            setAudioCover(coverImage, playing, "50_50", 12);
+            if (artworkMessage != playing) {
+                artworkMessage = playing;
+                soundgram.ui.MusicAppearance.artwork(null);
+            }
+            setAudioCover(coverImage, playing, "50_50", SoundGramDesignTokens.RADIUS_ARTWORK);
+            if (playing.isMusic()) soundgram.ui.MusicAppearance.artwork(coverImage.getImageReceiver().getBitmap());
 
             boolean isPaused = MediaController.getInstance().isMessagePaused();
             playPauseBtn.setImageResource(isPaused ? R.drawable.ic_play : R.drawable.ic_pause);
@@ -8477,13 +8490,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                             boolean isPlayingTrack = playing != null && playing.getId() == rowMsg.getId() && playing.getId() != 0;
 
                             if (isPlayingTrack) {
-                                numberTxt.setTextColor(SoundGramDesignTokens.COLOR_ACCENT);
-                                titleTxt.setTextColor(SoundGramDesignTokens.COLOR_ACCENT);
-                                durTxt.setTextColor(SoundGramDesignTokens.COLOR_ACCENT);
+                                SoundGramDesignTokens.text(numberTxt, () -> SoundGramDesignTokens.COLOR_ACCENT_TEXT);
+                                SoundGramDesignTokens.text(titleTxt, () -> SoundGramDesignTokens.COLOR_ACCENT_TEXT);
+                                SoundGramDesignTokens.text(durTxt, () -> SoundGramDesignTokens.COLOR_ACCENT_TEXT);
                             } else {
-                                numberTxt.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
-                                titleTxt.setTextColor(SoundGramDesignTokens.COLOR_TEXT);
-                                durTxt.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                                SoundGramDesignTokens.text(numberTxt, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                                SoundGramDesignTokens.text(titleTxt, () -> SoundGramDesignTokens.COLOR_TEXT);
+                                SoundGramDesignTokens.text(durTxt, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                             }
                         }
                     }
@@ -8542,14 +8555,14 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             scrollView.setVerticalScrollBarEnabled(false);
             scrollView.setClipToPadding(false);
             int topPad = AndroidUtilities.statusBarHeight + AndroidUtilities.dp(16);
-            scrollView.setPadding(0, topPad, 0, AndroidUtilities.dp(88));
+            scrollView.setPadding(0, topPad, 0, AndroidUtilities.dp(SoundGramDesignTokens.miniPlayerHeight() + 24));
             rootFrame.addView(scrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
             ImageView backBtn = new ImageView(context);
             backBtn.setImageResource(R.drawable.ic_ab_back);
             backBtn.setScaleType(ImageView.ScaleType.CENTER);
-            backBtn.setColorFilter(SoundGramDesignTokens.getTextColor(), PorterDuff.Mode.SRC_IN);
-            backBtn.setBackground(SoundGramDesignTokens.makeAsymmetricDrawable(0x33000000, 14, 14, 14, 14));
+            SoundGramDesignTokens.icon(backBtn, () -> SoundGramDesignTokens.getTextColor());
+            SoundGramDesignTokens.background(backBtn, () -> SoundGramDesignTokens.makeAsymmetricDrawable(0x33000000, 14, 14, 14, 14));
             backBtn.setOnClickListener(v -> finishFragment());
             backBtn.setContentDescription(LocaleController.getString("Back", R.string.Back));
             rootFrame.addView(backBtn, LayoutHelper.createFrame(40, 40, Gravity.LEFT | Gravity.TOP, 16, AndroidUtilities.statusBarHeight + 8, 0, 0));
@@ -8562,7 +8575,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             // ── Avatar / Card (150x150dp, asymmetric 16 16 16 48) ───────────────
             FrameLayout bannerFrame = new FrameLayout(context);
             bannerView = new BackupImageView(context);
-            bannerView.setBackground(SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.getSurface1Color(), 16, 16, 16, 48));
+            SoundGramDesignTokens.background(bannerView, () -> SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.getSurface1Color(), 16, 16, 16, 48));
             bannerView.setRoundRadius(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(48));
             if (!TextUtils.isEmpty(bannerUrl)) {
                 bannerView.setImage(bannerUrl, "400_400", null);
@@ -8579,7 +8592,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             verifiedTv.setText("исполнитель · подтверждён");
             verifiedTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
             verifiedTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
-            verifiedTv.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+            SoundGramDesignTokens.text(verifiedTv, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
             verifiedTv.setLetterSpacing(0.04f);
             contentLayout.addView(verifiedTv, LayoutHelper.createLinear(
                     LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 18, 0, 18, 4));
@@ -8588,7 +8601,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             nameTv.setText(artistName);
             nameTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
             nameTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 36);
-            nameTv.setTextColor(SoundGramDesignTokens.COLOR_TEXT);
+            SoundGramDesignTokens.text(nameTv, () -> SoundGramDesignTokens.COLOR_TEXT);
             nameTv.setLetterSpacing(-0.02f);
             nameTv.setLineSpacing(0, 1.05f);
             contentLayout.addView(nameTv, LayoutHelper.createLinear(
@@ -8597,7 +8610,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             TextView statsTv = new TextView(context);
             statsTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
             statsTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
-            statsTv.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+            SoundGramDesignTokens.text(statsTv, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
             statsTv.setText("в вашей медиатеке");
             contentLayout.addView(statsTv, LayoutHelper.createLinear(
                     LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 18, 0, 18, 20));
@@ -8610,11 +8623,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             // «Слушать» (accent 52dp, flex)
             TextView playAllBtn = new TextView(context);
             playAllBtn.setText("Слушать");
-            playAllBtn.setTextColor(SoundGramDesignTokens.COLOR_ON_ACCENT);
+            SoundGramDesignTokens.text(playAllBtn, () -> SoundGramDesignTokens.COLOR_ON_ACCENT);
             playAllBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
             playAllBtn.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
             playAllBtn.setGravity(Gravity.CENTER);
-            playAllBtn.setBackground(SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.COLOR_ACCENT, 18, 18, 18, 18));
+            SoundGramDesignTokens.background(playAllBtn, () -> SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.COLOR_ACCENT, 18, 18, 18, 18));
             playAllBtn.setOnClickListener(v -> {
                 AudioPlayerAlert.currentSource = AudioPlayerAlert.SOURCE_ARTIST;
                 AudioPlayerAlert.currentSourceLabel = artistName;
@@ -8632,9 +8645,9 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             // Square 52x52 shuffle (contour)
             ImageView shuffleBtn = new ImageView(context);
             shuffleBtn.setImageResource(R.drawable.player_new_shuffle);
-            shuffleBtn.setColorFilter(SoundGramDesignTokens.COLOR_TEXT, PorterDuff.Mode.SRC_IN);
+            SoundGramDesignTokens.icon(shuffleBtn, () -> SoundGramDesignTokens.COLOR_TEXT);
             shuffleBtn.setScaleType(ImageView.ScaleType.CENTER);
-            shuffleBtn.setBackground(SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.COLOR_SURFACE_1, SoundGramDesignTokens.COLOR_LINE, 0.5f, 18, 18, 18, 18));
+            SoundGramDesignTokens.background(shuffleBtn, () -> SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.COLOR_SURFACE_1, SoundGramDesignTokens.COLOR_LINE, 0.5f, 18, 18, 18, 18));
             shuffleBtn.setOnClickListener(v -> {
                 AudioPlayerAlert.currentSource = AudioPlayerAlert.SOURCE_ARTIST;
                 AudioPlayerAlert.currentSourceLabel = artistName;
@@ -8652,12 +8665,12 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             // «Волна артиста» (contour 52dp)
             TextView waveBtn = new TextView(context);
             waveBtn.setText("Волна артиста");
-            waveBtn.setTextColor(SoundGramDesignTokens.COLOR_TEXT);
+            SoundGramDesignTokens.text(waveBtn, () -> SoundGramDesignTokens.COLOR_TEXT);
             waveBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             waveBtn.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
             waveBtn.setGravity(Gravity.CENTER);
             waveBtn.setPadding(AndroidUtilities.dp(14), 0, AndroidUtilities.dp(14), 0);
-            waveBtn.setBackground(SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.COLOR_SURFACE_1, SoundGramDesignTokens.COLOR_LINE, 0.5f, 18, 18, 18, 18));
+            SoundGramDesignTokens.background(waveBtn, () -> SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.COLOR_SURFACE_1, SoundGramDesignTokens.COLOR_LINE, 0.5f, 18, 18, 18, 18));
             waveBtn.setOnClickListener(v -> {
                 applySpringClick(v);
                 startArtistWave();
@@ -8676,13 +8689,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             tracksTitle.setText("популярные треки");
             tracksTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
             tracksTitle.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
-            tracksTitle.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+            SoundGramDesignTokens.text(tracksTitle, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
             tracksHeaderRow.addView(tracksTitle, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
 
             showAllTracksBtn = new TextView(context);
             showAllTracksBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
             showAllTracksBtn.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
-            showAllTracksBtn.setTextColor(SoundGramDesignTokens.COLOR_ACCENT);
+            SoundGramDesignTokens.text(showAllTracksBtn, () -> SoundGramDesignTokens.COLOR_ACCENT_TEXT);
             showAllTracksBtn.setVisibility(View.GONE);
             showAllTracksBtn.setOnClickListener(v -> {
                 isTracksExpanded = !isTracksExpanded;
@@ -8703,7 +8716,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             releasesHeader.setText("релизы");
             releasesHeader.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
             releasesHeader.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
-            releasesHeader.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+            SoundGramDesignTokens.text(releasesHeader, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
             contentLayout.addView(releasesHeader, LayoutHelper.createLinear(
                     LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 18, 0, 18, 8));
 
@@ -8723,8 +8736,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 chip.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
                 chip.setGravity(Gravity.CENTER);
                 chip.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(6), AndroidUtilities.dp(14), AndroidUtilities.dp(6));
-                chip.setBackground(SoundGramDesignTokens.makeChipDrawable(i == currentReleasesFilter));
-                chip.setTextColor(i == currentReleasesFilter ? SoundGramDesignTokens.COLOR_ON_ACCENT : SoundGramDesignTokens.COLOR_TEXT);
+                SoundGramDesignTokens.background(chip, () -> SoundGramDesignTokens.makeChipDrawable(idx == currentReleasesFilter));
+                SoundGramDesignTokens.text(chip, () -> idx == currentReleasesFilter ? SoundGramDesignTokens.COLOR_ON_ACCENT : SoundGramDesignTokens.COLOR_TEXT);
                 chip.setOnClickListener(v -> {
                     currentReleasesFilter = idx;
                     for (int j = 0; j < chipViews.length; j++) {
@@ -8752,7 +8765,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             similarHeader.setText("похожие исполнители");
             similarHeader.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
             similarHeader.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
-            similarHeader.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+            SoundGramDesignTokens.text(similarHeader, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
             contentLayout.addView(similarHeader, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 18, 0, 18, 10));
 
             HorizontalScrollView similarScroll = new HorizontalScrollView(context);
@@ -8769,8 +8782,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                         saChip.setText(sa);
                         saChip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
                         saChip.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-                        saChip.setTextColor(SoundGramDesignTokens.COLOR_TEXT);
-                        saChip.setBackground(SoundGramDesignTokens.makeChipDrawable(false));
+                        SoundGramDesignTokens.text(saChip, () -> SoundGramDesignTokens.COLOR_TEXT);
+                        SoundGramDesignTokens.background(saChip, () -> SoundGramDesignTokens.makeChipDrawable(false));
                         saChip.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(8), AndroidUtilities.dp(16), AndroidUtilities.dp(8));
                         saChip.setOnClickListener(v -> {
                             applySpringClick(v);
@@ -8788,11 +8801,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             ChannelMusicFragment.MiniPlayerView miniPlayerView =
                     new ChannelMusicFragment.MiniPlayerView(context, this);
             rootFrame.addView(miniPlayerView,
-                    LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 64, Gravity.BOTTOM, 8, 0, 8, 0));
+                    LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, SoundGramDesignTokens.miniPlayerHeight(), Gravity.BOTTOM, 8, 0, 8, 0));
             FrameLayout.LayoutParams miniLp = (FrameLayout.LayoutParams) miniPlayerView.getLayoutParams();
             miniLp.bottomMargin = initBottomMargin;
             miniPlayerView.setLayoutParams(miniLp);
-            scrollView.setPadding(0, topPad, 0, initBottomMargin + AndroidUtilities.dp(72));
+            scrollView.setPadding(0, topPad, 0, initBottomMargin + AndroidUtilities.dp(SoundGramDesignTokens.miniPlayerHeight() + 8));
 
             androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(rootFrame, (v, insets) -> {
                 int nb = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()).bottom;
@@ -8805,7 +8818,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                         miniPlayerView.setLayoutParams(lp);
                     }
                 }
-                int targetPad = targetBottom + AndroidUtilities.dp(72);
+                int targetPad = targetBottom + AndroidUtilities.dp(SoundGramDesignTokens.miniPlayerHeight() + 8);
                 if (scrollView.getPaddingBottom() != targetPad) {
                     scrollView.setPadding(0, topPad, 0, targetPad);
                 }
@@ -8895,7 +8908,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 float bl = (index % 2 == 0) ? 40 : 4;
 
                 BackupImageView cover = new BackupImageView(context);
-                cover.setBackground(SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.getSurface1Color(), tl, tr, br, bl));
+                SoundGramDesignTokens.background(cover, () -> SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.getSurface1Color(), tl, tr, br, bl));
                 cover.setRoundRadius(AndroidUtilities.dp(tl), AndroidUtilities.dp(tr), AndroidUtilities.dp(br), AndroidUtilities.dp(bl));
                 cover.setImage(album.coverUrl, "150_150", null);
                 cardCol.addView(cover, LayoutHelper.createLinear(120, 120));
@@ -8904,7 +8917,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 titleTv.setText(album.title);
                 titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                 titleTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-                titleTv.setTextColor(SoundGramDesignTokens.getTextColor());
+                SoundGramDesignTokens.text(titleTv, () -> SoundGramDesignTokens.getTextColor());
                 titleTv.setSingleLine(true);
                 titleTv.setEllipsize(TextUtils.TruncateAt.END);
                 cardCol.addView(titleTv, LayoutHelper.createLinear(120, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 0));
@@ -8913,7 +8926,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 typeTv.setText(isSingle ? "сингл" : "альбом");
                 typeTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
                 typeTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
-                typeTv.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                SoundGramDesignTokens.text(typeTv, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                 cardCol.addView(typeTv, LayoutHelper.createLinear(120, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
 
                 cardCol.setOnClickListener(v -> {
@@ -8961,7 +8974,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 numberTxt.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
                 numberTxt.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
                 numberTxt.setGravity(Gravity.CENTER);
-                numberTxt.setTextColor(isPlayingTrack ? SoundGramDesignTokens.COLOR_ACCENT : SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                SoundGramDesignTokens.text(numberTxt, () -> isPlayingTrack ? SoundGramDesignTokens.COLOR_ACCENT_TEXT : SoundGramDesignTokens.COLOR_TEXT_MUTED);
                 rowContent.addView(numberTxt, LayoutHelper.createLinear(24, LayoutHelper.WRAP_CONTENT, 0, 0, 10, 0));
 
                 // Text block: title + mono subtitle (NO cover!)
@@ -8972,7 +8985,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 TextView titleTxt = new TextView(context);
                 titleTxt.setText(msg.getMusicTitle());
                 titleTxt.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-                titleTxt.setTextColor(isPlayingTrack ? SoundGramDesignTokens.COLOR_ACCENT : SoundGramDesignTokens.COLOR_TEXT);
+                SoundGramDesignTokens.text(titleTxt, () -> isPlayingTrack ? SoundGramDesignTokens.COLOR_ACCENT_TEXT : SoundGramDesignTokens.COLOR_TEXT);
                 titleTxt.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
                 titleTxt.setSingleLine(true);
                 titleTxt.setEllipsize(TextUtils.TruncateAt.END);
@@ -8980,7 +8993,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 TextView subTxt = new TextView(context);
                 subTxt.setText(!TextUtils.isEmpty(msg.getMusicAuthor()) ? msg.getMusicAuthor() : artistName);
                 subTxt.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
-                subTxt.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                SoundGramDesignTokens.text(subTxt, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                 subTxt.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
                 subTxt.setSingleLine(true);
                 subTxt.setEllipsize(TextUtils.TruncateAt.END);
@@ -8996,14 +9009,14 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 durTxt.setText(durStr);
                 durTxt.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
                 durTxt.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
-                durTxt.setTextColor(isPlayingTrack ? SoundGramDesignTokens.COLOR_ACCENT : SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                SoundGramDesignTokens.text(durTxt, () -> isPlayingTrack ? SoundGramDesignTokens.COLOR_ACCENT_TEXT : SoundGramDesignTokens.COLOR_TEXT_MUTED);
                 durTxt.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
                 rowContent.addView(durTxt, LayoutHelper.createLinear(48, LayoutHelper.WRAP_CONTENT, 0, 0, 6, 0));
 
                 // Options button (3-dots)
                 ImageView optionsIcon = new ImageView(context);
                 optionsIcon.setImageResource(R.drawable.ic_ab_other);
-                optionsIcon.setColorFilter(SoundGramDesignTokens.COLOR_TEXT_MUTED, PorterDuff.Mode.SRC_IN);
+                SoundGramDesignTokens.icon(optionsIcon, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                 optionsIcon.setScaleType(ImageView.ScaleType.CENTER);
                 optionsIcon.setBackground(SoundGramDesignTokens.getCircleSelectorDrawable());
                 rowContent.addView(optionsIcon, LayoutHelper.createLinear(36, 36));
@@ -9012,7 +9025,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
                 // Divider 0.5dp line #2E2E2E
                 View divider = new View(context);
-                divider.setBackgroundColor(SoundGramDesignTokens.COLOR_LINE);
+                SoundGramDesignTokens.background(divider, () -> new android.graphics.drawable.ColorDrawable(SoundGramDesignTokens.COLOR_LINE));
                 trackRow.addView(divider, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0.5f, Gravity.BOTTOM));
 
                 trackRow.setOnClickListener(v -> {
@@ -9433,7 +9446,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             adapter = new AlbumMusicAdapter(context);
             listView.setAdapter(adapter);
             int topPad = AndroidUtilities.statusBarHeight + AndroidUtilities.dp(16);
-            listView.setPadding(0, topPad, 0, AndroidUtilities.dp(88));
+            listView.setPadding(0, topPad, 0, AndroidUtilities.dp(SoundGramDesignTokens.miniPlayerHeight() + 24));
             listView.setClipToPadding(false);
             listView.setOnItemClickListener((view, position) -> {
                 AudioPlayerAlert.currentSource = AudioPlayerAlert.SOURCE_ALBUM;
@@ -9448,11 +9461,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             int initialNavBar = AndroidUtilities.navigationBarHeight;
             int initBottomMargin = initialNavBar + AndroidUtilities.dp(8);
             ChannelMusicFragment.MiniPlayerView miniPlayerView = new ChannelMusicFragment.MiniPlayerView(context, this);
-            content.addView(miniPlayerView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 64, Gravity.BOTTOM, 8, 0, 8, 0));
+            content.addView(miniPlayerView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, SoundGramDesignTokens.miniPlayerHeight(), Gravity.BOTTOM, 8, 0, 8, 0));
             FrameLayout.LayoutParams miniLp = (FrameLayout.LayoutParams) miniPlayerView.getLayoutParams();
             miniLp.bottomMargin = initBottomMargin;
             miniPlayerView.setLayoutParams(miniLp);
-            listView.setPadding(0, topPad, 0, initBottomMargin + AndroidUtilities.dp(72));
+            listView.setPadding(0, topPad, 0, initBottomMargin + AndroidUtilities.dp(SoundGramDesignTokens.miniPlayerHeight() + 8));
 
             androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
                 int nb = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()).bottom;
@@ -9465,7 +9478,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                         miniPlayerView.setLayoutParams(lp);
                     }
                 }
-                int targetPad = targetBottom + AndroidUtilities.dp(72);
+                int targetPad = targetBottom + AndroidUtilities.dp(SoundGramDesignTokens.miniPlayerHeight() + 8);
                 if (listView != null && listView.getPaddingBottom() != targetPad) {
                     listView.setPadding(0, topPad, 0, targetPad);
                 }
@@ -9714,7 +9727,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
                     BackupImageView coverIv = new BackupImageView(mContext);
                     coverIv.setRoundRadius(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(48));
-                    coverIv.setBackground(SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.getSurface1Color(), 16, 16, 16, 48));
+                    SoundGramDesignTokens.background(coverIv, () -> SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.getSurface1Color(), 16, 16, 16, 48));
                     if (!TextUtils.isEmpty(coverUrl)) {
                         coverIv.setImage(coverUrl, "300_300", null);
                     }
@@ -9729,7 +9742,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     metaTv.setTag("header_meta");
                     metaTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
                     metaTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
-                    metaTv.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                    SoundGramDesignTokens.text(metaTv, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                     metaTv.setSingleLine(true);
                     metaTv.setEllipsize(TextUtils.TruncateAt.END);
                     rightCol.addView(metaTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 2));
@@ -9738,7 +9751,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     titleTv.setText(title);
                     titleTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
                     titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
-                    titleTv.setTextColor(SoundGramDesignTokens.COLOR_TEXT);
+                    SoundGramDesignTokens.text(titleTv, () -> SoundGramDesignTokens.COLOR_TEXT);
                     titleTv.setMaxLines(2);
                     titleTv.setEllipsize(TextUtils.TruncateAt.END);
                     titleTv.setLetterSpacing(-0.01f);
@@ -9750,7 +9763,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     artistTv.setText(!TextUtils.isEmpty(artist) ? artist : LocaleController.getString(R.string.sg_artist));
                     artistTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
                     artistTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-                    artistTv.setTextColor(SoundGramDesignTokens.COLOR_ACCENT);
+                    SoundGramDesignTokens.text(artistTv, () -> SoundGramDesignTokens.COLOR_ACCENT_TEXT);
                     artistTv.setSingleLine(true);
                     artistTv.setEllipsize(TextUtils.TruncateAt.END);
                     artistTv.setOnClickListener(v -> {
@@ -9763,7 +9776,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     ImageView libBtn = new ImageView(mContext);
                     libBtn.setTag("header_lib_btn");
                     libBtn.setScaleType(ImageView.ScaleType.CENTER);
-                    libBtn.setBackground(SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.COLOR_SURFACE_1, SoundGramDesignTokens.COLOR_LINE, 0.5f, 14, 14, 14, 14));
+                    SoundGramDesignTokens.background(libBtn, () -> SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.COLOR_SURFACE_1, SoundGramDesignTokens.COLOR_LINE, 0.5f, 14, 14, 14, 14));
                     libBtn.setOnClickListener(v -> {
                         applySpringClick(v);
                         toggleSaveAlbum();
@@ -9782,11 +9795,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     TextView playBtn = new TextView(mContext);
                     playBtn.setTag("header_play_btn");
                     playBtn.setText(LocaleController.getString("hear", R.string.hear));
-                    playBtn.setTextColor(SoundGramDesignTokens.COLOR_ON_ACCENT);
+                    SoundGramDesignTokens.text(playBtn, () -> SoundGramDesignTokens.COLOR_ON_ACCENT);
                     playBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
                     playBtn.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
                     playBtn.setGravity(Gravity.CENTER);
-                    playBtn.setBackground(SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.COLOR_ACCENT, 18, 18, 18, 18));
+                    SoundGramDesignTokens.background(playBtn, () -> SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.COLOR_ACCENT, 18, 18, 18, 18));
                     playBtn.setOnClickListener(v -> {
                         AudioPlayerAlert.currentSource = AudioPlayerAlert.SOURCE_ALBUM;
                         AudioPlayerAlert.currentSourceLabel = title;
@@ -9806,10 +9819,10 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
                     ImageView shuffleBtn = new ImageView(mContext);
                     shuffleBtn.setImageResource(R.drawable.player_new_shuffle);
-                    shuffleBtn.setColorFilter(SoundGramDesignTokens.COLOR_TEXT, PorterDuff.Mode.SRC_IN);
+                    SoundGramDesignTokens.icon(shuffleBtn, () -> SoundGramDesignTokens.COLOR_TEXT);
                     shuffleBtn.setScaleType(ImageView.ScaleType.CENTER);
                     shuffleBtn.setContentDescription(LocaleController.getString(R.string.sg_action_shuffle));
-                    shuffleBtn.setBackground(SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.COLOR_SURFACE_1, SoundGramDesignTokens.COLOR_LINE, 0.5f, 18, 18, 18, 18));
+                    SoundGramDesignTokens.background(shuffleBtn, () -> SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.COLOR_SURFACE_1, SoundGramDesignTokens.COLOR_LINE, 0.5f, 18, 18, 18, 18));
                     shuffleBtn.setOnClickListener(v -> {
                         AudioPlayerAlert.currentSource = AudioPlayerAlert.SOURCE_ALBUM;
                         AudioPlayerAlert.currentSourceLabel = title;
@@ -9826,12 +9839,12 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
                     TextView waveBtn = new TextView(mContext);
                     waveBtn.setText(LocaleController.getString(R.string.sg_my_wave));
-                    waveBtn.setTextColor(SoundGramDesignTokens.COLOR_TEXT);
+                    SoundGramDesignTokens.text(waveBtn, () -> SoundGramDesignTokens.COLOR_TEXT);
                     waveBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                     waveBtn.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
                     waveBtn.setGravity(Gravity.CENTER);
                     waveBtn.setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16), 0);
-                    waveBtn.setBackground(SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.COLOR_SURFACE_1, SoundGramDesignTokens.COLOR_LINE, 0.5f, 18, 18, 18, 18));
+                    SoundGramDesignTokens.background(waveBtn, () -> SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.COLOR_SURFACE_1, SoundGramDesignTokens.COLOR_LINE, 0.5f, 18, 18, 18, 18));
                     waveBtn.setOnClickListener(v -> {
                         applySpringClick(v);
                         startAlbumWave();
@@ -9844,7 +9857,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     tracksLabel.setText(LocaleController.getString(R.string.sg_tracks));
                     tracksLabel.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
                     tracksLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
-                    tracksLabel.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                    SoundGramDesignTokens.text(tracksLabel, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                     headerRoot.addView(tracksLabel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 4));
 
                     return new RecyclerListView.Holder(headerRoot);
@@ -9890,7 +9903,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 numberTv.setTag("track_num");
                 numberTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
                 numberTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
-                numberTv.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                SoundGramDesignTokens.text(numberTv, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                 numberTv.setGravity(Gravity.CENTER);
                 indicatorContainer.addView(numberTv, LayoutHelper.createFrame(20, LayoutHelper.MATCH_PARENT, Gravity.CENTER));
 
@@ -9910,7 +9923,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 titleTv.setTag("track_title");
                 titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
                 titleTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-                titleTv.setTextColor(SoundGramDesignTokens.COLOR_TEXT);
+                SoundGramDesignTokens.text(titleTv, () -> SoundGramDesignTokens.COLOR_TEXT);
                 titleTv.setSingleLine(true);
                 titleTv.setEllipsize(TextUtils.TruncateAt.END);
                 textCol.addView(titleTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -9919,7 +9932,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 subTv.setTag("track_sub");
                 subTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
                 subTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
-                subTv.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                SoundGramDesignTokens.text(subTv, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                 subTv.setSingleLine(true);
                 subTv.setEllipsize(TextUtils.TruncateAt.END);
                 textCol.addView(subTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
@@ -9931,7 +9944,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 durTv.setTag("track_dur");
                 durTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
                 durTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
-                durTv.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                SoundGramDesignTokens.text(durTv, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                 durTv.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
                 rowContent.addView(durTv, LayoutHelper.createLinear(48, LayoutHelper.WRAP_CONTENT, 0, 0, 6, 0));
 
@@ -9939,7 +9952,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 ImageView optBtn = new ImageView(mContext);
                 optBtn.setTag("track_opt");
                 optBtn.setImageResource(R.drawable.ic_ab_other);
-                optBtn.setColorFilter(SoundGramDesignTokens.COLOR_TEXT_MUTED, PorterDuff.Mode.SRC_IN);
+                SoundGramDesignTokens.icon(optBtn, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                 optBtn.setScaleType(ImageView.ScaleType.CENTER);
                 optBtn.setBackground(SoundGramDesignTokens.getCircleSelectorDrawable());
                 rowContent.addView(optBtn, LayoutHelper.createLinear(36, 36));
@@ -9947,7 +9960,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 trackCell.addView(rowContent, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 58));
 
                 View divider = new View(mContext);
-                divider.setBackgroundColor(SoundGramDesignTokens.COLOR_LINE);
+                SoundGramDesignTokens.background(divider, () -> new android.graphics.drawable.ColorDrawable(SoundGramDesignTokens.COLOR_LINE));
                 trackCell.addView(divider, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0.5f, Gravity.BOTTOM, 18, 0, 18, 0));
 
                 return new RecyclerListView.Holder(trackCell);
@@ -9969,14 +9982,14 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                                 plHeader.setText(LocaleController.getString(R.string.sg_in_your_playlists));
                                 plHeader.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
                                 plHeader.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
-                                plHeader.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                                SoundGramDesignTokens.text(plHeader, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                                 playlistsContainer.addView(plHeader, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 18, 8, 18, 10));
                             }
                             LinearLayout plCard = new LinearLayout(mContext);
                             plCard.setOrientation(LinearLayout.HORIZONTAL);
                             plCard.setGravity(Gravity.CENTER_VERTICAL);
                             plCard.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(12), AndroidUtilities.dp(14), AndroidUtilities.dp(12));
-                            plCard.setBackground(SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.COLOR_SURFACE_1, 4, 4, 4, 24));
+                            SoundGramDesignTokens.background(plCard, () -> SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.COLOR_SURFACE_1, 4, 4, 4, 24));
 
                             BackupImageView plCover = new BackupImageView(mContext);
                             plCover.setRoundRadius(AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(14));
@@ -9992,21 +10005,21 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                             plTitleTv.setText(pl.title);
                             plTitleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
                             plTitleTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-                            plTitleTv.setTextColor(SoundGramDesignTokens.COLOR_TEXT);
+                            SoundGramDesignTokens.text(plTitleTv, () -> SoundGramDesignTokens.COLOR_TEXT);
                             plTextCol.addView(plTitleTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
                             TextView plSubTv = new TextView(mContext);
                             plSubTv.setText(formatTracksFromAlbum(count));
                             plSubTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
                             plSubTv.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
-                            plSubTv.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                            SoundGramDesignTokens.text(plSubTv, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                             plTextCol.addView(plSubTv, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
 
                             plCard.addView(plTextCol, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
 
                             ImageView chevron = new ImageView(mContext);
                             chevron.setImageResource(R.drawable.msg_arrowright);
-                            chevron.setColorFilter(SoundGramDesignTokens.COLOR_TEXT_MUTED, PorterDuff.Mode.SRC_IN);
+                            SoundGramDesignTokens.icon(chevron, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                             plCard.addView(chevron, LayoutHelper.createLinear(20, 20));
 
                             plCard.setOnClickListener(v -> {
@@ -10027,7 +10040,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                         moreHeader.setText(LocaleController.getString(R.string.sg_more_from_artist));
                         moreHeader.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
                         moreHeader.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
-                        moreHeader.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                        SoundGramDesignTokens.text(moreHeader, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                         moreContainer.addView(moreHeader, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 18, 12, 18, 10));
 
                         LinearLayout columnsRow = new LinearLayout(mContext);
@@ -10041,7 +10054,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                             float tl = (k == 0) ? 4 : 32;
                             float bl = (k == 0) ? 32 : 4;
                             BackupImageView cover = new BackupImageView(mContext);
-                            cover.setBackground(SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.getSurface1Color(), tl, 4, 4, bl));
+                            SoundGramDesignTokens.background(cover, () -> SoundGramDesignTokens.makeAsymmetricDrawable(SoundGramDesignTokens.getSurface1Color(), tl, 4, 4, bl));
                             cover.setRoundRadius(AndroidUtilities.dp(tl), AndroidUtilities.dp(4), AndroidUtilities.dp(4), AndroidUtilities.dp(bl));
                             cover.setImage(alb.coverUrl, "200_200", null);
                             col.addView(cover, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 150));
@@ -10050,7 +10063,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                             albTitle.setText(alb.title);
                             albTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
                             albTitle.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-                            albTitle.setTextColor(SoundGramDesignTokens.getTextColor());
+                            SoundGramDesignTokens.text(albTitle, () -> SoundGramDesignTokens.getTextColor());
                             albTitle.setSingleLine(true);
                             albTitle.setEllipsize(TextUtils.TruncateAt.END);
                             col.addView(albTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 0));
@@ -10059,7 +10072,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                             albType.setText(LocaleController.getString(R.string.sg_album));
                             albType.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
                             albType.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf"));
-                            albType.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                            SoundGramDesignTokens.text(albType, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                             col.addView(albType, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
 
                             col.setOnClickListener(v -> {
@@ -10098,7 +10111,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     if (libBtn != null) {
                         boolean isSaved = getSavedAlbumMessage() != null;
                         libBtn.setImageResource(isSaved ? R.drawable.msg_check : R.drawable.msg_add);
-                        libBtn.setColorFilter(isSaved ? SoundGramDesignTokens.COLOR_ACCENT : SoundGramDesignTokens.COLOR_TEXT, PorterDuff.Mode.SRC_IN);
+                        SoundGramDesignTokens.icon(libBtn, () -> isSaved ? SoundGramDesignTokens.COLOR_ACCENT : SoundGramDesignTokens.COLOR_TEXT);
                         libBtn.setContentDescription(getString(isSaved ? R.string.sg_remove_from_library : R.string.sg_add_to_library));
                     }
                     return;
@@ -10124,7 +10137,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
                 if (titleTv != null) {
                     titleTv.setText(msg.getMusicTitle());
-                    titleTv.setTextColor(isThisTrack ? SoundGramDesignTokens.COLOR_ACCENT : SoundGramDesignTokens.COLOR_TEXT);
+                    SoundGramDesignTokens.text(titleTv, () -> isThisTrack ? SoundGramDesignTokens.COLOR_ACCENT_TEXT : SoundGramDesignTokens.COLOR_TEXT);
                 }
 
                 if (subTv != null) {
@@ -10143,7 +10156,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 if (durTv != null) {
                     int durSec = (int) msg.getDuration();
                     durTv.setText(durSec > 0 ? String.format("%d:%02d", durSec / 60, durSec % 60) : "");
-                    durTv.setTextColor(isThisTrack ? SoundGramDesignTokens.COLOR_ACCENT : SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                    SoundGramDesignTokens.text(durTv, () -> isThisTrack ? SoundGramDesignTokens.COLOR_ACCENT_TEXT : SoundGramDesignTokens.COLOR_TEXT_MUTED);
                 }
 
                 if (isThisTrack) {
@@ -10156,7 +10169,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     if (numTv != null) {
                         numTv.setVisibility(View.VISIBLE);
                         numTv.setText(String.format("%02d", position));
-                        numTv.setTextColor(SoundGramDesignTokens.COLOR_TEXT_MUTED);
+                        SoundGramDesignTokens.text(numTv, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
                     }
                     if (eqBars != null) {
                         eqBars.setVisibility(View.GONE);
@@ -10209,11 +10222,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             setContentDescription(text + (isSelected ? ", " + LocaleController.getString(R.string.AccDescrMusicGenreSelected) : ""));
             setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
             if (isSelected) {
-                textView.setTextColor(Theme.getColor(Theme.key_chats_actionIcon));
-                textView.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(16), Theme.getColor(Theme.key_chats_actionBackground)));
+                SoundGramDesignTokens.text(textView, () -> SoundGramDesignTokens.themeColor(Theme.key_chats_actionIcon));
+                textView.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(16), SoundGramDesignTokens.themeColor(Theme.key_chats_actionBackground)));
             } else {
-                textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-                textView.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(16), Theme.getColor(Theme.key_windowBackgroundGray)));
+                SoundGramDesignTokens.text(textView, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
+                textView.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(16), SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundGray)));
             }
         }
     }
@@ -10269,7 +10282,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             chip.setContentDescription(LocaleController.formatString(isSelected ? "AccDescrMusicGenreSelected" : "AccDescrMusicGenre", isSelected ? R.string.AccDescrMusicGenreSelected : R.string.AccDescrMusicGenre, getLocalizedGenre(genre)));
             chip.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
 
-            int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+            int accent = SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton);
             GradientDrawable bg = new GradientDrawable();
 
             if (isSelected) {
@@ -10278,20 +10291,20 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 bg.setCornerRadius(AndroidUtilities.dp(20));
                 bg.setStroke(AndroidUtilities.dp(1),
                         androidx.core.graphics.ColorUtils.setAlphaComponent(SoundGramDesignTokens.getOnAccentColor(), 80));
-                chip.setTextColor(SoundGramDesignTokens.getOnAccentColor());
+                SoundGramDesignTokens.text(chip, () -> SoundGramDesignTokens.getOnAccentColor());
                 chip.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
             } else {
                 // Неактивный — жидкое стекло: полупрозрачный фон + граница
-                int bgColor = Theme.getColor(Theme.key_windowBackgroundGray);
+                int bgColor = SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundGray);
                 bg.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(bgColor, 120));
                 bg.setCornerRadius(AndroidUtilities.dp(20));
                 bg.setStroke(AndroidUtilities.dp(1),
                         androidx.core.graphics.ColorUtils.setAlphaComponent(
-                                Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), 80));
-                chip.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+                                SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText), 80));
+                SoundGramDesignTokens.text(chip, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
                 chip.setTypeface(AndroidUtilities.getTypeface("fonts/rregular.ttf"));
             }
-            chip.setBackground(bg);
+            SoundGramDesignTokens.background(chip, () -> SoundGramDesignTokens.makeChipDrawable(isSelected));
 
             chip.setOnClickListener(v -> {
                 SoundGramTTS.speak(v, chip.getContentDescription());
@@ -10336,7 +10349,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             layout.addView(cover, LayoutHelper.createLinear(70, 70, Gravity.CENTER, 0, 5, 0, 5));
 
             TextView titleText = new TextView(mContext);
-            titleText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            SoundGramDesignTokens.text(titleText, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
             titleText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
             titleText.setGravity(Gravity.CENTER);
             titleText.setMaxLines(1);
@@ -10383,25 +10396,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         return chip;
     }
     private void applyWaveModeCardStyle(LinearLayout card, boolean active, int accentColor) {
-        GradientDrawable bg = new GradientDrawable();
-        if (active) {
-            bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{
-                            androidx.core.graphics.ColorUtils.setAlphaComponent(accentColor, 180),
-                            androidx.core.graphics.ColorUtils.blendARGB(accentColor, 0xFF000000, 0.4f)
-                    });
-            bg.setCornerRadius(AndroidUtilities.dp(20));
-            bg.setStroke(AndroidUtilities.dp(1),
-                    androidx.core.graphics.ColorUtils.setAlphaComponent(SoundGramDesignTokens.getOnAccentColor(), 80));
-        } else {
-            int bgColor = Theme.getColor(Theme.key_dialogBackground);
-            bg.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(bgColor, 90));
-            bg.setCornerRadius(AndroidUtilities.dp(20));
-            bg.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.getLineColor());
-        }
-        card.setBackground(bg);
-        if (Build.VERSION.SDK_INT >= 21)
-            card.setElevation(active ? AndroidUtilities.dp(8) : AndroidUtilities.dp(2));
+        SoundGramDesignTokens.background(card, () -> SoundGramDesignTokens.makeSelectionDrawable(active));
+        if (Build.VERSION.SDK_INT >= 21) card.setElevation(active ? AndroidUtilities.dp(8) : AndroidUtilities.dp(2));
     }
     private void showWaveGenreSheet(Context context, TextView updateTarget) {
         // Строим BottomSheet вручную — без RecyclerView, без ChipsAdapter
@@ -10410,13 +10406,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         LinearLayout container = new LinearLayout(context);
         container.setOrientation(LinearLayout.VERTICAL);
         {
-            int bg = Theme.getColor(Theme.key_dialogBackground);
+            int bg = SoundGramDesignTokens.themeColor(Theme.key_dialogBackground);
             GradientDrawable gd = new GradientDrawable();
             gd.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(bg, 245));
             float r = AndroidUtilities.dp(28);
             gd.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
             gd.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.getLineColor());
-            container.setBackground(gd);
+            SoundGramDesignTokens.background(container, () -> { gd.setColor(SoundGramDesignTokens.getSurface1Color()); gd.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.getLineColor()); return gd; });
         }
         container.setPadding(0, AndroidUtilities.dp(8), 0, AndroidUtilities.dp(32));
 
@@ -10424,9 +10420,9 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         {
             View h = new View(context);
             GradientDrawable hBg = new GradientDrawable();
-            hBg.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            hBg.setColor(SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText));
             hBg.setCornerRadius(AndroidUtilities.dp(3));
-            h.setBackground(hBg);
+            SoundGramDesignTokens.background(h, () -> { hBg.setColor(SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteGrayText)); return hBg; });
             FrameLayout hw = new FrameLayout(context);
             hw.addView(h, new FrameLayout.LayoutParams(
                     AndroidUtilities.dp(40), AndroidUtilities.dp(4), Gravity.CENTER));
@@ -10439,7 +10435,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         title.setText(getString(R.string.sg_wave_genre_title));
         title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
         title.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-        title.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        SoundGramDesignTokens.text(title, () -> SoundGramDesignTokens.themeColor(Theme.key_dialogTextBlack));
         title.setGravity(Gravity.CENTER);
         container.addView(title, LayoutHelper.createLinear(
                 LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 20, 0, 20, 20));
@@ -10453,7 +10449,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         };
 
         final String[] selectedGenre = {selectedWaveGenre()};
-        final int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+        final int accent = SoundGramDesignTokens.themeColor(Theme.key_featuredStickers_addButton);
 
         // Скроллящийся контейнер с жанрами
         ScrollView scroll = new ScrollView(context);
@@ -10526,12 +10522,12 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         applyBtn.setGravity(Gravity.CENTER);
         applyBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
         applyBtn.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-        applyBtn.setTextColor(Theme.getColor(Theme.key_chats_actionIcon));
+        SoundGramDesignTokens.text(applyBtn, () -> SoundGramDesignTokens.themeColor(Theme.key_chats_actionIcon));
         {
             GradientDrawable aBg = new GradientDrawable();
-            aBg.setColor(Theme.getColor(Theme.key_chats_actionBackground));
+            aBg.setColor(SoundGramDesignTokens.themeColor(Theme.key_chats_actionBackground));
             aBg.setCornerRadius(AndroidUtilities.dp(16));
-            applyBtn.setBackground(aBg);
+            SoundGramDesignTokens.background(applyBtn, () -> { aBg.setColor(SoundGramDesignTokens.themeColor(Theme.key_chats_actionBackground)); return aBg; });
         }
         applyBtn.setOnClickListener(v -> {
             applySpringClick(v);
@@ -10554,41 +10550,16 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
     // Стилизация одного чипа жанра
     private void applyWaveChipStyle(TextView chip, boolean selected, int accent) {
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(AndroidUtilities.dp(10));
         chip.setContentDescription(chip.getText() + (selected ? ", " + LocaleController.getString(R.string.AccDescrMusicGenreSelected) : ""));
         chip.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        if (selected) {
-            bg.setColor(accent);
-            bg.setStroke(0, 0);
-            chip.setTextColor(SoundGramDesignTokens.getOnAccentColor());
-            chip.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-        } else {
-            int bgColor = Theme.getColor(Theme.key_windowBackgroundGray);
-            bg.setColor(bgColor);
-            bg.setStroke(AndroidUtilities.dp(1),
-                    androidx.core.graphics.ColorUtils.setAlphaComponent(
-                            Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), 80));
-            chip.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
-            chip.setTypeface(AndroidUtilities.getTypeface("fonts/rregular.ttf"));
-        }
-        chip.setBackground(bg);
+        SoundGramDesignTokens.text(chip, () -> selected ? SoundGramDesignTokens.COLOR_ON_ACCENT : SoundGramDesignTokens.COLOR_TEXT_SECONDARY);
+        SoundGramDesignTokens.background(chip, () -> SoundGramDesignTokens.makeChipDrawable(selected));
+        chip.setTypeface(AndroidUtilities.getTypeface(selected ? "fonts/rmedium.ttf" : "fonts/rregular.ttf"));
     }
 
     private void applyChipState(TextView chip, boolean active, int accent) {
-        GradientDrawable bg = new GradientDrawable();
-        if (active) {
-            bg.setColor(accent);
-            bg.setCornerRadius(AndroidUtilities.dp(20));
-            bg.setStroke(0, 0);
-            chip.setTextColor(SoundGramDesignTokens.getOnAccentColor());
-        } else {
-            bg.setColor(SoundGramDesignTokens.getSurface1Color());
-            bg.setCornerRadius(AndroidUtilities.dp(20));
-            bg.setStroke(AndroidUtilities.dp(1), SoundGramDesignTokens.getLineColor());
-            chip.setTextColor(SoundGramDesignTokens.getTextMutedColor());
-        }
-        chip.setBackground(bg);
+        SoundGramDesignTokens.text(chip, () -> active ? SoundGramDesignTokens.COLOR_ON_ACCENT : SoundGramDesignTokens.COLOR_TEXT_SECONDARY);
+        SoundGramDesignTokens.background(chip, () -> SoundGramDesignTokens.makeChipDrawable(active));
     }
     private class ArtistAdapter extends RecyclerListView.SelectionAdapter {
         private Context mContext;
@@ -10625,7 +10596,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             layout.addView(avatar, LayoutHelper.createLinear(60, 60, Gravity.CENTER, 0, 5, 0, 5));
 
             TextView nameText = new TextView(mContext);
-            nameText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            SoundGramDesignTokens.text(nameText, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
             nameText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
             nameText.setGravity(Gravity.CENTER);
             nameText.setMaxLines(1);
@@ -10872,16 +10843,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     public static TextView createYandexWaveButton(Context context, String text, View.OnClickListener onClickListener) {
         TextView waveBtn = new TextView(context);
         waveBtn.setText(text);
-        int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
-        waveBtn.setTextColor(SoundGramDesignTokens.getOnAccentColor());
-        waveBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 16);
+        SoundGramDesignTokens.text(waveBtn, () -> SoundGramDesignTokens.getOnAccentColor());
+        waveBtn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, SoundGramDesignTokens.TYPE_SUBTITLE);
         waveBtn.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
         waveBtn.setGravity(android.view.Gravity.CENTER);
-        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{accent, androidx.core.graphics.ColorUtils.blendARGB(accent, 0xFF000000, 0.25f)});
-        gd.setCornerRadius(AndroidUtilities.dp(12));
-        waveBtn.setBackground(gd);
+        SoundGramDesignTokens.background(waveBtn, SoundGramDesignTokens::makePlayButtonDrawable);
         waveBtn.setPadding(0, AndroidUtilities.dp(14), 0, AndroidUtilities.dp(14));
         waveBtn.setOnClickListener(onClickListener);
         return waveBtn;
