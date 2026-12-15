@@ -1008,60 +1008,39 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         content.setLayoutParams(new RecyclerView.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         addHomeActions(context, content);
 
-        android.graphics.Typeface monoTf = AndroidUtilities.getTypeface("fonts/rmono.ttf");
-        if (monoTf == null) monoTf = android.graphics.Typeface.MONOSPACE;
-        android.graphics.Typeface titleTf = AndroidUtilities.getTypeface("fonts/roundedmplus1c_bold.ttf");
-        if (titleTf == null) titleTf = AndroidUtilities.bold();
-
-        // Studio transmission badge
-        LinearLayout studioBadge = new LinearLayout(context);
-        studioBadge.setOrientation(LinearLayout.HORIZONTAL);
-        studioBadge.setGravity(Gravity.CENTER_VERTICAL);
-        View redDot = new View(context);
-        GradientDrawable dotBg = new GradientDrawable();
-        dotBg.setShape(GradientDrawable.OVAL);
-        dotBg.setColor(soundgram.ui.SoundGramDesignTokens.COLOR_ACCENT);
-        SoundGramDesignTokens.background(redDot, () -> { dotBg.setColor(soundgram.ui.SoundGramDesignTokens.COLOR_ACCENT); return dotBg; });
-        studioBadge.addView(redDot, LayoutHelper.createLinear(7, 7, 0, 0, 8, 0));
-        TextView badgeText = new TextView(context);
-        badgeText.setText(getString(R.string.sg_home_wave));
-        badgeText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10);
-        badgeText.setTypeface(monoTf);
-        SoundGramDesignTokens.text(badgeText, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
-        badgeText.setLetterSpacing(0.06f);
-        studioBadge.addView(badgeText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
-        content.addView(studioBadge, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 10));
-
-        // 1. Large genre title (44dp bold) and MHz row (matches video 1 frame 3)
-        LinearLayout topGenreRow = new LinearLayout(context);
-        topGenreRow.setOrientation(LinearLayout.HORIZONTAL);
-        topGenreRow.setGravity(Gravity.BOTTOM);
-
+        LinearLayout hero = new LinearLayout(context);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(20), AndroidUtilities.dp(20), AndroidUtilities.dp(16));
+        SoundGramDesignTokens.background(hero, SoundGramDesignTokens::makeHomeHeroDrawable);
+        content.addView(hero, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 12, 0, 12));
+        android.graphics.Typeface monoTf = AndroidUtilities.getTypeface(SoundGramDesignTokens.FONT_BODY);
+        TextView waveTitle = new TextView(context);
+        waveTitle.setText(getString(R.string.sg_home_wave));
+        waveTitle.setTextSize(SoundGramDesignTokens.TYPE_TITLE);
+        waveTitle.setTypeface(AndroidUtilities.bold());
+        SoundGramDesignTokens.text(waveTitle, () -> SoundGramDesignTokens.COLOR_TEXT);
+        androidx.core.view.ViewCompat.setAccessibilityHeading(waveTitle, true);
+        hero.addView(waveTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        TextView description = new TextView(context);
+        description.setText(getString(R.string.sg_home_wave_description));
+        description.setTextSize(SoundGramDesignTokens.TYPE_BODY);
+        SoundGramDesignTokens.text(description, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
+        hero.addView(description, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 0));
+        hero.addView(new soundgram.ui.AuroraWaveView(context), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 72));
         TextView genreTitle = new TextView(context);
         waveGenreTitle = genreTitle;
-        genreTitle.setText(SmartRadioEngine.currentConfig.query);
-        genreTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 28);
-        genreTitle.setTypeface(titleTf);
-        SoundGramDesignTokens.text(genreTitle, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT);
-        topGenreRow.addView(genreTitle, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1.0f));
-
-        TextView freqBanner = new TextView(context);
-        freqBanner.setText("92.4 мгц");
-        freqBanner.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
-        freqBanner.setTypeface(monoTf);
-        SoundGramDesignTokens.text(freqBanner, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
-        freqBanner.setGravity(Gravity.RIGHT);
-        topGenreRow.addView(freqBanner, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
-
-        content.addView(topGenreRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 2));
+        genreTitle.setTextSize(SoundGramDesignTokens.TYPE_SUBTITLE);
+        genreTitle.setTypeface(AndroidUtilities.bold());
+        SoundGramDesignTokens.text(genreTitle, () -> SoundGramDesignTokens.COLOR_ACCENT_TEXT);
+        hero.addView(genreTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
 
         TextView statusCaption = new TextView(context);
         LinearLayout tuningControls = new LinearLayout(context);
         tuningControls.setOrientation(LinearLayout.VERTICAL);
         tuningControls.setVisibility(View.GONE);
-        content.addView(tuningControls, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        statusCaption.setText("тяните шкалу, чтобы сменить жанр");
-        statusCaption.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
+        hero.addView(tuningControls, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        statusCaption.setText(getString(R.string.sg_home_genre_hint));
+        statusCaption.setTextSize(SoundGramDesignTokens.TYPE_CAPTION);
         statusCaption.setTypeface(monoTf);
         SoundGramDesignTokens.text(statusCaption, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
         statusCaption.setGravity(Gravity.LEFT);
@@ -1070,57 +1049,49 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         // 2. Analog radio genre tuning scale
         soundgram.ui.RadioGenreScaleView scaleView = new soundgram.ui.RadioGenreScaleView(context);
         waveGenreScale = scaleView;
+        scaleView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         scaleView.setSelectedGenre(SmartRadioEngine.currentConfig.query);
         tuningControls.addView(scaleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 68, 0, 0, 0, 18));
 
-        final float[] FREQUENCIES = {
-                88.1f, 89.5f, 90.3f, 91.0f, 91.8f, 92.4f, 94.1f, 95.8f, 96.5f, 97.3f,
-                99.0f, 100.5f, 101.3f, 102.1f, 103.8f, 104.5f, 105.2f, 106.9f, 107.8f
-        };
-
-        Runnable updateGenreDisplay = () -> {
-            String g = selectedWaveGenre();
-            int idx = 5;
-            for (int i = 0; i < soundgram.ui.RadioGenreScaleView.GENRES.length; i++) {
-                if (soundgram.ui.RadioGenreScaleView.GENRES[i].equalsIgnoreCase(g)) {
-                    idx = i;
-                    break;
-                }
-            }
-            float freq = (idx >= 0 && idx < FREQUENCIES.length) ? FREQUENCIES[idx] : 92.4f;
-            freqBanner.setText(String.format(java.util.Locale.US, "%.1f мгц", freq));
-            genreTitle.setText(g);
-        };
+        Runnable updateGenreDisplay = () -> genreTitle.setText(selectedWaveGenre());
         waveGenreDisplay = updateGenreDisplay;
         updateGenreDisplay.run();
-
         scaleView.setOnGenreSelectedListener((genre, index) -> {
-            float freq = (index >= 0 && index < FREQUENCIES.length) ? FREQUENCIES[index] : 92.4f;
-            freqBanner.setText(String.format(java.util.Locale.US, "%.1f мгц", freq));
             genreTitle.setText(genre);
             selectWaveGenre(genre);
         });
 
-        // 3. Audio waveform visualizer (bars in accent lime) that directly controls the mood
-        soundgram.ui.RadioWaveProgressView waveBars = new soundgram.ui.RadioWaveProgressView(context);
-        waveBars.setProgress(SmartRadioEngine.currentConfig.moodProgress);
-        tuningControls.addView(waveBars, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 46, 0, 4, 0, 8));
+        TextView energyLabel = new TextView(context);
+        energyLabel.setText(getString(R.string.sg_home_mood));
+        energyLabel.setTextSize(SoundGramDesignTokens.TYPE_CAPTION);
+        SoundGramDesignTokens.text(energyLabel, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
+        tuningControls.addView(energyLabel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        android.widget.SeekBar waveBars = new android.widget.SeekBar(context);
+        waveBars.setMax(100);
+        waveBars.setProgress(Math.round(SmartRadioEngine.currentConfig.moodProgress * 100));
+        waveBars.setContentDescription(getString(R.string.sg_home_mood));
+        SoundGramDesignTokens.refreshWithTheme(waveBars, () -> {
+            android.content.res.ColorStateList tint = android.content.res.ColorStateList.valueOf(SoundGramDesignTokens.COLOR_ACCENT_TEXT);
+            waveBars.setProgressTintList(tint);
+            waveBars.setThumbTintList(tint);
+        });
+        tuningControls.addView(waveBars, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0, 4, 0, 8));
 
-        // 4. Mood labels row directly controlled by waveform visualizer
+        // Native seek semantics support touch, keyboard and accessibility progress actions.
         LinearLayout moodLabelsRow = new LinearLayout(context);
         moodLabelsRow.setOrientation(LinearLayout.HORIZONTAL);
         moodLabelsRow.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView moodLeft = new TextView(context);
         moodLeft.setText(LocaleController.getString("sg_mood_calm", R.string.sg_mood_calm));
-        moodLeft.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
+        moodLeft.setTextSize(SoundGramDesignTokens.TYPE_CAPTION);
         moodLeft.setTypeface(monoTf);
         SoundGramDesignTokens.text(moodLeft, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
         moodLabelsRow.addView(moodLeft, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
         TextView moodCenter = new TextView(context);
-        moodCenter.setText(SmartRadioEngine.currentConfig.mood);
-        moodCenter.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+        moodCenter.setText(waveMoodLabel(SmartRadioEngine.currentConfig.moodProgress));
+        moodCenter.setTextSize(SoundGramDesignTokens.TYPE_CAPTION);
         moodCenter.setTypeface(monoTf);
         SoundGramDesignTokens.text(moodCenter, () -> soundgram.ui.SoundGramDesignTokens.COLOR_ACCENT_TEXT);
         moodCenter.setGravity(Gravity.CENTER);
@@ -1128,52 +1099,41 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
         TextView moodRight = new TextView(context);
         moodRight.setText(LocaleController.getString("sg_mood_energetic", R.string.sg_mood_energetic));
-        moodRight.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
+        moodRight.setTextSize(SoundGramDesignTokens.TYPE_CAPTION);
         moodRight.setTypeface(monoTf);
         SoundGramDesignTokens.text(moodRight, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
         moodLabelsRow.addView(moodRight, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
         tuningControls.addView(moodLabelsRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 24));
 
-        waveBars.setOnSeekListener((progress, isFinal) -> {
-            int p = (int) (progress * 100);
-            String mood;
-            if (p < 25) {
-                mood = LocaleController.getString("sg_mood_calm", R.string.sg_mood_calm);
-            } else if (p < 50) {
-                mood = LocaleController.getString("sg_mood_steady", R.string.sg_mood_steady);
-            } else if (p < 75) {
-                mood = LocaleController.getString("sg_mood_energetic", R.string.sg_mood_energetic);
-            } else {
-                mood = LocaleController.getString("sg_mood_max", R.string.sg_mood_max);
+        waveBars.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar bar, int value, boolean fromUser) {
+                if (!fromUser) return;
+                float progress = value / 100f;
+                String mood = waveMoodLabel(progress);
+                moodCenter.setText(mood);
+                SmartRadioEngine.currentConfig.mood = mood;
+                SmartRadioEngine.currentConfig.moodProgress = progress;
+                if (!bar.isPressed()) SmartRadioEngine.saveSettings(currentAccount);
             }
-            moodCenter.setText(mood);
-            SmartRadioEngine.currentConfig.mood = mood;
-            SmartRadioEngine.currentConfig.moodProgress = progress;
-            if (isFinal) SmartRadioEngine.saveSettings(currentAccount);
+            @Override public void onStartTrackingTouch(android.widget.SeekBar bar) {}
+            @Override public void onStopTrackingTouch(android.widget.SeekBar bar) { SmartRadioEngine.saveSettings(currentAccount); }
         });
-
-        // 6. Action Button: «В эфир» (52 px, radius 18, matches video 1 frame 3)
+        // Playback uses the existing Wave session and non-interruptive genre transition.
         LinearLayout liveBtnContainer = new LinearLayout(context);
         liveBtnContainer.setOrientation(LinearLayout.HORIZONTAL);
         liveBtnContainer.setGravity(Gravity.CENTER);
-        GradientDrawable liveBtnBg = new GradientDrawable();
-        liveBtnBg.setColor(soundgram.ui.SoundGramDesignTokens.COLOR_SURFACE_1);
-        liveBtnBg.setStroke(AndroidUtilities.dp(1), soundgram.ui.SoundGramDesignTokens.COLOR_LINE);
-        liveBtnBg.setCornerRadius(AndroidUtilities.dp(18));
-        SoundGramDesignTokens.background(liveBtnContainer, () -> { liveBtnBg.setColor(soundgram.ui.SoundGramDesignTokens.COLOR_SURFACE_1); liveBtnBg.setStroke(AndroidUtilities.dp(1), soundgram.ui.SoundGramDesignTokens.COLOR_LINE); return liveBtnBg; });
-
         playWaveBtn = new ImageView(context);
         playWaveBtn.setImageResource(R.drawable.ic_play);
         playWaveBtn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         SoundGramDesignTokens.icon(playWaveBtn, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT);
-        playWaveBtn.setVisibility(View.GONE);
+        playWaveBtn.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         liveBtnContainer.addView(playWaveBtn, LayoutHelper.createLinear(24, 24, 0, 0, 8, 0));
 
         TextView liveBtnText = new TextView(context);
         waveLiveText = liveBtnText;
-        liveBtnText.setText("В эфир");
-        liveBtnText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        liveBtnText.setText(getString(R.string.sg_home_wave_play));
+        liveBtnText.setTextSize(SoundGramDesignTokens.TYPE_SUBTITLE);
         liveBtnText.setTypeface(AndroidUtilities.bold());
         SoundGramDesignTokens.text(liveBtnText, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT);
         liveBtnText.setGravity(Gravity.CENTER);
@@ -1192,11 +1152,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                     && (MediaController.getInstance().isPlayingMessage(playingMsg) || MediaController.getInstance().isResolvingMusic(playingMsg))) {
                 if (MediaController.getInstance().isMessagePaused()) {
                     MediaController.getInstance().playMessage(playingMsg);
-                    liveBtnText.setText("В эфире");
+                    liveBtnText.setText(getString(R.string.sg_home_wave_pause));
                     SoundGramDesignTokens.text(liveBtnText, () -> soundgram.ui.SoundGramDesignTokens.COLOR_ACCENT_TEXT);
                 } else {
                     MediaController.getInstance().pauseMessage(playingMsg);
-                    liveBtnText.setText("В эфир");
+                    liveBtnText.setText(getString(R.string.sg_home_wave_play));
                     SoundGramDesignTokens.text(liveBtnText, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT);
                 }
             } else {
@@ -1204,26 +1164,29 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             }
         });
 
-        content.addView(liveBtnContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52, 0, 0, 0, 0));
-        content.addView(homeAction(context, getString(R.string.sg_home_tune), () ->
+        liveBtnContainer.setMinimumHeight(AndroidUtilities.dp(56));
+        liveBtnContainer.setFocusable(true);
+        SoundGramDesignTokens.background(liveBtnContainer, SoundGramDesignTokens::makeHomeCardDrawable);
+        hero.addView(liveBtnContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        hero.addView(homeAction(context, getString(R.string.sg_home_tune), () ->
                 tuningControls.setVisibility(tuningControls.getVisibility() == View.GONE ? View.VISIBLE : View.GONE)),
-                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40, 0, 6, 0, 0));
+                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 0));
 
         HorizontalScrollView genres = new NestedHorizontalScrollView(context);
         genres.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = new LinearLayout(context);
         for (String genre : soundgram.ui.RadioGenreScaleView.GENRES) {
             TextView chip = homeAction(context, genre, () -> selectWaveGenre(genre));
-            chips.addView(chip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 44, 0, 6, 8, 0));
+            chips.addView(chip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 6, 8, 0));
         }
         genres.addView(chips);
-        content.addView(genres, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 56));
+        tuningControls.addView(genres, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         LinearLayout genreActions = new LinearLayout(context);
         genreActions.addView(homeAction(context, getString(R.string.sg_wave_apply),
-                () -> applyWaveGenre(context, selectedWaveGenre())), LayoutHelper.createLinear(0, 44, 1f));
+                () -> applyWaveGenre(context, selectedWaveGenre())), LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
         genreActions.addView(homeAction(context, getString(R.string.sg_wave_cancel),
-                this::cancelWaveGenreDraft), LayoutHelper.createLinear(0, 44, 1f));
-        content.addView(genreActions, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44));
+                this::cancelWaveGenreDraft), LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+        tuningControls.addView(genreActions, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         if (isForeignLibrary) {
             FrameLayout root = new FrameLayout(context);
@@ -1240,15 +1203,21 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         return musicHome;
     }
 
+    private String waveMoodLabel(float progress) {
+        return getString(progress < .25f ? R.string.sg_mood_calm : progress < .5f ? R.string.sg_mood_steady
+                : progress < .75f ? R.string.sg_mood_energetic : R.string.sg_mood_max);
+    }
+
     private TextView homeAction(Context context, String title, Runnable action) {
         TextView button = new TextView(context);
         button.setText(title);
         button.setTextSize(SoundGramDesignTokens.TYPE_BODY);
-        button.setMinHeight(AndroidUtilities.dp(44));
+        button.setMinHeight(AndroidUtilities.dp(48));
         SoundGramDesignTokens.text(button, () -> SoundGramDesignTokens.COLOR_TEXT);
         button.setGravity(Gravity.CENTER);
         button.setPadding(AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12), 0);
-        SoundGramDesignTokens.background(button, () -> SoundGramDesignTokens.makeChipDrawable(false));
+        SoundGramDesignTokens.background(button, SoundGramDesignTokens::makeHomeCardDrawable);
+        button.setFocusable(true);
         button.setOnClickListener(v -> action.run());
         return button;
     }
@@ -1261,26 +1230,22 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         title.setTypeface(AndroidUtilities.bold());
         SoundGramDesignTokens.text(title, () -> SoundGramDesignTokens.COLOR_TEXT);
         container.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        container.addView(homeAction(context, getString(R.string.sg_home_search), this::openSearch),
-                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0, 4, 0, 12));
-        LinearLayout shortcuts = new LinearLayout(context);
-        shortcuts.addView(homeAction(context, getString(R.string.sg_home_albums),
-                this::openHomeLibrary), LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1));
-        shortcuts.addView(homeAction(context, getString(R.string.sg_home_artists), () -> {
-            openSearch();
-            if (homeArtistSearchChip != null) homeArtistSearchChip.performClick();
-        }), LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1));
-        shortcuts.addView(homeAction(context, getString(R.string.sg_home_playlists),
-                this::openHomeLibrary), LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1));
-        container.addView(shortcuts, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
+        LinearLayout actions = new LinearLayout(context);
+        boolean stacked = SoundGramDesignTokens.homeGridColumns(context) == 1;
+        actions.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        actions.addView(homeAction(context, getString(R.string.sg_home_search), this::openSearch),
+                stacked ? LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT)
+                        : LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+        actions.addView(homeAction(context, getString(R.string.sg_home_settings), () -> {
+            SoundGramStyleSettingsFragment settings = new SoundGramStyleSettingsFragment();
+            settings.setCurrentAccount(currentAccount);
+            presentFragment(settings);
+        }), stacked ? LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT)
+                : LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+        container.addView(actions, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 4));
         container.addView(homeAction(context, getString(R.string.sg_home_refresh), () -> {
             if (musicHome != null) musicHome.refresh(true);
-        }), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36, 0, 0, 0, 16));
-    }
-
-    private void openHomeLibrary() {
-        viewPager.setCurrentItem(1, true);
-        if (listView != null) listView.scrollToPosition(0);
+        }), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 4));
     }
 
     private void openHomeItem(MusicHomeRepository.Item item, List<MusicHomeRepository.Item> section) {
@@ -1330,8 +1295,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             queue.add(message);
             if (item == selected) target = message;
         }
-        if (target != null) playCatalogQueue(queue, target, HOME_CONTEXT_ID, AudioPlayerAlert.SOURCE_UNTITLED,
-                getString(R.string.sg_home_title));
+        if (target != null) {
+            playCatalogQueue(queue, target, HOME_CONTEXT_ID, AudioPlayerAlert.SOURCE_UNTITLED, getString(R.string.sg_home_title));
+        } else {
+            android.widget.Toast.makeText(getContext(), getString(R.string.sg_home_unavailable), android.widget.Toast.LENGTH_LONG).show();
+        }
     }
 
     public static MessageObject createCatalogMessage(int account, MusicWebSearcher.WebTrack track) {
@@ -1427,7 +1395,12 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 }
             }
             int pad = AndroidUtilities.dp(baseTabs + SoundGramDesignTokens.miniPlayerHeight() + 24);
-            if (musicHome != null) musicHome.setBottomInset(pad);
+            if (musicHome != null) {
+                musicHome.setBottomInset(pad);
+                androidx.core.graphics.Insets safe = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                        | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+                musicHome.setSideInsets(safe.left, safe.right);
+            }
             if (listView != null && listView.getPaddingBottom() != pad) {
                 listView.setPadding(0, 0, 0, pad);
             }
@@ -2313,7 +2286,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             waveLiveText.setText(SmartRadioEngine.hasPendingGenre(currentAccount)
                     ? getString(SmartRadioEngine.isGenrePreparing(currentAccount) ? R.string.sg_wave_genre_preparing
                     : SmartRadioEngine.getSessionId(currentAccount) != 0 ? R.string.sg_wave_genre_queued : R.string.sg_wave_genre_ready)
-                    : loading ? getString(R.string.sg_wave_switching) : isPlayingWave ? "В эфире" : "В эфир");
+                    : loading ? getString(R.string.sg_wave_switching) : isPlayingWave ? getString(R.string.sg_home_wave_pause) : getString(R.string.sg_home_wave_play));
             SoundGramDesignTokens.text(waveLiveText, () -> isPlayingWave && !loading
                     ? SoundGramDesignTokens.COLOR_ACCENT_TEXT : SoundGramDesignTokens.COLOR_TEXT);
         }

@@ -120,6 +120,26 @@ public class RecyclerListView extends androidx.recyclerview.widget.RecyclerView 
  public static void background(android.view.View v,java.util.function.Supplier<Object> color){}
 }''',
 })
+# Android view doubles record layout, accessibility and scroll-anchor behavior.
+STUBS['androidx/core/view/ViewCompat.java'] = 'package androidx.core.view;public class ViewCompat {public static void setAccessibilityHeading(android.view.View v,boolean h){v.heading=h;}}'
+STUBS['android/view/View.java'] = STUBS['android/view/View.java'].replace('public static final int GONE=8,VISIBLE=0;', 'public static final int GONE=8,VISIBLE=0,IMPORTANT_FOR_ACCESSIBILITY_NO=2;').replace(
+ 'public void setVisibility(int v){}public void setPadding(int a,int b,int c,int d){}',
+ 'public boolean heading,focusable;public int minimumHeight,visibility,left,top,right,bottom;public Object background;public String description;'
+ 'public void setVisibility(int v){visibility=v;}public void setPadding(int a,int b,int c,int d){left=a;top=b;right=c;bottom=d;}'
+ 'public int getPaddingLeft(){return left;}public int getPaddingTop(){return top;}public int getPaddingRight(){return right;}public int getPaddingBottom(){return bottom;}'
+ 'public int getTop(){return 0;}public void setSaveEnabled(boolean b){}public void setFocusable(boolean b){focusable=b;}'
+ 'public void setMinimumHeight(int h){minimumHeight=h;}public void setImportantForAccessibility(int b){}')
+STUBS['android/view/View.java'] = STUBS['android/view/View.java'].replace('public void setContentDescription(String s){}','public void setContentDescription(String s){description=s;}')
+STUBS['android/view/ViewGroup.java'] = STUBS['android/view/ViewGroup.java'].replace('public void addView(View v,Object p){}',
+ 'public final java.util.List<View> children=new java.util.ArrayList<>();public void addView(View v,Object p){children.add(v);}public void removeAllViews(){children.clear();}')
+STUBS['android/view/Gravity.java'] = STUBS['android/view/Gravity.java'].replace('CENTER=1','CENTER=1,CENTER_VERTICAL=2')
+STUBS['android/widget/LinearLayout.java'] = STUBS['android/widget/LinearLayout.java'].replace('VERTICAL=1','VERTICAL=1,HORIZONTAL=0').replace('public void setOrientation(int n){}','public void setOrientation(int n){}public void setGravity(int n){}')
+STUBS['androidx/recyclerview/widget/LinearLayoutManager.java'] = 'package androidx.recyclerview.widget;import android.content.Context;import android.view.View;public class LinearLayoutManager {public static final int HORIZONTAL=0;public int first=-1,restored=-1,offset;public View anchor;public LinearLayoutManager(Context c){}public LinearLayoutManager(Context c,int d,boolean r){}public int findFirstVisibleItemPosition(){return first;}public View findViewByPosition(int p){return anchor;}public void scrollToPositionWithOffset(int p,int o){restored=p;offset=o;}}'
+STUBS['androidx/recyclerview/widget/RecyclerView.java'] = STUBS['androidx/recyclerview/widget/RecyclerView.java'].replace('public void setLayoutManager(Object o){}','public Object manager;public void setLayoutManager(Object o){manager=o;}public Object getLayoutManager(){return manager;}')
+STUBS['org/telegram/ui/Components/LayoutHelper.java'] = STUBS['org/telegram/ui/Components/LayoutHelper.java'].replace('public static Object createLinear(int a,int b){return null;}','public static Object createLinear(int a,int b){return null;}public static Object createLinear(int a,int b,float w){return null;}')
+STUBS['soundgram/ui/SoundGramDesignTokens.java'] = STUBS['soundgram/ui/SoundGramDesignTokens.java'].replace('public static final int COLOR_TEXT=', 'public static int gridColumns=2;public static final int HOME_ARTWORK=132,HOME_ARTIST_ARTWORK=104,HOME_TRACK_ARTWORK=56;public static int homeGridColumns(android.content.Context c){return gridColumns;}public static int homeTrackHeight(){return 100;}public static int homeArtworkCardHeight(int a){return a+100;}public static Object makeHomeCardDrawable(){return new Object();}public static final int COLOR_TEXT=').replace('java.util.function.Supplier<Object> color){}','java.util.function.Supplier<Object> color){v.background=color.get();}')
+STUBS['android/widget/Toast.java'] = 'package android.widget;public class Toast {public static final int LENGTH_SHORT=0,LENGTH_LONG=1;public static int calls;public static Toast makeText(android.content.Context c,String s,int l){calls++;return new Toast();}public void show(){}}'
+
 # Execute production artwork methods and the home section-to-queue adapter.
 message = (SRC / 'org/telegram/messenger/MessageObject.java').read_text()
 
@@ -148,8 +168,8 @@ public class HomeQueueHarness {
  public ArrayList<MessageObject> queue;public MessageObject selected;public long context;
  public static final long HOME_CONTEXT_ID=123;
  public static class AudioPlayerAlert {public static final String SOURCE_UNTITLED="untitled";}
- public static class R {public static class string {public static final int sg_home_title=1;}}
- public String getString(int resource){return "home";}
+ public static class R {public static class string {public static final int sg_home_title=1,sg_home_resolving=2,sg_home_unavailable=3;}}
+ public android.content.Context getContext(){return new android.content.Context();}public String getString(int resource){return "home";}
  public static MessageObject createCatalogMessage(int account,MusicWebSearcher.WebTrack track){
   String[] d=track.duration.split(":");MessageObject m=new MessageObject(account,track.artist,track.title,Integer.parseInt(d[0])*60+Integer.parseInt(d[1]));
   m.reference=track.downloadUrl;m.catalogId=track.catalogId;return m;
@@ -196,6 +216,16 @@ assert 'SoundGramDesignTokens::makeMiniPlayerDrawable' in mini
 assert 'setAudioCover(coverImage, playing,' in mini
 assert 'BlurredBackground' not in mini
 assert 'musicHome.setBottomInset(pad)' in channel
+hero = method(channel, '    private FrameLayout createWavePage(')
+assert 'new soundgram.ui.AuroraWaveView(context)' in hero
+assert 'freqBanner' not in hero and 'FREQUENCIES' not in hero
+assert 'selectWaveGenre(genre)' in hero and 'applyWaveGenre(context, selectedWaveGenre())' in hero
+assert 'new SoundGramStyleSettingsFragment()' in method(channel, '    private void addHomeActions(')
+assert 'settings.setCurrentAccount(currentAccount)' in channel
+art = (SRC / 'soundgram/ui/AuroraWaveView.java').read_text()
+assert not any(call in art for call in ['http:', 'https:', 'postDelayed', 'postInvalidate', 'ValueAnimator', 'requestLayout'])
+assert 'this::invalidate' in art and 'IMPORTANT_FOR_ACCESSIBILITY_NO' in art
+
 
 with tempfile.TemporaryDirectory(prefix='velora-home-') as directory:
     work = Path(directory)

@@ -339,7 +339,7 @@
     <string name="sg_home_tab">Главная</string>
     <string name="sg_home_title">Музыка для вас</string>
     <string name="sg_home_search">Поиск музыки</string>
-    <string name="sg_home_wave">МОЯ ВОЛНА</string>
+    <string name="sg_home_wave">Моя волна</string>
     <string name="sg_home_recent">Недавно слушали</string>
     <string name="sg_home_recommendations">Рекомендации для вас</string>
     <string name="sg_home_releases">Новинки · Deezer</string>
@@ -384,4 +384,15 @@
     <string name="sg_appearance_reset">Сбросить оформление</string>
     <string name="sg_appearance_apply">Применить</string>
     <string name="sg_appearance_cancel">Отмена</string>
+    <string name="sg_home_quick">Быстрый запуск</string>
+    <string name="sg_home_settings">Настройки музыки</string>
+    <string name="sg_home_wave_description">Музыка по вашему вкусу</string>
+    <string name="sg_home_genre_hint">Выберите жанр и примените, когда будете готовы.</string>
+    <string name="sg_home_wave_play">Включить мою волну</string>
+    <string name="sg_home_wave_pause">Приостановить мою волну</string>
+    <string name="sg_home_action_track">Включить трек</string>
+    <string name="sg_home_action_artist">Открыть исполнителя</string>
+    <string name="sg_home_action_album">Открыть альбом</string>
+    <string name="sg_home_action_playlist">Открыть плейлист</string>
+    <string name="sg_home_mood">Энергия следующей волны</string>
 </resources>

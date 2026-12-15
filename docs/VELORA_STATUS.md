@@ -1,5 +1,55 @@
 # Velora: состояние проекта
 
+## D03: Aurora Music Home — 2026-12-15
+
+Локальная реализация поверх `82b1bd0a13a4ceb81e829662d1d1efa988f5cc2d`.
+Версия повышена до `0.1.8 / 100008`. D04 и последующие стадии не начинались.
+
+Home получил graphite Aurora hero «Моя волна», локальную статичную Canvas-графику,
+видимые поиск/музыкальные настройки и compact раскрываемые recommendation controls.
+Quick play показывает до шести реальных уникальных треков Recent/recommendations.
+Недостающие данные не заменяются фиктивными. Добавлены compact track rows,
+квадратные artwork cards и круглые artist cards. Recent, recommendations, artists,
+releases, discovery, albums и playlists используют прежний MusicHomeRepository.
+Успешно загруженные пустые секции скрыты; loading/error/retry сохранены.
+
+Все card actions идут в прежние M04 queues и artist/album/playlist navigation
+с currentAccount. Сохранены cache-first rendering, independent asynchronous loading,
+artwork caching, cancellation/account guards, network recovery, quality selection.
+Stable visible anchor сохраняется при появлении quick grid/секций выше него.
+Ошибки/resolving показывает M04; невалидный selection получает feedback.
+Recommendation engine не перестраивался, источники и ranking не менялись.
+
+Механика M05.5 select/apply/cancel сохранена. Энергия следующей волны доступна через
+native SeekBar с touch/keyboard/TalkBack; значения используют существующий engine.
+FM-декорация с вымышленной частотой удалена. Unsupported controls не добавлены.
+Text labels RU/EN/ru-RU, SP typography, accessibility headings и описания действий,
+native pressed surfaces, font-scaled card heights и single-column quick grid
+для крупных шрифтов/узких экранов добавлены. Сохранены opaque mini-player,
+нижний scroll clearance, Telegram navigation и оригинальные icons. Side insets
+учитывают system bars/cutouts. D02 presets/custom/dynamic обновляются без restart.
+
+Новые layout/surface helpers находятся в SoundGramDesignTokens; AuroraWaveView
+не использует network, audio sampling, animation timers или внешние изображения.
+Описание UI/data/queue contracts добавлено в `docs/MUSIC_SOURCES.ru.md`.
+SEC01, D01, эффекты, прокси, updater и постоянная подпись сохранены.
+
+Host: Home — 295 проверок, включая шесть grid actions, queue selection, section
+visibility, scroll anchor, account isolation, artwork и localization. Appearance —
+625 + 3 restore, включая geometry и palette update статичной графики. Wave —
+54 + 22 history + 14 failure + 29 queue; M05.5/UI/RU/EN — PASS. Music source — 73,
+YouTube — 107, reliability — 74, caching — 38, performance/diagnostics — 52,
+quality — 37 + 2 restore; routing — 146 проверок (12 комбинаций), TLS/callbacks.
+SEC01 migration/push/VoIP/reference checks и D01
+resource/branding checks — PASS. Java syntax и `git diff --check` — PASS.
+
+Остаётся физическая приёмка Pixel 8: реальные taps/ripples/navigation, холодный
+cache/offline/recovery, first playback/failure feedback, очередь, scroll restoration,
+M05.5 без interruption, D02 palettes/light/dark, TalkBack/keyboard, крупный шрифт,
+portrait/landscape/cutouts и mini-player clearance. Host doubles не подтверждают
+Android rendering или performance. Android build, push/merge, CI dispatch/polling,
+публикации и releases не выполнялись. Пользовательские docs/design не включены.
+
 ## SEC01: targeted privacy cleanup — 2026-12-15
 
 Локальная реализация поверх `7ffcfa87d255c502af8a9e0d319890a0921025a3`.

@@ -116,7 +116,7 @@ public class WaveUi {
  public static class AudioPlayerAlert {public static final int SOURCE_WAVE=1;public static int currentSource;public static String currentSourceLabel;}
  public static class SoundGramDesignTokens {public static final int COLOR_ACCENT=1,COLOR_ACCENT_TEXT=1,COLOR_TEXT=2;public static void text(TextView v,java.util.function.IntSupplier c){v.setTextColor(c.getAsInt());}}
  public static class Toast {public static int errors;public static final int LENGTH_SHORT=0;public static Toast makeText(Context c,String s,int n){errors++;return new Toast();}public void show(){}}
- public static class R {public static class string {public static int sg_wave_error=1,sg_wave_switching=2,sg_wave_genre_preparing=3,sg_wave_genre_queued=4,sg_wave_genre_ready=5;} public static class drawable {public static int ic_pause,ic_play;}}
+ public static class R {public static class string {public static int sg_wave_error=1,sg_home_wave_play=101,sg_home_wave_pause=102,sg_wave_switching=2,sg_wave_genre_preparing=3,sg_wave_genre_queued=4,sg_wave_genre_ready=5;} public static class drawable {public static int ic_pause,ic_play;}}
  public String getString(int id){return id==2 ? "Переключаем волну…" : "error";}public void applySpringClick(Object v){}
 ''' + helpers + '\n public void click(Context context){Object v=null;TextView liveBtnText=waveLiveText;\n' + click.replace('soundgram.ui.SoundGramDesignTokens.', 'SoundGramDesignTokens.') + '\n}}'
 
@@ -160,9 +160,12 @@ STUBS['org/telegram/messenger/MediaController.java'] = STUBS['org/telegram/messe
 
 # Static wiring checks supplement execution of the extracted handlers.
 assert ui.index('SmartRadioEngine.restoreSettings(currentAccount);') < ui.index('scaleView.setSelectedGenre(SmartRadioEngine.currentConfig.query);')
-assert 'waveBars.setProgress(SmartRadioEngine.currentConfig.moodProgress)' in ui
-assert 'moodCenter.setText(SmartRadioEngine.currentConfig.mood)' in ui
-assert 'if (isFinal) SmartRadioEngine.saveSettings(currentAccount)' in ui
+assert 'waveBars.setProgress(Math.round(SmartRadioEngine.currentConfig.moodProgress * 100))' in ui
+assert 'android.widget.SeekBar waveBars' in ui
+assert 'waveBars.setContentDescription(getString(R.string.sg_home_mood))' in ui
+assert 'moodCenter.setText(waveMoodLabel(SmartRadioEngine.currentConfig.moodProgress))' in ui
+assert 'if (!bar.isPressed()) SmartRadioEngine.saveSettings(currentAccount)' in ui
+assert 'onStopTrackingTouch(android.widget.SeekBar bar) { SmartRadioEngine.saveSettings(currentAccount); }' in ui
 sheet = method(ui, 'private void showWaveGenreSheet(')
 assert 'currentConfig.query =' not in sheet
 assert 'sg_wave_cancel' in sheet

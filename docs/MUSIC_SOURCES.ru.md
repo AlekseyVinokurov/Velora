@@ -1111,3 +1111,60 @@ Host: `python3 tests/music/appearance_run.py` проверяет production pale
 preferences (в том числе восстановление в отдельном JVM), bindings и RU/EN.
 Рендеринг, native ColorPicker, accessibility и системные theme transitions требуют
 проверки на устройстве; host doubles не заменяют Android acceptance.
+
+## D03: Aurora Music Home — 2026-12-15
+
+Версия `0.1.8 / 100008`, база `82b1bd0a1`. Home остаётся существующим
+`MusicHomeView` с одним вертикальным RecyclerListView. `MusicHomeRepository`
+и recommendation engine не изменены. Header из `ChannelMusicFragment` содержит
+поиск, существующие музыкальные настройки, refresh и prominent «Моя волна».
+Hero использует graphite/gradient semantic surfaces и `AuroraWaveView`: пять
+оригинальных статичных Canvas ribbons. Нет внешней графики, фоновых кадров,
+таймеров или анализа аудио. Это локальный функциональный Wave hero, без remote
+banner pipeline, объявлений или телеметрии.
+
+`quickPlay()` берёт максимум шесть уникальных TRACK: сначала реальные Recent,
+затем рекомендации в существующем порядке. Недостающие треки не выдумываются.
+Два столбца переключаются в один при font scale >= 1.5 либо screen width < 360dp.
+Все шесть действий передают свой snapshot очереди в прежний M04 adapter.
+Recent использует широкие compact cards, рекомендации и релизы — квадратные
+обложки, исполнители — круглые. Сохранённые albums/playlists и discovery остаются
+доступны при наличии данных. Успешно загруженная пустая секция скрывается;
+loading/error показывают локализованное состояние с retry для ошибки.
+
+Секции по-прежнему загружаются независимо в bounded worker pool, сначала из
+существующего account-scoped cache. На refresh сохраняется stable ID и pixel
+position видимого вертикального anchor, включая появление quick grid или секций
+выше него. Account/generation/request guards и отмена запросов сохранены.
+Артисты, альбомы и плейлисты открывают прежние fragments с currentAccount;
+треки используют прежний resolver, очередь, artwork cache и audio quality policy.
+M04 сообщает о resolving/network failures; невалидный selection тоже даёт feedback.
+
+Новые helpers в `SoundGramDesignTokens`: `HOME_ARTWORK` (132dp),
+`HOME_ARTIST_ARTWORK` (104dp), `HOME_TRACK_ARTWORK` (56dp), `homeGridColumns`,
+`homeTrackHeight`, `homeArtworkCardHeight`, `makeHomeCardDrawable` и
+`makeHomeHeroDrawable`. Text bounds резервируют две строки title/subtitle с
+font scale; карточки имеют native Telegram pressed selector и keyboard focus.
+Заголовки помечены для accessibility, карточки озвучивают действие и полные
+метаданные, декоративные изображения исключены из TalkBack traversal.
+
+Настройки рекомендаций свёрнуты по умолчанию. Жанровая шкала и доступные text chips
+используют прежние select/apply/cancel callbacks. M05.5 не прерывает текущий трек.
+Вымышленная FM-частота убрана. Энергия следующей волны использует native SeekBar
+с TalkBack/keyboard progress и прежний moodProgress engine input. UI mood label
+получается из локализованных ресурсов, включая восстановленные настройки.
+Touch сохраняется при завершении drag; accessibility/keyboard updates сохраняются
+без ожидания touch callback. Unsupported recommendation toggles не добавлены.
+
+Все presets/custom/artwork accent из D02 обновляются через существующие bindings.
+Telegram bottom navigation, оригинальные icons и full-screen player не менялись.
+Opaque mini-player сохранён. Bottom padding учитывает его font-scaled height,
+Telegram tabs и system navigation. Side padding учитывает system bars/cutouts.
+RU/EN и ru-RU resources согласованы; Home typography использует SP.
+
+Host checks: Home — 295, D02/geometry/graphics — 625 + 3 restore,
+Wave — 54 + 22 history + 14 failure + 29 queue; M05.5 apply/cancel RU/EN — PASS.
+Проверены M04 resolution/cache/quality, routing, D01 resources и SEC01 privacy.
+Это JVM/doubles/static checks. Физическая приёмка нужна для TalkBack, native SeekBar,
+переноса текста, жестов, actual ripple/touch dispatch, insets и плавности на Pixel 8.
+Android build не запускался. D04 и последующие стадии не начинались.

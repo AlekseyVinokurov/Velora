@@ -62,6 +62,36 @@ public class SoundGramDesignTokens {
                 + Math.max(20, TYPE_CAPTION * scale * 1.5f)));
     }
 
+    public static final int HOME_ARTWORK = 132, HOME_ARTIST_ARTWORK = 104, HOME_TRACK_ARTWORK = 56;
+
+    public static int homeGridColumns(android.content.Context context) {
+        android.content.res.Configuration config = context.getResources().getConfiguration();
+        return config.fontScale >= 1.5f || config.screenWidthDp < 360 ? 1 : 2;
+    }
+
+    public static int homeTrackHeight() {
+        float scale = org.telegram.messenger.ApplicationLoader.applicationContext.getResources().getConfiguration().fontScale;
+        return Math.max(80, (int) Math.ceil(SPACE_XXL + (TYPE_BODY + TYPE_CAPTION) * 2 * scale * 1.4f));
+    }
+
+    public static int homeArtworkCardHeight(int artwork) {
+        return artwork + homeTrackHeight();
+    }
+
+    public static Drawable makeHomeCardDrawable() {
+        MusicPalette p = MusicAppearance.palette();
+        return Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(RADIUS_CARD), p.surface, p.selection);
+    }
+
+    public static GradientDrawable makeHomeHeroDrawable() {
+        MusicPalette p = MusicAppearance.palette();
+        GradientDrawable drawable = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{p.gradient, p.surface});
+        drawable.setCornerRadius(AndroidUtilities.dp(SPACE_XXL));
+        drawable.setStroke(AndroidUtilities.dp(1), p.border);
+        return drawable;
+    }
+
     public static int COLOR_SELECTION = DEFAULT_PALETTE.selection;
     public static int COLOR_CONTROL = DEFAULT_PALETTE.control;
     public static int COLOR_GRADIENT = DEFAULT_PALETTE.gradient;

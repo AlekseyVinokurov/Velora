@@ -56,7 +56,7 @@ public class SharedPreferences {
 'org/telegram/ui/Components/LayoutHelper.java': 'package org.telegram.ui.Components;public class LayoutHelper{public static final int MATCH_PARENT=-1,WRAP_CONTENT=-2;public static Object createLinear(int a,int b){return null;}public static Object createLinear(int a,int b,float w){return null;}}',
 }
 production = [SRC / 'soundgram/ui' / (name + '.java') for name in (
-    'MusicPalette', 'MusicAppearance', 'SoundGramDesignTokens', 'MusicThemeBinding', 'MusicAppearanceView')]
+    'MusicPalette', 'MusicAppearance', 'SoundGramDesignTokens', 'MusicThemeBinding', 'MusicAppearanceView', 'AuroraWaveView')]
 keys = sorted(set(re.findall(r'Theme\.(key_\w+)', '\n'.join(p.read_text() for p in production))))
 theme_source = (SRC / 'org/telegram/ui/ActionBar/Theme.java').read_text()
 assert all(re.search(r'\b' + key + r'\s*=', theme_source) for key in keys), 'Unknown Telegram theme key'
@@ -81,6 +81,13 @@ all_string_keys = {e.get('name') for path in (res / 'values').glob('strings*.xml
 for path in production:
     assert set(re.findall(r'R.string.(\w+)', path.read_text())) <= all_string_keys
 assert ET.parse(res / 'values/ids.xml').find("item[@name='velora_music_theme_binding']") is not None
+STUBS['android/content/res/Configuration.java'] = 'package android.content.res;public class Configuration {public static float fontScale=1;public static int screenWidthDp=400;}'
+STUBS['android/content/Context.java'] = STUBS['android/content/Context.java'].replace('public static class Configuration{public static float fontScale=1;}', 'public static class Configuration extends android.content.res.Configuration {}')
+STUBS['org/telegram/ui/ActionBar/Theme.java'] = STUBS['org/telegram/ui/ActionBar/Theme.java'].replace('public class Theme {', 'public class Theme {public static android.graphics.drawable.Drawable createSimpleSelectorRoundRectDrawable(int radius,int background,int pressed){return new android.graphics.drawable.Drawable();}')
+STUBS['android/graphics/Paint.java'] = 'package android.graphics;public class Paint {public static final int ANTI_ALIAS_FLAG=1;public enum Style{STROKE}public enum Cap{ROUND}public int color,alpha;public Paint(int flags){}public void setStyle(Style s){}public void setStrokeCap(Cap c){}public void setStrokeWidth(float w){}public void setColor(int c){color=c;}public void setAlpha(int a){alpha=a;}}'
+STUBS['android/graphics/Path.java'] = 'package android.graphics;public class Path {public void reset(){}public void moveTo(float x,float y){}public void cubicTo(float a,float b,float c,float d,float e,float f){}}'
+STUBS['android/graphics/Canvas.java'] = 'package android.graphics;public class Canvas {public int draws,lastColor;public void drawPath(Path path,Paint paint){draws++;lastColor=paint.color;}}'
+STUBS['android/view/View.java'] = STUBS['android/view/View.java'].replace('public Context getContext()', 'public int invalidations;public void invalidate(){invalidations++;}protected void onDraw(android.graphics.Canvas c){}public int getWidth(){return 320;}public int getHeight(){return 72;}public Context getContext()')
 picker_source = (SRC / 'org/telegram/ui/Components/ColorPicker.java').read_text()
 assert 'public ColorPicker(Context context, boolean hasMenu, ColorPickerDelegate colorPickerDelegate)' in picker_source
 assert 'public void setColor(int color, int num)' in picker_source

@@ -96,6 +96,7 @@ public final class MusicHomeTest {
             uiLifecycle(own);
             homeQueue();
             cardActions(own);
+            auroraHome(own);
             artwork();
             homeNavigation();
             cachedHome(storage, playlists);
@@ -281,7 +282,7 @@ public final class MusicHomeTest {
                 org.telegram.ui.Components.RecyclerListView rail = (org.telegram.ui.Components.RecyclerListView) field(shelf, "rail");
                 androidx.recyclerview.widget.RecyclerView.Adapter cards = rail.adapter;
                 for (int i = 0; i < items.size(); i++) {
-                    androidx.recyclerview.widget.RecyclerView.ViewHolder card = cards.onCreateViewHolder(null, 0);
+                    androidx.recyclerview.widget.RecyclerView.ViewHolder card = cards.onCreateViewHolder(null, cards.getItemViewType(i));
                     cards.onBindViewHolder(card, i);
                     rail.attach(card);
                     org.telegram.ui.Components.BackupImageView cover = (org.telegram.ui.Components.BackupImageView) field(card, "cover");
@@ -296,6 +297,75 @@ public final class MusicHomeTest {
                 }
             }
         } finally { view.dispose(); }
+    }
+
+    @SuppressWarnings("unchecked")
+    static void auroraHome(MusicHomeRepository repository) throws Exception {
+        org.telegram.messenger.UserConfig.user = 101;
+        android.content.Context context = new android.content.Context();
+        List<MusicHomeRepository.Item> taps = new ArrayList<>();
+        MusicHomeView view = new MusicHomeView(context, new android.view.View(context), 0, 101, repository,
+                (item, queue) -> { check(queue.size() == 6 && queue.contains(item), "quick play retains its six-track queue"); taps.add(item); });
+        try {
+            Map<?, ?> states = (Map<?, ?>) field(view, "states");
+            for (Object state : states.values()) {
+                setField(state, "loading", false);
+                setField(state, "items", new ArrayList<>());
+            }
+            java.lang.reflect.Method update = MusicHomeView.class.getDeclaredMethod("updateRows");
+            update.setAccessible(true); update.invoke(view);
+            check(((List<?>) field(view, "visible")).isEmpty(), "unavailable successful sections hidden without invented content");
+            check(((List<?>) field(view, "quick")).isEmpty(), "no fabricated quick play placeholders");
+            org.telegram.ui.Components.RecyclerListView feed = (org.telegram.ui.Components.RecyclerListView) field(view, "list");
+            androidx.recyclerview.widget.LinearLayoutManager manager = (androidx.recyclerview.widget.LinearLayoutManager) feed.getLayoutManager();
+            androidx.recyclerview.widget.RecyclerView.Adapter adapter = feed.adapter;
+            List<MusicHomeRepository.Item> releases = List.of(new MusicHomeRepository.Item(MusicHomeRepository.Kind.ALBUM, "Album", "Artist", "", "SEARCH_ALBUM:Album::::Artist", "", 0));
+            setField(states.get(MusicHomeRepository.Section.RELEASES), "items", releases);
+            update.invoke(view);
+            manager.first = 1; manager.anchor = new android.view.View(context);
+            long anchor = adapter.getItemId(1);
+            List<MusicHomeRepository.Item> tracks = new ArrayList<>();
+            for (int i = 0; i < 8; i++) tracks.add(new MusicHomeRepository.Item(MusicHomeRepository.Kind.TRACK, "Song " + i, "Artist", "", "deezer:" + i, "", 180));
+            setField(states.get(MusicHomeRepository.Section.RECENT), "items", tracks);
+            update.invoke(view);
+            check(adapter.getItemId(manager.restored) == anchor && manager.restored == 3, "new quick grid and recent shelf preserve visible release anchor");
+            List<MusicHomeRepository.Item> quick = (List<MusicHomeRepository.Item>) field(view, "quick");
+            check(quick.size() == 6 && quick.get(0) == tracks.get(0) && quick.get(5) == tracks.get(5), "quick play is bounded and preserves available order");
+            List<MusicHomeRepository.Item> merged = MusicHomeView.quickPlay(List.of(tracks.get(0)), List.of(tracks.get(0), releases.get(0), tracks.get(1)));
+            check(merged.size() == 2 && merged.get(1) == tracks.get(1), "quick play deduplicates and excludes non-tracks");
+            androidx.recyclerview.widget.RecyclerView.ViewHolder grid = adapter.onCreateViewHolder(null, 2);
+            adapter.onBindViewHolder(grid, 1);
+            android.widget.LinearLayout column = (android.widget.LinearLayout) grid.itemView;
+            check(column.children.size() == 4 && column.children.get(0).heading, "six quick tracks form three rows below an accessibility heading");
+            for (int row = 1; row < column.children.size(); row++) {
+                android.view.ViewGroup cells = (android.view.ViewGroup) column.children.get(row);
+                check(cells.children.size() == 2, "two-column quick play row");
+                for (android.view.View cell : cells.children) {
+                    check(cell.focusable && cell.minimumHeight >= 48 && cell.background != null, "quick cards provide focus, touch target and pressed surface");
+                    check(cell.description != null && cell.performClick(), "quick card speaks its action and dispatches a tap");
+                }
+            }
+            check(taps.equals(quick), "all six quick cards dispatch the selected real track in order");
+            soundgram.ui.SoundGramDesignTokens.gridColumns = 1;
+            adapter.onBindViewHolder(grid, 1);
+            check(column.children.size() == 7, "large-font layout retains all six actions in one column");
+            soundgram.ui.SoundGramDesignTokens.gridColumns = 2;
+            view.setBottomInset(196); view.setSideInsets(24, 32);
+            check(feed.getPaddingBottom() == 196 && feed.getPaddingLeft() == 24 && feed.getPaddingRight() == 32, "window side insets preserve mini-player clearance");
+            view.setBottomInset(208);
+            check(feed.getPaddingLeft() == 24 && feed.getPaddingBottom() == 208, "updated mini-player inset retains side safety");
+            HomeQueueHarness queue = new HomeQueueHarness();
+            queue.playHomeSelection(quick.get(4), quick);
+            check(queue.queue.size() == 6 && queue.selected == queue.queue.get(4), "quick play constructs M04 queue with selected position");
+            setField(states.get(MusicHomeRepository.Section.POPULAR), "failed", true);
+            update.invoke(view);
+            check(((List<?>) field(view, "visible")).contains(MusicHomeRepository.Section.POPULAR), "failed section offers retry rather than fabricated content");
+        } finally { view.dispose(); }
+    }
+
+    static void setField(Object owner, String name, Object value) throws Exception {
+        java.lang.reflect.Field field = owner.getClass().getDeclaredField(name);
+        field.setAccessible(true); field.set(owner, value);
     }
 
     static void homeQueue() {
@@ -322,6 +392,9 @@ public final class MusicHomeTest {
         home.currentAccount = 1;
         home.playHomeSelection(first, section);
         check(home.selected != local, "other account local recording not reused");
+        int feedback = android.widget.Toast.calls;
+        home.playHomeSelection(album, List.of(album));
+        check(android.widget.Toast.calls == feedback + 1, "unsupported selection reports failure without constructing an empty playback queue");
     }
     static Object field(Object owner, String name) throws Exception {
         java.lang.reflect.Field field = owner.getClass().getDeclaredField(name);

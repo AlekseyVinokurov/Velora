@@ -408,7 +408,7 @@
     <string name="sg_home_tab">Home</string>
     <string name="sg_home_title">Music for you</string>
     <string name="sg_home_search">Search music</string>
-    <string name="sg_home_wave">MY WAVE</string>
+    <string name="sg_home_wave">My Wave</string>
     <string name="sg_home_recent">Recently played</string>
     <string name="sg_home_recommendations">Picked for you</string>
     <string name="sg_home_releases">New releases · Deezer</string>
@@ -467,4 +467,15 @@
     <string name="sg_appearance_reset">Reset appearance</string>
     <string name="sg_appearance_apply">Apply</string>
     <string name="sg_appearance_cancel">Cancel</string>
+    <string name="sg_home_quick">Quick play</string>
+    <string name="sg_home_settings">Music settings</string>
+    <string name="sg_home_wave_description">Music that follows your taste</string>
+    <string name="sg_home_genre_hint">Choose a genre, then apply when you are ready.</string>
+    <string name="sg_home_wave_play">Play My Wave</string>
+    <string name="sg_home_wave_pause">Pause My Wave</string>
+    <string name="sg_home_action_track">Play track</string>
+    <string name="sg_home_action_artist">Open artist</string>
+    <string name="sg_home_action_album">Open album</string>
+    <string name="sg_home_action_playlist">Open playlist</string>
+    <string name="sg_home_mood">Energy for the next wave</string>
 </resources>

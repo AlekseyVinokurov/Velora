@@ -44,6 +44,26 @@ public final class MusicAppearanceTest {
         check(SoundGramDesignTokens.miniPlayerHeight() > 64 && SoundGramDesignTokens.homeCardHeight() > 186,
                 "large fonts reserve additional text and scroll space");
         android.content.Context.Configuration.fontScale = 1;
+        check(SoundGramDesignTokens.homeGridColumns(ApplicationLoader.applicationContext) == 2, "two-column quick play at normal font scale");
+        android.content.Context.Configuration.fontScale = 1.5f;
+        check(SoundGramDesignTokens.homeGridColumns(ApplicationLoader.applicationContext) == 1, "large font quick play stacks");
+        int large = SoundGramDesignTokens.homeTrackHeight();
+        android.content.Context.Configuration.fontScale = 1;
+        check(SoundGramDesignTokens.homeTrackHeight() >= 80 && large > SoundGramDesignTokens.homeTrackHeight(), "track cards reserve scaled two-line text");
+        android.content.Context.Configuration.screenWidthDp = 320;
+        check(SoundGramDesignTokens.homeGridColumns(ApplicationLoader.applicationContext) == 1, "narrow devices stack quick play");
+        android.content.Context.Configuration.screenWidthDp = 400;
+        AuroraWaveView ribbons = new AuroraWaveView(ApplicationLoader.applicationContext);
+        ribbons.attach();
+        android.graphics.Canvas canvas = new android.graphics.Canvas();
+        int invalidations = ribbons.invalidations;
+        ribbons.onDraw(canvas);
+        check(canvas.draws == 5 && invalidations == ribbons.invalidations, "Aurora draws five bounded ribbons without scheduling frames");
+        MusicAppearance.select(MusicPalette.Preset.INDIGO);
+        ribbons.onDraw(canvas);
+        check(canvas.lastColor == MusicPalette.Preset.INDIGO.color && ribbons.invalidations > invalidations, "Aurora responds to runtime palette change");
+        ribbons.detach();
+        MusicAppearance.reset();
         MusicPalette aurora = new MusicPalette(true, 0, 0, MusicPalette.Preset.AURORA.color);
         check(aurora.background == 0xFF101116 && aurora.surface == 0xFF1C1E24, "approved dark surfaces");
         check(aurora.primary == 0xFFF5F5FA && aurora.secondary == 0xFF9699AC, "approved dark text");
