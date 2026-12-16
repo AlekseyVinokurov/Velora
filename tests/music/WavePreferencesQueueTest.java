@@ -104,6 +104,15 @@ public class WavePreferencesQueueTest {
             call(unavailable, "resolveBatch", new Class<?>[]{int.class}, 1);
             check(Collections.frequency(MusicSourceResolver.attempted, "Preferred/variant") == 2,
                     "same composition with different source IDs retains both resolution alternatives");
+            for (WaveRecommendationMode mode : Arrays.asList(WaveRecommendationMode.FAMILIAR, WaveRecommendationMode.DISCOVERY, WaveRecommendationMode.VARIETY)) {
+                WaveQueueManager ranked = manager(0);
+                try {
+                    ranked.setRecommendationMode(mode);
+                    add(ranked, "discoveryPool", song("Preferred", "fresh"), song("New", "fresh"));
+                    check(next(ranked).artist.equals(mode == WaveRecommendationMode.DISCOVERY ? "New" : "Preferred"),
+                            "actual queue applies ranking profile before stream resolution: " + mode);
+                } finally { ranked.stop(); }
+            }
             sessionDiscovery();
         } finally {
             for (WaveQueueManager m : Arrays.asList(personalized, cold, genre, ratio, unavailable)) m.stop();

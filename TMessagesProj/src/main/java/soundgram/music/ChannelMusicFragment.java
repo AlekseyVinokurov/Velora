@@ -1152,8 +1152,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         liveBtnContainer.setOnClickListener(v -> {
             applySpringClick(v);
             MessageObject playingMsg = MediaController.getInstance().getPlayingMessageObject();
-            String currentGenre = SmartRadioEngine.confirmedGenre(currentAccount);
-            boolean isCurrentActive = SmartRadioEngine.isCurrentSession(soundgram.music.wave.WaveQueueManager.MODE_GENRE, currentGenre, currentAccount)
+            boolean isCurrentActive = SmartRadioEngine.isCurrentWaveSettings(currentAccount)
                     || SmartRadioEngine.hasPendingGenre(currentAccount) && SmartRadioEngine.getSessionId(currentAccount) != 0;
             if (isCurrentActive && SmartRadioEngine.isLoading) return;
             if (isCurrentActive && AudioPlayerAlert.currentSource == AudioPlayerAlert.SOURCE_WAVE && playingMsg != null
@@ -1177,7 +1176,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         SoundGramDesignTokens.background(liveBtnContainer, SoundGramDesignTokens::makeHomeCardDrawable);
         hero.addView(liveBtnContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         hero.addView(homeAction(context, getString(R.string.sg_home_tune), () ->
-                tuningControls.setVisibility(tuningControls.getVisibility() == View.GONE ? View.VISIBLE : View.GONE)),
+                presentFragment(new AuroraWaveFragment(currentAccount))),
                 LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 0));
 
         HorizontalScrollView genres = new NestedHorizontalScrollView(context);
@@ -2264,33 +2263,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     }
 
     private void startGenreWave(Context context) {
-        MediaController media = MediaController.getInstance();
-        MessageObject oldTrack = media.getPlayingMessageObject();
-        if (oldTrack != null) media.pauseMessage(oldTrack);
-        AudioPlayerAlert.currentSource = AudioPlayerAlert.SOURCE_WAVE;
-        AudioPlayerAlert.currentSourceLabel = "";
-        SharedConfig.shuffleMusic = false;
-        SharedConfig.playOrderReversed = false;
-        SmartRadioEngine.generateWaveFromSettings(currentAccount, genreWaveCallback(context));
+        WavePlayback.start(currentAccount, genreWaveCallback(context));
         updateWavePlayButton();
     }
 
     private SmartRadioEngine.WaveCallback genreWaveCallback(Context context) {
-        MediaController media = MediaController.getInstance();
-        return new SmartRadioEngine.WaveCallback() {
-            @Override public void onTracksFound(ArrayList<MessageObject> tracks) {
-                media.setPlaylist(tracks, tracks.get(0), MediaController.WAVE_CONTEXT_ID);
-                media.playMessage(tracks.get(0));
-                updateWavePlayButton();
-            }
-            @Override public void onMoreTracksAdded(ArrayList<MessageObject> tracks) {
-                media.addTracksToPlaylist(tracks);
-            }
-            @Override public void onError() {
-                Toast.makeText(context, getString(R.string.sg_wave_error), Toast.LENGTH_SHORT).show();
-                updateWavePlayButton();
-            }
-        };
+        return WavePlayback.callback(this::updateWavePlayButton,
+                () -> Toast.makeText(context, getString(R.string.sg_wave_error), Toast.LENGTH_SHORT).show());
     }
 
     private void updateWavePlayButton() {
@@ -2298,8 +2277,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         if (playWaveBtn == null) return;
         boolean accountSession = SmartRadioEngine.getSessionId(currentAccount) != 0;
         boolean needsStart = accountSession && !SmartRadioEngine.hasPendingGenre(currentAccount)
-                && !SmartRadioEngine.isCurrentSession(soundgram.music.wave.WaveQueueManager.MODE_GENRE,
-                SmartRadioEngine.confirmedGenre(currentAccount), currentAccount);
+                && !SmartRadioEngine.isCurrentWaveSettings(currentAccount);
         if (accountSession && SmartRadioEngine.isLoading || SmartRadioEngine.isGenrePreparing(currentAccount)) {
             AndroidUtilities.runOnUIThread(waveStatusUpdater, 500);
         }

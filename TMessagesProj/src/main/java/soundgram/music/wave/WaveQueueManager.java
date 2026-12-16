@@ -120,6 +120,10 @@ public final class WaveQueueManager {
 
     private final WaveHistoryDao historyDb;
     private final long historyAccountId;
+    private WaveRecommendationMode recommendationMode = WaveRecommendationMode.MY_WAVE;
+    /** Set once before startSession; an active queue keeps its ranking profile. */
+    public void setRecommendationMode(WaveRecommendationMode mode) { recommendationMode = mode; }
+
     private WavePreferences preferences = WavePreferences.empty();
     private long nextPreferenceRefreshMs;
     private final Deque<String> recentCandidateArtists = new ArrayDeque<>();
@@ -592,7 +596,8 @@ public final class WaveQueueManager {
     private InnerTubeClient.RawTrack pollRankedCandidate(Deque<InnerTubeClient.RawTrack> pool, int sequence) {
         List<InnerTubeClient.RawTrack> candidates = new ArrayList<>(pool);
         int index = preferences.choose(candidates, new ArrayList<>(recentCandidateArtists), sequence,
-                recentRecommendations(historyAccountId), waveMode != MODE_ALBUM && waveMode != MODE_ARTIST);
+                recentRecommendations(historyAccountId), waveMode != MODE_ALBUM && waveMode != MODE_ARTIST,
+                waveMode == MODE_GENRE ? recommendationMode : WaveRecommendationMode.MY_WAVE);
         if (index < 0) return null;
         InnerTubeClient.RawTrack chosen = candidates.get(index);
         pool.removeFirstOccurrence(chosen);

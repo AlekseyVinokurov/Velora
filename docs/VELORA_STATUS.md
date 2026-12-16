@@ -1,5 +1,42 @@
 # Velora: состояние проекта
 
+## D05: Aurora My Wave — 2026-12-16
+
+Завершено поверх `7dfcce6d0`. Версия `0.1.8 / 100008` сохранена. D06 не начинался.
+Home открывает отдельный Wave экран: Aurora graphics, крупный playback control,
+режимы, 19 визуальных genre cards, selected indicators и Apply/Cancel.
+Сохранены energy control, D02 runtime palettes, RU/EN/ru-RU, TalkBack и большие шрифты.
+Используются прежние Telegram UI и mini-player; scroll учитывает его высоту и insets.
+
+My Wave сохраняет прежнее ранжирование. Familiar усиливает положительную affinity
+и доступен при достаточной истории. Discovery усиливает novelty, Variety — diversity
+и подавление повторов. Это профили одного WavePreferences, без новых engines/providers.
+Favorites скрыт: явного источника избранного нет; слушательские факты не подменяются Likes.
+Сводка коэффициентов и ограничения: [MUSIC_SOURCES.ru.md](MUSIC_SOURCES.ru.md#d05-aurora-my-wave--2026-12-16).
+
+Genre + mode подтверждаются одной D04 записью в account/UID-scoped MainSettings.
+Session сохраняет snapshot режима. Mode-only Apply использует подготовку и boundary
+handoff M05.5, не прерывая текущий трек. Browsing/restore не запускают playback и
+не создают preference signals. Cancel возвращает подтверждённый выбор.
+Сохранены stale-response guards, account isolation, D04 migration и user data.
+Home/Wave используют общий прежний M04 adapter через WavePlayback.
+Ошибки подготовки остаются видимыми при повторном открытии экрана.
+
+Декоративная Aurora motion работает только на видимом активном экране.
+Pause/destroy/detach, потеря фокуса, TalkBack и отключение анимации дают static fallback.
+Доступный Switch сохраняет выбор в существующих appearance preferences.
+Графика не выдаётся за audio-reactive visualization. Home/genre cards статичны.
+
+Host checks: новый Wave UI/motion — 20; persistence — 78 в пяти JVM;
+Wave — 62 + 22 + 14 + 32; ranking — 106 + 3 restore;
+history — 39 + 6 restore + 2 fresh; appearance — 625 + 4 restore;
+Home — 295. M02/M04, cache, quality, diagnostics, SEC01 privacy,
+D01 icons/branding, localization и reference contracts — PASS.
+На Pixel 8 остаются visual/touch/TalkBack, крупные шрифты, palettes/light/dark,
+window insets, motion lifecycle/плавность, offline/recovery, mode/genre boundary
+transitions, force-stop/restart и account switching. Host doubles не заменяют Android.
+Android builds, push, CI, публикации и последующие стадии не запускались.
+
 ## D04: надёжное восстановление музыкальных настроек — 2026-12-16
 
 Завершено поверх `76cdf3e20`, версия `0.1.8 / 100008` сохранена. D05 не начинался.

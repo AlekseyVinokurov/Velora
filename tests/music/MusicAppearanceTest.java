@@ -29,6 +29,7 @@ public final class MusicAppearanceTest {
 
     public static void main(String[] args) throws Exception {
         if (args.length > 0) {
+            check(!MusicAppearance.isWaveMotionEnabled(), "motion disable survives a separate JVM");
             check(MusicAppearance.selected().equals("CUSTOM") && MusicAppearance.selectedColor() == 0xFF123456,
                     "custom selection survives a separate JVM and preference reopen");
             check(MusicAppearance.isDynamic() && MusicAppearance.palette().accent == 0xFF123456,
@@ -139,6 +140,7 @@ public final class MusicAppearanceTest {
         view.detach();
         MusicAppearance.custom(0xFF123456);
         MusicAppearance.dynamic(true);
+        MusicAppearance.waveMotion(false);
         System.out.println("Music appearance checks passed: " + checks);
     }
 }

@@ -57,12 +57,15 @@ public final class WavePersistenceTest {
             ui.waveMoodSlider = new WaveUi.TextView(); ui.waveMoodCaption = new WaveUi.TextView();
             ui.restoreWaveSettings();
             check(ui.waveMoodSlider.progress == 20, "reused screen restores its mood control without saving a programmatic change");
+            check(SmartRadioEngine.confirmedMode(0) == soundgram.music.wave.WaveRecommendationMode.MY_WAVE, "existing D04 preferences migrate to My Wave");
+            SmartRadioEngine.prepareWave(0, "рок", soundgram.music.wave.WaveRecommendationMode.DISCOVERY, null, null, false);
             a.deferApplyWrites = true;
             SeedSelector.failure = "persisted despite failure";
             ui.applyWaveGenre(new Context(), "persisted despite failure");
             WaveSessionTest.drainUntil(() -> !SmartRadioEngine.hasPendingGenre(0));
             check(SmartRadioEngine.confirmedGenre(0).equals("persisted despite failure"), "queue failure does not roll back Apply");
             check(media.playing == null && !SmartRadioEngine.isWaveActive, "confirmation and failed preparation do not autoplay");
+            check(SmartRadioEngine.hasPreparationError(0) && !SmartRadioEngine.hasPreparationError(1), "preparation failure remains visible to a reopened screen for its account only");
             check(a.getString(key("wave_genre", 100), "").equals("persisted despite failure"), "Apply writes through the existing account preferences");
             SmartRadioEngine.prepareGenre(1, "account B", null, null);
             check(SmartRadioEngine.confirmedGenre(0).equals("persisted despite failure"), "other account confirmation is isolated");
@@ -78,6 +81,8 @@ public final class WavePersistenceTest {
         check(!SmartRadioEngine.isWaveActive && !SmartRadioEngine.hasPendingGenre(0) && media.playing == null, "restart restoration does not recreate playback or preparation");
         check(SmartRadioEngine.confirmedGenre(1).equals("account B"), "account B survives process restart");
         check(a.getString("unrelated", "").equals("keep"), "update/migration preserves unrelated preferences");
+        check(SmartRadioEngine.confirmedMode(0) == soundgram.music.wave.WaveRecommendationMode.DISCOVERY
+                && SmartRadioEngine.confirmedMode(1) == soundgram.music.wave.WaveRecommendationMode.MY_WAVE, "mode survives process restart and remains account scoped");
         if (mode.equals("verify-reset")) {
             check(SoundGramAudioFX.getCurrentEqPreset() == 0 && SoundGramAudioFX.getBandLevel((short) 0) == 0, "cold reset persists flat preset and bands across process restart");
             check(SoundGramAudioFX.getCurrentSpeed() == 1f && SoundGramAudioFX.getCurrentPitch() == 1f
@@ -90,6 +95,7 @@ public final class WavePersistenceTest {
         if (mode.equals("restore")) {
             UserConfig.users.put(0, 999L); SmartRadioEngine.restoreSettings(0);
             check(SmartRadioEngine.currentConfig.query.equals("инди"), "reused account slot cannot inherit another user's genre");
+            check(SmartRadioEngine.confirmedMode(0) == soundgram.music.wave.WaveRecommendationMode.MY_WAVE, "slot reuse cannot inherit the previous user's mode");
             SmartRadioEngine.prepareGenre(0, "new user", null, null);
             UserConfig.users.remove(0); SmartRadioEngine.restoreSettings(0);
             check(SmartRadioEngine.currentConfig.query.equals("persisted despite failure"), "original user's values remain available");
@@ -114,6 +120,9 @@ public final class WavePersistenceTest {
         check(WaveUi.Toast.errors == errors + 1 && ui.waveDraftGenre.equals("write failed"), "failed durable write remains a draft with visible feedback");
         check(SmartRadioEngine.confirmedGenre(0).equals("persisted despite failure") && !SmartRadioEngine.hasPendingGenre(0), "failed write cannot start preparation or change the preference");
         check(SmartRadioEngine.getSessionId(0) == session && !active.stopped && media.position == 64000, "failed write preserves the active track and session");
+        check(!SmartRadioEngine.prepareWave(0, "mode write failed", soundgram.music.wave.WaveRecommendationMode.VARIETY,
+                null, null, false) && SmartRadioEngine.confirmedMode(0) == soundgram.music.wave.WaveRecommendationMode.DISCOVERY,
+                "failed transaction cannot partially confirm a mode");
         a.failCommits = false;
         ui.applyWaveGenre(new Context(), "older"); WaveQueueManager older = manager("older");
         ui.applyWaveGenre(new Context(), "latest"); WaveQueueManager latest = manager("latest");

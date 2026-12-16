@@ -16,7 +16,7 @@ public final class WavePreferences {
     private static final double COMPLETED = 4, LISTENED = 1, REPLAY_BONUS = 2;
     private static final double EARLY_SKIP = 1, REPEATED_SKIP = 2, MAX_AFFINITY = 12;
     public static final int ARTIST_WINDOW = 5;
-    private static final int ARTIST_LIMIT = 2, EXPLORE_EVERY = 4;
+    private static final int EXPLORE_EVERY = 4;
     private static final double RECENT_PENALTY = 32;
     public static final long RECENT_WINDOW_MS = 2L * 60 * 60 * 1000;
 
@@ -80,6 +80,11 @@ public final class WavePreferences {
         return signals >= MIN_SIGNALS;
     }
 
+    public boolean supports(WaveRecommendationMode mode) {
+        if (mode == WaveRecommendationMode.FAVORITES) return false;
+        return mode != WaveRecommendationMode.FAMILIAR || isEnabled() && artists.values().stream().anyMatch(value -> value > 0);
+    }
+
     public static String normalizeArtist(String artist) {
         return TrackSanitizer.cleanArtist(artist).trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
@@ -104,7 +109,13 @@ public final class WavePreferences {
     /** Soft recency penalties reorder candidates; even a singleton remains eligible. */
     public int choose(List<InnerTubeClient.RawTrack> candidates, List<String> recentArtists, int sequence,
                       Set<String> exposedTracks, boolean suppressRecent) {
+        return choose(candidates, recentArtists, sequence, exposedTracks, suppressRecent, WaveRecommendationMode.MY_WAVE);
+    }
+
+    public int choose(List<InnerTubeClient.RawTrack> candidates, List<String> recentArtists, int sequence,
+                      Set<String> exposedTracks, boolean suppressRecent, WaveRecommendationMode mode) {
         if (candidates.isEmpty()) return -1;
+        if (!supports(mode)) mode = WaveRecommendationMode.MY_WAVE;
         boolean explore = sequence % EXPLORE_EVERY == 0;
         String last = recentArtists.isEmpty() ? "" : recentArtists.get(recentArtists.size() - 1);
         Map<String, Integer> counts = new HashMap<>();
@@ -118,12 +129,17 @@ public final class WavePreferences {
                 String artist = normalizeArtist(candidate.artist);
                 if (!artist.isEmpty()) {
                     if (pass < 2 && artist.equals(last)) continue;
-                    if (pass == 0 && counts.getOrDefault(artist, 0) >= ARTIST_LIMIT) continue;
+                    if (pass == 0 && counts.getOrDefault(artist, 0) >= mode.artistLimit) continue;
                 }
                 double value = !isEnabled() ? 0 : explore
                         ? (artists.containsKey(artist) ? 0 : 1) : score(candidate.artist, candidate.title);
+                if (mode != WaveRecommendationMode.MY_WAVE) {
+                    value = (isEnabled() ? score(candidate.artist, candidate.title) : 0) * mode.affinity
+                            + (artists.containsKey(artist) ? 0 : mode.novelty)
+                            - counts.getOrDefault(artist, 0) * mode.diversity;
+                }
                 String hash = TrackSanitizer.generateHash(candidate.artist, candidate.title);
-                if (suppressRecent && (recentTracks.contains(hash) || exposedTracks.contains(hash))) value -= RECENT_PENALTY;
+                if (suppressRecent && (recentTracks.contains(hash) || exposedTracks.contains(hash))) value -= RECENT_PENALTY * mode.repetition;
                 if (best == -1 || value > bestScore) {
                     best = i;
                     bestScore = value;

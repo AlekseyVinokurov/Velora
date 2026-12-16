@@ -90,7 +90,7 @@ public class WaveQueueManager {
  public void startSession(List<String> s,int mode,String target){all.put(target,this);}
  public void startSession(List<String> s,int mode,String a,String b,List<MessageObject> t){all.put(b,this);}
  public void startSession(List<String> s,int mode,List<MessageObject> t){all.put("playlist",this);}
- public boolean preparedOnly; public void prepareOnly(){preparedOnly=true;}public void activatePrepared(){preparedOnly=false;}public boolean awaitStopped(long t,java.util.concurrent.TimeUnit unit){return true;}
+ public boolean preparedOnly; public soundgram.music.wave.WaveRecommendationMode recommendationMode;public void setRecommendationMode(soundgram.music.wave.WaveRecommendationMode mode){recommendationMode=mode;}public void prepareOnly(){preparedOnly=true;}public void activatePrepared(){preparedOnly=false;}public boolean awaitStopped(long t,java.util.concurrent.TimeUnit unit){return true;}
  public void stop(){stopped=true;} public void reportSkip(String a,String t,long ms){if(ms<20_000)skips++;} public void reportTrackPlayed(MessageObject m){completed++;}
 }''',
 'soundgram/ui/RadioGenreScaleView.java': '''package soundgram.ui;public class RadioGenreScaleView {String genre="инди";public String getSelectedGenre(){return genre;}public void setSelectedGenre(String g){genre=g;}}''',
@@ -117,12 +117,14 @@ public class WaveUi {
  public Runnable waveGenreDisplay; public soundgram.ui.RadioGenreScaleView waveGenreScale;
  public final Runnable waveStatusUpdater=this::updateWavePlayButton;
  public static class TextView {public String text="";public int progress,imageResource;public void setProgress(int p){progress=p;}public void setText(String s){text=s;}public void setTextColor(int c){} public void setImageResource(int r){imageResource=r;}}
- public static class AudioPlayerAlert {public static final int SOURCE_WAVE=1;public static int currentSource;public static String currentSourceLabel;}
+ public static class AudioPlayerAlert extends org.telegram.ui.Components.AudioPlayerAlert {}
  public static class SoundGramDesignTokens {public static final int COLOR_ACCENT=1,COLOR_ACCENT_TEXT=1,COLOR_TEXT=2;public static void text(TextView v,java.util.function.IntSupplier c){v.setTextColor(c.getAsInt());}}
  public static class Toast {public static int errors;public static final int LENGTH_SHORT=0;public static Toast makeText(Context c,String s,int n){errors++;return new Toast();}public void show(){}}
  public static class R {public static class string {public static int sg_wave_save_failed=9,sg_mood_calm=10,sg_mood_steady=11,sg_mood_energetic=12,sg_mood_max=13,sg_wave_error=1,sg_home_wave_play=101,sg_home_wave_pause=102,sg_wave_switching=2,sg_wave_genre_preparing=3,sg_wave_genre_queued=4,sg_wave_genre_ready=5;} public static class drawable {public static int ic_pause=1,ic_play=2;}}
  public String getString(int id){return id==2 ? "Переключаем волну…" : "resource-"+id;}public void applySpringClick(Object v){}
 ''' + helpers + '\n public void click(Context context){Object v=null;TextView liveBtnText=waveLiveText;\n' + click.replace('soundgram.ui.SoundGramDesignTokens.', 'SoundGramDesignTokens.') + '\n}}'
+
+STUBS['org/telegram/ui/Components/AudioPlayerAlert.java'] = 'package org.telegram.ui.Components;public class AudioPlayerAlert {public static final int SOURCE_WAVE=1;public static int currentSource;public static String currentSourceLabel;}'
 
 # Compile and execute the actual MediaController history adapter methods too.
 media = (SRC / 'org/telegram/messenger/MediaController.java').read_text()
@@ -187,7 +189,7 @@ with tempfile.TemporaryDirectory(prefix='velora-wave-') as temp:
         target = base / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(source)
-    sources = list(base.rglob('*.java')) + [SRC / 'soundgram/music/SmartRadioEngine.java', SRC / 'soundgram/music/wave/MusicPlaybackTracker.java', SRC / 'soundgram/music/wave/TrackSanitizer.java', ROOT / 'tests/music/WaveSessionTest.java', ROOT / 'tests/music/MusicPlaybackIntegrationTest.java']
+    sources = list(base.rglob('*.java')) + [SRC / 'soundgram/music/SmartRadioEngine.java', SRC / 'soundgram/music/wave/WaveRecommendationMode.java', SRC / 'soundgram/music/wave/MusicPlaybackTracker.java', SRC / 'soundgram/music/wave/TrackSanitizer.java', SRC / 'soundgram/music/WavePlayback.java', ROOT / 'tests/music/WaveSessionTest.java', ROOT / 'tests/music/MusicPlaybackIntegrationTest.java']
     subprocess.run(['javac', '-encoding', 'UTF-8', '-d', str(base / 'classes'), *map(str, sources)], check=True)
     subprocess.run(['java', '-cp', str(base / 'classes'), 'soundgram.music.WaveSessionTest'], check=True, timeout=20)
     subprocess.run(['java', '-cp', str(base / 'classes'), 'soundgram.music.MusicPlaybackIntegrationTest'], check=True, timeout=20)
@@ -256,7 +258,7 @@ with tempfile.TemporaryDirectory(prefix='velora-wave-queue-') as temp:
         target = base / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(source)
-    sources = list(base.rglob('*.java')) + [SRC / 'soundgram/music/SmartRadioEngine.java', SRC / 'soundgram/music/wave/WaveQueueManager.java', SRC / 'soundgram/music/wave/MusicPlaybackTracker.java', SRC / 'soundgram/music/wave/WavePreferences.java', SRC / 'soundgram/music/wave/TrackSanitizer.java', ROOT / 'tests/music/WaveQueueFailureTest.java', ROOT / 'tests/music/WavePreferencesQueueTest.java']
+    sources = list(base.rglob('*.java')) + [SRC / 'soundgram/music/SmartRadioEngine.java', SRC / 'soundgram/music/wave/WaveRecommendationMode.java', SRC / 'soundgram/music/wave/WaveQueueManager.java', SRC / 'soundgram/music/wave/MusicPlaybackTracker.java', SRC / 'soundgram/music/wave/WavePreferences.java', SRC / 'soundgram/music/wave/TrackSanitizer.java', ROOT / 'tests/music/WaveQueueFailureTest.java', ROOT / 'tests/music/WavePreferencesQueueTest.java']
     subprocess.run(['javac', '-encoding', 'UTF-8', '-d', str(base / 'classes'), *map(str, sources)], check=True)
     subprocess.run(['java', '-cp', str(base / 'classes'), 'soundgram.music.WaveQueueFailureTest'], check=True, timeout=20)
     subprocess.run(['java', '-cp', str(base / 'classes'), 'soundgram.music.WavePreferencesQueueTest'], check=True, timeout=20)

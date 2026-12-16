@@ -164,6 +164,35 @@ public class WaveSessionTest {
         ui.click(context);
         check(media.playerAvailable && media.playing.title.equals("retained first"), "Play after stopped selection uses new genre");
 
+        long beforeModeChange = SmartRadioEngine.getSessionId(0);
+        media.position = 50000;
+        WaveQueueManager.all.remove("stopped-retained");
+        check(SmartRadioEngine.prepareWave(0, "stopped-retained", WaveRecommendationMode.VARIETY,
+                ui.genreWaveCallback(context), null, false), "mode-only Apply confirms successfully");
+        WaveQueueManager modeQueue = manager("stopped-retained");
+        check(modeQueue.recommendationMode == WaveRecommendationMode.VARIETY, "prepared queue receives an immutable mode snapshot");
+        check(SmartRadioEngine.getSessionId(0) == beforeModeChange && media.position == 50000
+                && !SmartRadioEngine.isCurrentWaveSettings(0), "mode-only Apply preserves the old playing session");
+        modeQueue.cb.onTracksFound(tracks("mode first")); AndroidUtilities.drain();
+        check(media.playing.title.equals("retained first") && media.position == 50000, "mode readiness does not interrupt playback");
+        check(media.boundary(true) && media.playing.title.equals("mode first") && SmartRadioEngine.isCurrentWaveSettings(0),
+                "M05.5 activates the new mode at the actual track boundary");
+        SmartRadioEngine.prepareWave(0, "stopped-retained", WaveRecommendationMode.VARIETY, null, null, false);
+        check(!SmartRadioEngine.hasPendingGenre(0), "repeated Apply of the active mode does not prepare another queue");
+        WaveQueueManager.all.remove("stopped-retained");
+        SmartRadioEngine.prepareWave(0, "stopped-retained", WaveRecommendationMode.DISCOVERY, ui.genreWaveCallback(context), null, false);
+        WaveQueueManager olderMode = manager("stopped-retained");
+        WaveQueueManager.all.remove("stopped-retained");
+        SmartRadioEngine.prepareWave(0, "stopped-retained", WaveRecommendationMode.MY_WAVE, ui.genreWaveCallback(context), null, false);
+        WaveQueueManager newerMode = manager("stopped-retained");
+        olderMode.cb.onTracksFound(tracks("stale mode")); olderMode.cb.onError(); AndroidUtilities.drain();
+        check(olderMode.stopped && SmartRadioEngine.isGenrePreparing(0) && media.playing.title.equals("mode first"),
+                "stale same-genre mode results cannot activate or fail the latest preparation");
+        newerMode.cb.onTracksFound(tracks("latest mode")); AndroidUtilities.drain();
+        check(media.boundary(true) && media.playing.title.equals("latest mode")
+                && SmartRadioEngine.confirmedMode(0) == WaveRecommendationMode.MY_WAVE,
+                "latest confirmed mode wins at the next boundary");
+
         SmartRadioEngine.generateWaveByArtist("artist", 0, null); manager("artist");
         check(SmartRadioEngine.isCurrentSession(1, "artist", 0), "artist mode preserved");
         SmartRadioEngine.generateWaveByAlbum("artist", "album", tracks("album"), 0, null); manager("album");

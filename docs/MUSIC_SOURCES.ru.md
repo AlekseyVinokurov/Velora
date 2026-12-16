@@ -1243,3 +1243,78 @@ M05.5 на границе трека и отсутствие прерывани�
 Нужна проверка FX/reset до первого playback, quality/appearance restoration и
 задержки редкого синхронного Apply на реальном накопителе.
 Android build и D05 не запускались.
+
+
+## D05: Aurora My Wave — 2026-12-16
+
+Версия остаётся `0.1.8 / 100008`, база — `7dfcce6d0`.
+Кнопка настройки Home открывает отдельный `AuroraWaveFragment`.
+Экран использует MusicPalette/SoundGramDesignTokens, оригинальные Canvas ribbons,
+крупную кнопку playback, компактные горизонтальные режимы, визуальные genre cards,
+индикаторы выбора и вертикальные Apply/Cancel. Карточки используют прежние 19 жанров;
+отображаемые названия локализованы, внутренние genre keys не изменены.
+Сохранены native energy SeekBar, TalkBack/keyboard semantics и D04 mood persistence.
+Mini-player использует существующий компонент с непрозрачной поверхностью.
+Scroll clearance учитывает его font-scaled height и системные insets/cutouts.
+Крупные шрифты переключают genre cards на один столбец через прежний token helper.
+
+`WaveRecommendationMode` задаёт профили внутри прежнего `WavePreferences.choose`.
+Источники, genre filtering, discovery/anchor ratio, resolver, cache и quality policy
+не менялись. Действия просмотра не записывают listening history или preference signals.
+
+| Режим | Поведение существующего ранжирования |
+| --- | --- |
+| My Wave | Прежние affinity, exploration каждого четвёртого кандидата, recency и artist limit 2/5. |
+| Familiar | Affinity ×2, без exploration override; recent penalty ×0.65, diversity penalty 1, artist limit 3/5. |
+| Discovery | Affinity ×0.25, unfamiliar artist bonus 12; recent penalty ×1.5, diversity penalty 3, artist limit 2/5. |
+| Variety | Affinity ×0.5, unfamiliar artist bonus 4; recent penalty ×2, diversity penalty 8, artist limit 1/5. |
+
+Diversity penalty умножается на число появлений артиста в последнем окне кандидатов.
+Ограничения остаются мягкими: singleton и ограниченный pool не блокируются.
+Режимы меняют порядок доступных кандидатов и не гарантируют конкретные треки.
+Familiar показывается только при достаточных реальных сигналах и положительном
+artist affinity в account-scoped истории. При исчезновении таких данных ranking
+использует My Wave. Доступность перечитывается локально при открытии/возврате.
+Favorites скрыт: в существующей музыкальной модели нет явного источника избранного.
+История завершений и повторов не выдаётся за нажатия Like или сохранённые favorites.
+Неизвестные/неподдерживаемые сохранённые режимы безопасно читаются как My Wave.
+
+`SmartRadioEngine.prepareWave` атомарно подтверждает genre и
+`wave_recommendation_mode_user_<uid>` в прежнем MainSettings через D04 commit.
+Отказ записи возвращает оба прежних значения. Старые установки получают My Wave
+без удаления данных. Режим зафиксирован в Session и передаётся queue manager
+до startSession. Сравнение текущей/подготавливаемой сессии учитывает genre + mode.
+Mode-only Apply готовит отдельную очередь и применяет её на границе трека по M05.5.
+Cancel возвращает подтверждённые genre/mode и не отменяет уже подтверждённую очередь.
+Browsing, restore и готовность очереди не запускают playback.
+Устаревшие результаты, account switch и UID reuse сохраняют прежние guards D04.
+Ошибки подготовки доступны повторно открытому экрану в памяти engine с UID guard;
+новый Apply/явный запуск очищает ошибку соответствующего аккаунта.
+Общий `WavePlayback` переиспользует прежний M04 playlist adapter на Home и Wave.
+
+`AuroraMotionView` добавляет только медленное смещение и alpha декоративных ribbons.
+Он не читает аудио, amplitude или microphone. Анимация работает только на активном,
+прикреплённом, видимом и сфокусированном экране. Pause/destroy/detach/скрытие останавливают
+ValueAnimator. Системный запрет анимации и TalkBack используют статическую графику;
+включение touch exploration немедленно останавливает движение.
+Доступный Switch сохраняет `music_wave_motion` в прежнем soundgram_style.
+Настройка общая для appearance приложения; genre/mode изолированы по account + UID.
+Home и genre cards остаются статическими. Новых провайдеров, запросов за графикой,
+зависимостей, фонового animation loop и audio visualization нет. D07 не начинался.
+
+Host checks: `aurora_run.py` компилирует настоящий экран и animation class с API doubles;
+20 проверок draft/actions/errors/account guards и lifecycle motion, плюс RU/EN resources.
+`persistence_run.py`: 78 assertions в пяти JVM, включая mode migration, disk failure,
+account/slot isolation, restart и сохранение FX. `wave_run.py`: 62 session,
+22 history integration, 14 failure и 32 queue checks; mode-only boundary, stale mode
+responses и прежние genre transitions. `history_run.py`: 106 + 3 restore ranking
+checks, 39 + 6 restore + 2 fresh history. `appearance_run.py`: 625 + 4 restore,
+включая animation preference. Home — 295; M04/M02/cache/quality/diagnostics,
+SEC01 privacy и D01 icon/branding contracts — PASS.
+
+Это host/JVM/static результаты, без Android build и физических наблюдений.
+На Pixel 8 нужны touch/ripple и визуальная приёмка, TalkBack/keyboard, font scale 1.5–2,
+light/dark и все D02 palettes, insets/mini-player, motion disable/background/lock,
+Apply/Cancel, mode-only/genre transitions во время трека, offline/recovery,
+force-stop/restart и переключение аккаунтов. Нужна оценка кадровой плавности/нагрева
+на устройстве. D06 и последующие стадии не начинались.

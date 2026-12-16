@@ -55,6 +55,20 @@ public class WavePreferencesTest {
         check(fav.choose(Arrays.asList(song("Fav", "fresh"), song("Fav", "song0")), Collections.emptyList(), 1) == 1, "track preference changes ordering within artist");
         check(fav.choose(pool, Collections.emptyList(), 4) == 0, "every fourth candidate preserves original exploration order");
         check(fav.choose(Arrays.asList(song("Tie1", "x"), song("Tie2", "y")), Collections.emptyList(), 1) == 0, "stable ties preserve source order");
+        check(!empty.supports(WaveRecommendationMode.FAMILIAR) && fav.supports(WaveRecommendationMode.FAMILIAR), "Familiar requires real positive listening history");
+        check(!fav.supports(WaveRecommendationMode.FAVORITES), "no Favorites mode without an explicit favorites source");
+        check(fav.choose(pool, Collections.emptyList(), 4, Collections.emptySet(), false, WaveRecommendationMode.FAMILIAR) == 1, "Familiar keeps positive affinity on exploration steps");
+        check(fav.choose(pool, Collections.emptyList(), 1, Collections.emptySet(), false, WaveRecommendationMode.DISCOVERY) == 0, "Discovery gives unfamiliar artists more weight");
+        check(fav.choose(Arrays.asList(song("New", "a"), song("Other", "b")), Arrays.asList("new"), 1,
+                Collections.emptySet(), false, WaveRecommendationMode.VARIETY) == 1, "Variety avoids adjacent artist repetition");
+        for (WaveRecommendationMode mode : WaveRecommendationMode.values()) {
+            check(fav.choose(Collections.singletonList(song("Fav", "song0")), Arrays.asList("fav", "fav", "fav"), 1,
+                    Collections.emptySet(), true, mode) == 0, "mode soft constraints do not starve a singleton: " + mode);
+            check(fav.choose(Collections.emptyList(), Collections.emptyList(), 1, Collections.emptySet(), true, mode) == -1,
+                    "mode handles an empty pool: " + mode);
+        }
+        check(WaveRecommendationMode.parse("future") == WaveRecommendationMode.MY_WAVE
+                && WaveRecommendationMode.parse("FAVORITES") == WaveRecommendationMode.MY_WAVE, "unknown and unsupported persisted modes fall back safely");
         WavePreferences same = profile(9001, NOW);
         check(Double.doubleToLongBits(same.score("Fav", "song0")) == Double.doubleToLongBits(fav.score("Fav", "song0"))
                 && same.choose(pool, Collections.emptyList(), 1) == 1, "identical input produces identical score/order");

@@ -218,6 +218,7 @@ assert 'BlurredBackground' not in mini
 assert 'musicHome.setBottomInset(pad)' in channel
 hero = method(channel, '    private FrameLayout createWavePage(')
 assert 'new soundgram.ui.AuroraWaveView(context)' in hero
+assert 'presentFragment(new AuroraWaveFragment(currentAccount))' in hero
 assert 'freqBanner' not in hero and 'FREQUENCIES' not in hero
 assert 'selectWaveGenre(genre)' in hero and 'applyWaveGenre(context, selectedWaveGenre())' in hero
 assert 'new SoundGramStyleSettingsFragment()' in method(channel, '    private void addHomeActions(')
@@ -240,7 +241,7 @@ with tempfile.TemporaryDirectory(prefix='velora-home-') as directory:
         target.write_text(body)
     files = list(work.rglob('*.java')) + [SRC / ('soundgram/music/' + name) for name in (
         'MusicDiagnostics.java', 'MusicMetadataCache.java', 'MusicHomeRepository.java', 'MusicHomeView.java', 'wave/MusicPlaybackTracker.java',
-        'wave/WaveHistoryDao.java', 'wave/WavePreferences.java', 'wave/TrackSanitizer.java')]
+        'wave/WaveHistoryDao.java', 'wave/WavePreferences.java', 'wave/WaveRecommendationMode.java', 'wave/TrackSanitizer.java')]
     files += [ROOT / 'tests/music/MusicHomeTest.java', ROOT / 'tests/music/WaveSyntaxCheck.java']
     subprocess.run(['javac', '--release', '17', '-cp', str(jar), '-d', str(work), *map(str, files)], check=True)
     subprocess.run(['java', f'-Dwave.bridge={ROOT / "tests/music/sqlite_bridge.py"}', f'-Dwave.db={work / "history.db"}',

@@ -32,6 +32,9 @@ public final class MusicAppearance {
         try { return MusicPalette.Preset.valueOf(name).name(); }
         catch (IllegalArgumentException e) { return MusicPalette.Preset.AURORA.name(); }
     }
+    public static boolean isWaveMotionEnabled() { return preferences().getBoolean("music_wave_motion", true); }
+    public static void waveMotion(boolean enabled) { preferences().edit().putBoolean("music_wave_motion", enabled).apply(); }
+
     public static boolean isDynamic() { return preferences().getBoolean(DYNAMIC, false); }
 
     public static int selectedColor() {

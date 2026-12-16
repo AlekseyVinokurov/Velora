@@ -18,6 +18,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import soundgram.music.wave.SeedSelector;
+import soundgram.music.wave.WaveRecommendationMode;
 import soundgram.music.wave.WaveQueueManager;
 
 /**
@@ -39,6 +40,7 @@ public final class SmartRadioEngine {
     public static class WaveConfig {
         public String query = "Любой жанр";
         public String mood = "Бодрое";
+        public WaveRecommendationMode recommendationMode = WaveRecommendationMode.MY_WAVE;
         public float moodProgress = 0.75f;
     }
 
@@ -53,6 +55,7 @@ public final class SmartRadioEngine {
     private static Session currentSession;
     private static Session pendingGenre;
     private static WaveQueueManager retiringPreparation;
+    private static final java.util.Map<Integer, Long> preparationErrors = new java.util.HashMap<>();
     private static final ThreadPoolExecutor genreWorker = new ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(1), task -> {
                 Thread thread = new Thread(task, "wave-genre-preparation"); thread.setDaemon(true); return thread;
@@ -63,6 +66,7 @@ public final class SmartRadioEngine {
         final long id = ++nextSessionId;
         final AtomicBoolean cancelled = new AtomicBoolean(false);
         final ExecutorService seeds = Executors.newSingleThreadExecutor(r -> new Thread(r, "wave-seeds-" + id));
+        final WaveRecommendationMode recommendationMode = currentConfig.recommendationMode;
         final String mood = currentConfig.mood;
         final float moodProgress = currentConfig.moodProgress;
         final int account;
@@ -116,6 +120,7 @@ public final class SmartRadioEngine {
         android.content.SharedPreferences prefs = settings(account, userId);
         String genre = prefs.getString(settingKey("wave_genre", userId), config.query);
         if (genre != null && !genre.trim().isEmpty()) config.query = genre.trim();
+        config.recommendationMode = WaveRecommendationMode.parse(prefs.getString(settingKey("wave_recommendation_mode", userId), "MY_WAVE"));
         config.mood = prefs.getString(settingKey("wave_mood", userId), config.mood);
         float progress = prefs.getFloat(settingKey("wave_mood_progress", userId), config.moodProgress);
         config.moodProgress = Float.isNaN(progress) ? .75f : Math.max(0f, Math.min(1f, progress));
@@ -139,6 +144,19 @@ public final class SmartRadioEngine {
         return readSettings(account, settingsUser(account)).query;
     }
 
+    public static synchronized WaveRecommendationMode confirmedMode(int account) {
+        return readSettings(account, settingsUser(account)).recommendationMode;
+    }
+
+    public static synchronized boolean hasPreparationError(int account) {
+        return settingsUser(account) > 0 && preparationErrors.getOrDefault(account, 0L) == settingsUser(account);
+    }
+
+    public static synchronized boolean isCurrentWaveSettings(int account) {
+        return isCurrentSession(WaveQueueManager.MODE_GENRE, confirmedGenre(account), account)
+                && currentSession.recommendationMode == confirmedMode(account);
+    }
+
     /** Mood edits cannot confirm a draft genre or copy another account's global configuration. */
     public static synchronized boolean saveSettings(int account) {
         long userId = settingsUser(account);
@@ -155,20 +173,23 @@ public final class SmartRadioEngine {
         currentConfig.moodProgress = Float.isNaN(progress) ? .75f : Math.max(0f, Math.min(1f, progress));
     }
 
-    private static boolean confirmGenre(int account, String genre) {
+    private static boolean confirmWaveSettings(int account, String genre, WaveRecommendationMode mode) {
         ensureSettings(account);
         long userId = settingsUser(account);
         android.content.SharedPreferences prefs = settings(account, userId);
         String key = settingKey("wave_genre", userId);
         String previous = confirmedGenre(account);
+        String modeKey = settingKey("wave_recommendation_mode", userId);
+        WaveRecommendationMode previousMode = confirmedMode(account);
         // Apply is a low-frequency explicit action. Finish the durable write before scheduling providers.
-        if (!prefs.edit().putString(key, genre).commit()) {
+        if (!prefs.edit().putString(key, genre).putString(modeKey, mode.name()).commit()) {
             // SharedPreferences changes memory even when commit fails. Restore the last confirmed value.
-            if (!prefs.edit().putString(key, previous).commit()) FileLog.e("Wave settings rollback could not be persisted");
-            FileLog.e("Wave genre could not be persisted");
+            if (!prefs.edit().putString(key, previous).putString(modeKey, previousMode.name()).commit()) FileLog.e("Wave settings rollback could not be persisted");
+            FileLog.e("Wave preferences could not be persisted");
             return false;
         }
         currentConfig.query = genre;
+        currentConfig.recommendationMode = mode;
         return true;
     }
 
@@ -179,6 +200,7 @@ public final class SmartRadioEngine {
     private static Session beginSession(int account, WaveCallback callback) {
         ensureSettings(account);
         stopWaveSession();
+        preparationErrors.remove(account);
         Session session = new Session(account);
         currentSession = session;
         isWaveActive = true;
@@ -250,13 +272,20 @@ public final class SmartRadioEngine {
     }
 
     public static synchronized boolean prepareGenre(int account, String genre, WaveCallback callback, Runnable ready, boolean resetSession) {
+        return prepareWave(account, genre, confirmedMode(account), callback, ready, resetSession);
+    }
+
+    public static synchronized boolean prepareWave(int account, String genre, WaveRecommendationMode mode,
+            WaveCallback callback, Runnable ready, boolean resetSession) {
         if (genre == null || genre.trim().isEmpty() || settingsUser(account) <= 0) return false;
         genre = genre.trim();
-        if (!confirmGenre(account, genre)) return false;
+        mode = WaveRecommendationMode.parse(mode == null ? null : mode.name());
+        if (!confirmWaveSettings(account, genre, mode)) return false;
+        preparationErrors.remove(account);
         if (resetSession) stopWaveSession();
-        if (hasPendingGenre(account) && genre.equalsIgnoreCase(pendingGenre.genre)) return true;
+        if (hasPendingGenre(account) && genre.equalsIgnoreCase(pendingGenre.genre) && pendingGenre.recommendationMode == mode) return true;
         cancelPendingGenre();
-        if (isCurrentSession(WaveQueueManager.MODE_GENRE, genre, account)) return true;
+        if (isCurrentWaveSettings(account)) return true;
         Session session = new Session(account);
         session.genre = genre; session.callback = callback; session.ready = ready;
         pendingGenre = session;
@@ -278,6 +307,7 @@ public final class SmartRadioEngine {
             synchronized (SmartRadioEngine.class) {
                 if (!isPending(session)) return;
                 session.manager = new WaveQueueManager(session.account, new PreparedGenreCallback(session), session.mood, session.moodProgress);
+                session.manager.setRecommendationMode(session.recommendationMode);
                 session.manager.prepareOnly();
                 session.manager.startSession(seeds, WaveQueueManager.MODE_GENRE, session.genre);
             }
@@ -296,6 +326,7 @@ public final class SmartRadioEngine {
         AndroidUtilities.runOnUIThread(() -> {
             synchronized (SmartRadioEngine.class) {
                 if (!isPending(session)) return;
+                preparationErrors.put(session.account, session.userId);
                 cancelPendingGenre();
                 if (session.callback != null) session.callback.onError();
             }
@@ -346,7 +377,7 @@ public final class SmartRadioEngine {
      */
     public static synchronized void generateWaveFromSettings(int currentAccount, WaveCallback callback) {
         ensureSettings(currentAccount);
-        if (hasPendingGenre(currentAccount) && pendingGenre.genre.equalsIgnoreCase(currentConfig.query)) {
+        if (hasPendingGenre(currentAccount) && pendingGenre.genre.equalsIgnoreCase(currentConfig.query) && pendingGenre.recommendationMode == currentConfig.recommendationMode) {
             Session prepared = pendingGenre;
             prepared.callback = callback;
             prepared.startWhenReady = true;
@@ -372,6 +403,7 @@ public final class SmartRadioEngine {
                     if (!isCurrent(session)) return;
                     WaveQueueManager manager = new WaveQueueManager(currentAccount, new WaveCallbackWrapper(session, callback), session.mood, session.moodProgress);
                     session.manager = sCurrentManager = manager;
+                    manager.setRecommendationMode(session.recommendationMode);
                     manager.startSession(seeds, WaveQueueManager.MODE_GENRE, genre);
                 }
             } catch (Exception e) {

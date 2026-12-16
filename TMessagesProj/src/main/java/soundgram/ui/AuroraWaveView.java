@@ -7,7 +7,7 @@ import android.graphics.Path;
 import android.view.View;
 
 /** Original decorative Aurora ribbons. No frames, timers, network or playback sampling. */
-public final class AuroraWaveView extends View {
+public class AuroraWaveView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path ribbon = new Path();
 

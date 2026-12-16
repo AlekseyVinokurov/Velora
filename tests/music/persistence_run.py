@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='velora-persistence-') as directory:
         path.write_text(source)
     classes = work / 'classes'
     subprocess.run(['javac', '--release', '17', '-cp', str(jar), '-d', str(classes),
-                    *map(str, work.rglob('*.java')), str(SRC / 'soundgram/music/SmartRadioEngine.java'),
+                    *map(str, work.rglob('*.java')), str(SRC / 'soundgram/music/SmartRadioEngine.java'), str(SRC / 'soundgram/music/wave/WaveRecommendationMode.java'), str(SRC / 'soundgram/music/WavePlayback.java'),
                     str(SRC / 'soundgram/music/SoundGramAudioFX.java'),
                     str(ROOT / 'tests/music/WaveSessionTest.java'), str(ROOT / 'tests/music/WavePersistenceTest.java')], check=True)
     command = ['java', '-Dvelora.preferences.dir='+str(work / 'preferences'), '-cp', str(classes)+os.pathsep+str(jar),

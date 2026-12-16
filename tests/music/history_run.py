@@ -116,7 +116,7 @@ with tempfile.TemporaryDirectory(prefix='velora-history-') as temp:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(source)
     sources = list(base.rglob('*.java')) + [SRC / 'soundgram/music/wave/MusicPlaybackTracker.java',
-        SRC / 'soundgram/music/wave/WaveHistoryDao.java', SRC / 'soundgram/music/wave/WavePreferences.java',
+        SRC / 'soundgram/music/wave/WaveHistoryDao.java', SRC / 'soundgram/music/wave/WavePreferences.java', SRC / 'soundgram/music/wave/WaveRecommendationMode.java',
         SRC / 'soundgram/music/wave/TrackSanitizer.java', ROOT / 'tests/music/MusicPlaybackHistoryTest.java', ROOT / 'tests/music/WavePreferencesTest.java']
     subprocess.run(['javac', '-encoding', 'UTF-8', '-d', str(base / 'classes'), *map(str, sources)], check=True)
     command = ['java', f'-Dwave.bridge={ROOT / "tests/music/sqlite_bridge.py"}', f'-Dwave.db={db_path}',
