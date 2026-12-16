@@ -460,4 +460,26 @@
     <string name="sg_visualization_static">Статичное изображение: движение отключено или плеер неактивен.</string>
     <string name="sg_visualization_unavailable">Статичное изображение: данные декодированного звука недоступны для этого пути воспроизведения. Доступ к микрофону не требуется.</string>
     <string name="sg_visualization_live">Реагирует на декодированный звук до выходных аудиоэффектов.</string>
+    <string name="sg_lyrics_close">Закрыть текст песни</string>
+    <string name="sg_lyrics_privacy">Поиск отправляет исполнителя и название в lrc.red или LRCLIB, а также IP и данные приложения. Альбом и длительность сравниваются локально. Данные Telegram и история не отправляются. Включённый поиск работает только на открытом экране текста. Авторские права сохраняются за правообладателями.</string>
+    <string name="sg_lyrics_online">Включить поиск текста в сети</string>
+    <string name="sg_lyrics_disable">Отключить поиск текста и очистить кэш в памяти</string>
+    <string name="sg_lyrics_retry">Повторить</string>
+    <string name="sg_lyrics_alternatives">Другие варианты текста</string>
+    <string name="sg_lyrics_offset">Сдвиг синхронизации</string>
+    <string name="sg_lyrics_follow">К текущей строке</string>
+    <string name="sg_lyrics_track_unavailable">Нет текущего музыкального трека</string>
+    <string name="sg_lyrics_metadata_missing">Для точного поиска нужны исполнитель, название и длительность.</string>
+    <string name="sg_lyrics_network_error">Сервис текста недоступен или ограничил запросы. Повторите позже.</string>
+    <string name="sg_lyrics_words">Синхронизация по словам</string>
+    <string name="sg_lyrics_lines">Синхронизация по строкам</string>
+    <string name="sg_lyrics_plain">Обычный текст: временные метки недоступны</string>
+    <string name="sg_lyrics_instrumental">Инструментальная запись: текста нет</string>
+    <string name="sg_lyrics_earlier">Текст на 250 мс раньше</string>
+    <string name="sg_lyrics_later">Текст на 250 мс позже</string>
+    <string name="sg_lyrics_reset">Сбросить сдвиг</string>
+    <string name="sg_lyrics_source">Открыть источник текста</string>
+    <string name="sg_lyrics_seek">Перейти к этой строке</string>
+    <string name="sg_lyrics_credit">Текст © правообладателей</string>
+    <string name="sg_lyrics_sync_unavailable">Позиция воспроизведения недоступна для этого пути. Текст доступен без синхронизации.</string>
 </resources>

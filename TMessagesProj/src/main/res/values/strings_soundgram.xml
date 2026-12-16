@@ -543,4 +543,26 @@
     <string name="sg_visualization_static">Static display: motion is disabled or the player is inactive.</string>
     <string name="sg_visualization_unavailable">Static display: decoded audio data is unavailable on this playback route. Microphone access is not required.</string>
     <string name="sg_visualization_live">Responds to decoded playback audio, before output effects.</string>
+    <string name="sg_lyrics_close">Close lyrics</string>
+    <string name="sg_lyrics_privacy">Online lyrics sends artist and title to lrc.red or LRCLIB, plus your IP and app identification. Album and duration are matched locally. No Telegram data or history is sent. Enabled lookups run only while lyrics is open. Lyrics remain copyrighted by their owners.</string>
+    <string name="sg_lyrics_online">Enable online lyrics</string>
+    <string name="sg_lyrics_disable">Disable online lyrics and clear memory cache</string>
+    <string name="sg_lyrics_retry">Retry</string>
+    <string name="sg_lyrics_alternatives">Other lyrics</string>
+    <string name="sg_lyrics_offset">Synchronization offset</string>
+    <string name="sg_lyrics_follow">Follow current line</string>
+    <string name="sg_lyrics_track_unavailable">No current music track</string>
+    <string name="sg_lyrics_metadata_missing">Artist, title and duration are required for reliable matching.</string>
+    <string name="sg_lyrics_network_error">Lyrics provider unavailable or cooling down. Retry later.</string>
+    <string name="sg_lyrics_words">Word synchronization</string>
+    <string name="sg_lyrics_lines">Line synchronization</string>
+    <string name="sg_lyrics_plain">Plain text: timestamps unavailable</string>
+    <string name="sg_lyrics_instrumental">Instrumental recording: no lyrics</string>
+    <string name="sg_lyrics_earlier">Lyrics 250 ms earlier</string>
+    <string name="sg_lyrics_later">Lyrics 250 ms later</string>
+    <string name="sg_lyrics_reset">Reset offset</string>
+    <string name="sg_lyrics_source">Open lyrics source</string>
+    <string name="sg_lyrics_seek">Seek to this line</string>
+    <string name="sg_lyrics_credit">Lyrics © respective rights holders</string>
+    <string name="sg_lyrics_sync_unavailable">Playback position is unavailable on this route. Lyrics remain readable without synchronization.</string>
 </resources>

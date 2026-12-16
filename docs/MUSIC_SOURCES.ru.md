@@ -1487,3 +1487,131 @@ routing/TLS, SEC01 и D01 resource/reference checks также выполнен�
 process restart, TalkBack, font scale 1.5–2, insets/landscape и D02 palettes light/dark.
 Android runtime/compile и аппаратные особенности host doubles не подтверждают.
 Локальные Android builds, push, merge, CI и публикации не выполнялись.
+
+## D08: синхронизированный текст Aurora — 2026-12-16
+
+Реализовано поверх `d629098e4`, версия `0.1.8 / 100008` сохранена.
+Кнопка текста в AudioPlayerAlert открывает отдельный полноэкранный BottomSheet.
+Нативные TextView/ScrollView дают доступные строки, переносы и SP-шрифты.
+Сохранены MusicPalette, SoundGramDesignTokens, artwork tint с contrast guards,
+RU/EN/ru-RU, window insets и системный reduced motion.
+
+Перед реализацией проверены существующий LyricsView/network/cache и Metrolist:
+[LrcredLyricsProvider](https://github.com/MetrolistGroup/Metrolist/blob/main/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LrcredLyricsProvider.kt),
+[LrcLibLyricsProvider](https://github.com/MetrolistGroup/Metrolist/blob/main/shared/src/commonMain/kotlin/com/metrolist/shared/api/lyrics/LrcLibLyricsProvider.kt)
+и [лицензия GPL-3.0](https://github.com/MetrolistGroup/Metrolist/blob/main/LICENSE).
+Kotlin-код, Ktor/KAML и другие зависимости не переносились. Новые Java-компоненты
+написаны для существующего player. Лицензии и авторство upstream сохранены.
+
+Подтверждены дефекты прежнего lyrics-пути: trust-all TLS/hostname fallback,
+принудительный NO_PROXY, широкие повторные запросы, выбор первой записи по
+округлённой длительности, общий неограниченный кэш без album/duration/account.
+Весь этот путь удалён. Старые файлы `Texts/*.lrc` сохранены на диске.
+Они не импортируются автоматически: их запись и аккаунт нельзя надёжно проверить.
+
+### Источники и ограничения прав
+
+Приоритет — lrc.red, затем LRCLIB. Проверена актуальная
+[документация lrc.red](https://lrc.red/api): идентификация приложения с project URL
+и согласованным публичным контактным email, обязательная видимая ссылка на источник.
+Текущий `search.json?q=` возвращает `hits`, а `/s/{isrc}.ttml` — TTML.
+Это отличается от проверенного Metrolist `/api/v1` adapter.
+Разовые host API probes с общедоступными тестовыми метаданными дали HTTP 200
+для search и TTML; у TTML действительно присутствовали begin/end слов.
+Это не наблюдение playback/трафика Velora на Android.
+
+[LRCLIB API](https://lrclib.net/docs.txt) допускает anonymous access без ключа,
+требует app identification и соблюдения rate limits/Retry-After.
+Используется `/api/search` с artist_name и track_name; альбом и длительность
+проверяются локально. Другие сервисы, credentials, scraping и proxy-посредники
+не добавлены. NetEase, Musixmatch и Genius не понадобились.
+
+[Лицензия MIT сервера LRCLIB](https://github.com/tranxuanthang/lrclib/blob/main/LICENSE)
+не лицензирует сами тексты. [Условия LRCLIB](https://lrclib.net/terms) сохраняют
+права третьих лиц и ответственность за использование контента.
+Отдельная страница `/developers/terms` при проверке вернула SPA shell;
+дополнительные условия хранения не подтверждены. Универсальное разрешение
+на распространение текстов lrc.red также не установлено.
+Тексты не включены в APK, тестовые fixtures или документацию, не публикуются
+и не экспортируются этой функцией. На экране есть copyright credit и ссылка
+на фактический источник. Кэш ограничен памятью и явными HTTP cache directives.
+
+### Подбор, синхронизация и UI
+
+`music/lyrics/LyricsRepository.java` допускает только совпадение нормализованных
+artist/title, сохраняет различия Live/Remix/Cover и проверяет duration ±3 секунды.
+Известный альбом повышает приоритет записи. Без artist/title/duration запрос
+не отправляется. Это консервативный metadata matching, не audio fingerprinting;
+неоднозначность изданий с одинаковыми метаданными остаётся возможной.
+
+Один lookup делает до четырёх последовательных запросов: search lrc.red,
+до двух TTML и резервный search LRCLIB. Word result завершает обычный поиск;
+несовпадение известного альбома позволяет проверить резервный источник.
+«Другие варианты» явно запрашивает доступные совпадения обоих источников,
+не расширяя запрос до произвольных названий. Выбор записи сохраняется локально.
+Ошибочная запись, несовпадение длительности и отсутствие текста не превращаются
+в выдуманный результат. Instrumental показывается отдельно, когда источник
+явно сообщает это состояние.
+
+`LyricsParser.java` поддерживает line LRC, repeated timestamps, LRC offset,
+enhanced LRC words, проверенный media-time TTML lrc.red и канонические block
+mapping/sequence Lyricsfile YAML 1.0. Версии, anchors/tags, сложные YAML scalars,
+frames/неподдержанные относительные TTML timings не интерпретируются как известные.
+LRCLIB использует независимые LRC/plain поля, если Lyricsfile не поддержан.
+Словам не назначаются предполагаемые времена. Неполные word/text соответствия
+дают line fallback. При plain text подсветка и tap-to-seek не имитируются.
+DTD/entities отклоняются; размер, строки и timestamps ограничены.
+
+`AuroraLyricsSheet.java` получает реальный `MediaController.getProgressMs`.
+Опрос 100ms работает только для открытого, активного player без pause/buffering.
+При pause/seek/recovery обновления используют фактическую позицию, без wall-clock
+экстраполяции или выдуманного speed lead. Старый track/account/request не может
+применить поздний ответ. Для Cast без подтверждённой remote position показан
+текст без синхронизации и seek. Background playback не меняется.
+
+Тап по timed line вызывает прежний `seekToProgress`, не `playMessage`.
+Локальный offset ±10s, шаг 250ms, Reset и inverse offset при seek сохраняются
+по account UID и hash полной записи. Consent и выбранный источник также
+привязаны к UID, включая переиспользование account slot и process restart.
+Автопрокрутка центрирует текущую строку; ручной scroll приостанавливает follow
+на пять секунд. TalkBack не получает принудительную автопрокрутку; кнопка
+«К текущей строке» остаётся явным действием. Reduced motion использует scrollTo.
+
+### Приватность, лимиты и проверка
+
+Поиск выключен по умолчанию. Экран до включения раскрывает artist/title,
+IP и app identification, включая служебный контакт lrc.red.
+Включение сохраняется, но запросы выполняются только на открытом lyrics-экране.
+Нет prefetched lyrics при обычном запуске трека или закрытом player.
+Альбом, длительность, UID, message/dialog IDs, Telegram credentials и история
+в URLs/headers не добавляются. HTTP использует MusicNetworkHelper, штатный TLS,
+без прямого fallback, redirects и implicit disk cache; cookies не передаются.
+Диагностические тексты не содержат URL, названий записей или содержимого lyrics.
+
+Один worker с очередью на один lookup, cancel/disconnect, 12s request budget,
+3s connect/read timeouts, 250ms между запросами и 256KiB response limit ограничивают
+нагрузку. Ожидание отдельного blocking read ограничено timeout платформы.
+Provider cooldown учитывает 429/503 Retry-After и 401/403, без обхода ограничений.
+Ошибки имеют короткий cooldown, не кэшируются как misses.
+Память: до 16 account-scoped результатов, TTL только из max-age, максимум 6 часов;
+no-store/no-cache/неизвестная политика запрещают повторное использование кэша.
+Не создаётся дисковая база текстов. Disable очищает account memory cache.
+Hide/screen-off/track change/cancel/dismiss освобождают jobs и UI callbacks;
+закрытие/detach также удаляет receiver и завершает worker.
+
+`python3 tests/music/lyrics_run.py` компилирует реальные parser/repository/HTTP/sheet
+и D02 presentation/motion классы с host API doubles и pinned JSON fixture.
+Проверяются parsing/unsupported formats/XXE, matching, provider fallback/cooldown,
+реальные sync boundaries, offset/seek, cancellation/stale responses, cache policy,
+account scope, HTTP limits/headers/privacy, native UI actions и две JVM restoration.
+Итог D08: 83 assertions и 2 restore assertions в отдельной JVM — PASS.
+Fixtures содержат только специально написанные тестовые строки.
+D07, D06 player, Home/Wave/D04, appearance, M02/M04/quality/cache/diagnostics,
+routing/TLS, SEC01 и D01 resource/reference checks также выполняются на host.
+
+Физическая приёмка Pixel 8 остаётся: реальные RU/EN записи и разные издания,
+word/line/plain/instrumental, ручной offset и варианты, скорость/EQ, pause/seek/
+buffering/recovery, закрытие/фон/lock screen, proxy-only и rate limits, TalkBack,
+font scale 1.5–2, landscape/insets, все palettes и отсутствие влияния на D07/M05.5.
+Host checks не заменяют Android compile/runtime. Android builds, push, merge,
+CI и публикации не выполнялись. D09 не начинался.

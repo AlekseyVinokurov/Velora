@@ -1,5 +1,45 @@
 # Velora: состояние проекта
 
+## D08: synchronized Aurora lyrics — 2026-12-16
+
+Завершено поверх `d629098e4`, версия `0.1.8 / 100008` сохранена.
+Существующая кнопка текста открывает полноэкранный native BottomSheet с RU/EN,
+MusicPalette/tokens/artwork tint, доступными строками, insets и reduced motion.
+Проверены lyrics providers Metrolist и текущие публичные API/условия.
+Используются lrc.red search.json + TTML, затем LRCLIB search/Lyricsfile/LRC/plain.
+NetEase/Musixmatch/Genius, credentials, scraping и новые зависимости не добавлены.
+
+Реализованы strict artist/title/duration matching с album priority, реальные
+word/line timestamps, plain/instrumental fallback, варианты источников,
+автопрокрутка, tap-to-seek и сохраняемый account/recording offset ±10s.
+Позиция берётся из MediaController; нет fabricated timestamps или playback start.
+При неизвестной позиции/Cast синхронизация и seek не имитируются.
+
+Поиск выключен по умолчанию и раскрывает внешний metadata request перед включением.
+Запросы идут только на открытом lyrics-экране; Telegram IDs/history/credentials
+не передаются. UID изолирует local consent, offset, source selection и RAM cache.
+Убраны старые lyrics trust-all TLS/hostname bypass, принудительный direct routing,
+широкие retry и общий безлимитный кэш. Сохранены штатные routing/TLS и старые файлы.
+Cancellation, stale guards, bounded worker/time/body, provider cooldown и HTTP-driven
+RAM cache ограничивают обработку. Лицензии серверного кода не лицензируют тексты;
+дополнительные API terms/права распространения полностью не подтверждены.
+
+Host checks: D08 — 83 проверки и 2 process-restoration проверки в отдельной JVM.
+Production parser/repository/HTTP/native sheet, matching, sync/seek/offset,
+provider fallback/cooldown, cancellation/cache/privacy, account isolation,
+localization и Java syntax — PASS.
+D01–D07, Home/Wave/D04, M02/M04/quality/cache/diagnostics, routing/TLS и SEC01
+проверены соответствующими lightweight host runners.
+Документация: [MUSIC_SOURCES.ru.md](MUSIC_SOURCES.ru.md#d08-синхронизированный-текст-aurora--2026-12-16),
+[EXTERNAL_NETWORKS.ru.md](EXTERNAL_NETWORKS.ru.md#d08-on-demand-lyrics--2026-12-16).
+
+Host API probes lrc.red дали HTTP 200 и подтвердили TTML word timings.
+Android playback/traffic не наблюдались. Нужна физическая приёмка Pixel 8:
+реальные записи и совпадения, все sync/fallback states, offset/seek/source choice,
+proxy/recovery, фон/lock screen, TalkBack, большие шрифты, insets и palettes.
+Android builds, push, merge, CI и публикации не выполнялись. D09 не начинался.
+Пользовательские docs/design исключены.
+
 ## D07: реальная audio-reactive visualization — 2026-12-16
 
 Завершено поверх `8717fc550`, версия `0.1.8 / 100008` сохранена.

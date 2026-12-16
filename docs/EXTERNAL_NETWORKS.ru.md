@@ -87,3 +87,42 @@ Firebase datatransport, AppIndexing, Cast, Huawei SDK и прокси-инфра
 M05.5, WS/CF routing, звонки без автоматической загрузки debug logs, updater и локальный экспорт диагностик. Нужна проверка
 итогового merged manifest и dependency graph после разрешённой Android-сборки.
 SEC01 не запускал Android build и не наблюдал production runtime-трафик.
+
+## D08: on-demand lyrics — 2026-12-16
+
+Дополнение поверх `d629098e4`. Это targeted tracing нового lyrics-пути,
+а не повторный аудит остальных интеграций.
+
+| Destination | Назначение и данные | Активация и ограничения |
+| --- | --- | --- |
+| `https://lrc.red/search.json?q=...`, `https://lrc.red/s/{isrc}.ttml` | Поиск по title + artist, затем текст выбранной записи по публичному ISRC. User-Agent: Velora version, project URL и согласованный публичный служебный email. Сервер видит IP/transport metadata. Cover URLs и pagination из ответа не запрашиваются. | Только включённый поиск на открытом lyrics-экране. Первый provider; до двух TTML на lookup. Обязательная видимая ссылка на lrc.red. |
+| `https://lrclib.net/api/search?track_name=...&artist_name=...` | Резервный поиск и варианты LRC/Lyricsfile/plain. User-Agent: Velora version и project URL, без email. API keys не нужны. | Fallback или явный выбор других вариантов. Никаких publish/flag/analytics endpoints. |
+
+Альбом и длительность участвуют в локальном matching. Telegram account UID,
+message/dialog IDs, authentication, история, audio samples и тексты сообщений
+не отправляются. UID используется только для изоляции памяти и local preferences.
+Серверные IP/URL/User-Agent logs контролируются операторами источников;
+[LRCLIB privacy policy](https://lrclib.net/privacy) не является гарантией Velora
+о сроках хранения на сервере. Поиск по умолчанию выключен; включение раскрывает
+назначения и категории данных. Закрытый player и обычные track transitions
+без открытого lyrics-экрана запросов не создают.
+
+Убраны inherited lyrics trust-all SSL/hostname verification bypass, NO_PROXY,
+прямые/системные fallback retries, старый upstream User-Agent и общий безлимитный
+lyrics cache. Новый путь сохраняет MusicNetworkHelper routing, default TLS,
+не следует redirects, ограничивает response size/time/queue и соблюдает cooldown.
+HTTP cache directives разрешают только bounded RAM reuse; no-store/no-cache
+запрещают reuse. Дисковый кэш lyrics не добавлен; существующие Texts-файлы не удалены.
+
+Проверены [lrc.red API conditions](https://lrc.red/api),
+[LRCLIB API requirements](https://lrclib.net/docs.txt) и
+[LRCLIB content terms](https://lrclib.net/terms).
+Лицензия исходного кода не означает права на тексты. Отдельный LRCLIB API terms
+route отдал SPA shell, дополнительные права хранения/распространения не подтверждены.
+Нет scraping, неподтверждённых credentials, Metrolist backend endpoints,
+NetEase/Musixmatch/Genius или внешних translation services.
+
+Фактические наблюдения ограничены host probes: lrc.red search и TTML дали HTTP 200
+с реальными word timings и Cache-Control. Метаданные взяты из публичного примера,
+не из аккаунта пользователя. Сетевой трафик Android Velora, поведение proxy/Bluetooth
+и server-side storage не наблюдались. Остальные результаты — static/host doubles.
