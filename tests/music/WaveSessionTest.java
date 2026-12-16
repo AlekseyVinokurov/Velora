@@ -140,7 +140,7 @@ public class WaveSessionTest {
         SmartRadioEngine.saveSettings(0);
         ui.selectWaveGenre("unconfirmed"); ui.cancelWaveGenreDraft();
         SmartRadioEngine.restoreSettings(1); check(SmartRadioEngine.currentConfig.query.equals("инди"), "other account defaults");
-        SmartRadioEngine.currentConfig.query = "account-1"; SmartRadioEngine.saveSettings(1);
+        SmartRadioEngine.prepareGenre(1, "account-1", null, null);
         SmartRadioEngine.restoreSettings(0);
         check(SmartRadioEngine.currentConfig.query.equals("fast-C") && SmartRadioEngine.currentConfig.mood.equals("Спокойное") && SmartRadioEngine.currentConfig.moodProgress == .13f, "only confirmed genre and existing mood persisted");
         SmartRadioEngine.restoreSettings(1); check(SmartRadioEngine.currentConfig.query.equals("account-1"), "account settings isolated");

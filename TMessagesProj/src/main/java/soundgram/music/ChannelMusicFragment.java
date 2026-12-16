@@ -429,6 +429,9 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     private ArtistAdapter artistAdapter;
     private SwipeRefreshLayout swipeRefreshLayout; // ИСПРАВЛЕНИЕ: Сделать переменную глобальной
     private MusicHomeView musicHome;
+    private long waveSettingsUserId;
+    private android.widget.SeekBar waveMoodSlider;
+    private TextView waveMoodCaption;
     private final Runnable homeHistoryRefresh = () -> { if (musicHome != null) musicHome.refreshLocal(); };
     private long musicHomeUserId;
     private boolean musicHomeActive;
@@ -711,6 +714,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         waveGenreTitle = null;
         waveGenreScale = null;
         waveGenreDisplay = null;
+        waveMoodSlider = null;
+        waveMoodCaption = null;
         SoundGramStatsManager.stopPeriodicSync();
         if (waveWidget != null) {
             waveWidget.releaseVisualizer();
@@ -763,6 +768,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     public void onResume() {
         super.onResume();
         musicHomeActive = true;
+        restoreWaveSettings();
         if (musicHome != null && !isForeignLibrary) musicHome.refresh(false);
         checkOrCreateMusicChannel();
         checkImportBannerState();
@@ -1000,6 +1006,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     }
     private FrameLayout createWavePage(Context context) {
         SmartRadioEngine.restoreSettings(currentAccount);
+        waveSettingsUserId = UserConfig.getInstance(currentAccount).getClientUserId();
         waveDraftGenre = null;
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -1067,6 +1074,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         SoundGramDesignTokens.text(energyLabel, () -> SoundGramDesignTokens.COLOR_TEXT_MUTED);
         tuningControls.addView(energyLabel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         android.widget.SeekBar waveBars = new android.widget.SeekBar(context);
+        waveMoodSlider = waveBars;
         waveBars.setMax(100);
         waveBars.setProgress(Math.round(SmartRadioEngine.currentConfig.moodProgress * 100));
         waveBars.setContentDescription(getString(R.string.sg_home_mood));
@@ -1090,6 +1098,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         moodLabelsRow.addView(moodLeft, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
         TextView moodCenter = new TextView(context);
+        waveMoodCaption = moodCenter;
         moodCenter.setText(waveMoodLabel(SmartRadioEngine.currentConfig.moodProgress));
         moodCenter.setTextSize(SoundGramDesignTokens.TYPE_CAPTION);
         moodCenter.setTypeface(monoTf);
@@ -1108,12 +1117,11 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
         waveBars.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(android.widget.SeekBar bar, int value, boolean fromUser) {
-                if (!fromUser) return;
+                if (!fromUser || !isWaveSettingsOwner()) return;
                 float progress = value / 100f;
                 String mood = waveMoodLabel(progress);
                 moodCenter.setText(mood);
-                SmartRadioEngine.currentConfig.mood = mood;
-                SmartRadioEngine.currentConfig.moodProgress = progress;
+                SmartRadioEngine.setMood(currentAccount, mood, progress);
                 if (!bar.isPressed()) SmartRadioEngine.saveSettings(currentAccount);
             }
             @Override public void onStartTrackingTouch(android.widget.SeekBar bar) {}
@@ -1144,7 +1152,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         liveBtnContainer.setOnClickListener(v -> {
             applySpringClick(v);
             MessageObject playingMsg = MediaController.getInstance().getPlayingMessageObject();
-            String currentGenre = SmartRadioEngine.currentConfig.query != null ? SmartRadioEngine.currentConfig.query : "default";
+            String currentGenre = SmartRadioEngine.confirmedGenre(currentAccount);
             boolean isCurrentActive = SmartRadioEngine.isCurrentSession(soundgram.music.wave.WaveQueueManager.MODE_GENRE, currentGenre, currentAccount)
                     || SmartRadioEngine.hasPendingGenre(currentAccount) && SmartRadioEngine.getSessionId(currentAccount) != 0;
             if (isCurrentActive && SmartRadioEngine.isLoading) return;
@@ -2205,8 +2213,21 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         }
     }
 
+    private boolean isWaveSettingsOwner() {
+        return waveSettingsUserId > 0 && waveSettingsUserId == UserConfig.getInstance(currentAccount).getClientUserId();
+    }
+
+    private void restoreWaveSettings() {
+        SmartRadioEngine.restoreSettings(currentAccount);
+        waveDraftGenre = null;
+        updateWaveGenreDisplay();
+        if (waveMoodSlider != null) waveMoodSlider.setProgress(Math.round(SmartRadioEngine.currentConfig.moodProgress * 100));
+        if (waveMoodCaption != null) waveMoodCaption.setText(waveMoodLabel(SmartRadioEngine.currentConfig.moodProgress));
+        updateWavePlayButton();
+    }
+
     private String selectedWaveGenre() {
-        return waveDraftGenre != null ? waveDraftGenre : SmartRadioEngine.currentConfig.query;
+        return waveDraftGenre != null ? waveDraftGenre : SmartRadioEngine.confirmedGenre(currentAccount);
     }
 
     private void selectWaveGenre(String genre) {
@@ -2231,11 +2252,12 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     private void applyWaveGenre(Context context, String genre) {
         MediaController media = MediaController.getInstance();
         MessageObject playing = media.getPlayingMessageObject();
-        if (SmartRadioEngine.isWaveActive && (SmartRadioEngine.isLoading
-                || !media.isPlayingMessage(playing) && !media.isResolvingMusic(playing))) {
-            SmartRadioEngine.stopWaveSession();
+        boolean resetSession = SmartRadioEngine.isWaveActive && (SmartRadioEngine.isLoading
+                || !media.isPlayingMessage(playing) && !media.isResolvingMusic(playing));
+        if (!isWaveSettingsOwner() || !SmartRadioEngine.prepareGenre(currentAccount, genre, genreWaveCallback(context), this::updateWavePlayButton, resetSession)) {
+            Toast.makeText(context, getString(R.string.sg_wave_save_failed), Toast.LENGTH_SHORT).show();
+            return;
         }
-        SmartRadioEngine.prepareGenre(currentAccount, genre, genreWaveCallback(context), this::updateWavePlayButton);
         waveDraftGenre = null;
         updateWaveGenreDisplay();
         updateWavePlayButton();
@@ -2274,20 +2296,26 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     private void updateWavePlayButton() {
         AndroidUtilities.cancelRunOnUIThread(waveStatusUpdater);
         if (playWaveBtn == null) return;
-        if (SmartRadioEngine.isWaveActive && SmartRadioEngine.isLoading || SmartRadioEngine.isGenrePreparing(currentAccount)) {
+        boolean accountSession = SmartRadioEngine.getSessionId(currentAccount) != 0;
+        boolean needsStart = accountSession && !SmartRadioEngine.hasPendingGenre(currentAccount)
+                && !SmartRadioEngine.isCurrentSession(soundgram.music.wave.WaveQueueManager.MODE_GENRE,
+                SmartRadioEngine.confirmedGenre(currentAccount), currentAccount);
+        if (accountSession && SmartRadioEngine.isLoading || SmartRadioEngine.isGenrePreparing(currentAccount)) {
             AndroidUtilities.runOnUIThread(waveStatusUpdater, 500);
         }
         boolean isPlayingWave = AudioPlayerAlert.currentSource == AudioPlayerAlert.SOURCE_WAVE
                 && MediaController.getInstance().getPlayingMessageObject() != null
+                && MediaController.getInstance().getPlayingMessageObject().currentAccount == currentAccount
                 && !MediaController.getInstance().isMessagePaused();
-        playWaveBtn.setImageResource(isPlayingWave ? R.drawable.ic_pause : R.drawable.ic_play);
+        playWaveBtn.setImageResource(isPlayingWave && !needsStart ? R.drawable.ic_pause : R.drawable.ic_play);
         if (waveLiveText != null) {
-            boolean loading = SmartRadioEngine.isWaveActive && SmartRadioEngine.isLoading;
+            boolean loading = accountSession && SmartRadioEngine.isLoading;
             waveLiveText.setText(SmartRadioEngine.hasPendingGenre(currentAccount)
                     ? getString(SmartRadioEngine.isGenrePreparing(currentAccount) ? R.string.sg_wave_genre_preparing
                     : SmartRadioEngine.getSessionId(currentAccount) != 0 ? R.string.sg_wave_genre_queued : R.string.sg_wave_genre_ready)
+                    : needsStart ? getString(R.string.sg_wave_genre_ready)
                     : loading ? getString(R.string.sg_wave_switching) : isPlayingWave ? getString(R.string.sg_home_wave_pause) : getString(R.string.sg_home_wave_play));
-            SoundGramDesignTokens.text(waveLiveText, () -> isPlayingWave && !loading
+            SoundGramDesignTokens.text(waveLiveText, () -> isPlayingWave && !needsStart && !loading
                     ? SoundGramDesignTokens.COLOR_ACCENT_TEXT : SoundGramDesignTokens.COLOR_TEXT);
         }
     }

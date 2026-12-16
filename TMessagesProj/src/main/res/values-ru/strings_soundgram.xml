@@ -468,4 +468,5 @@
     <string name="sg_home_action_album">Открыть альбом</string>
     <string name="sg_home_action_playlist">Открыть плейлист</string>
     <string name="sg_home_mood">Энергия следующей волны</string>
+    <string name="sg_wave_save_failed">Не удалось сохранить настройки волны. Нажмите «Применить» ещё раз.</string>
 </resources>

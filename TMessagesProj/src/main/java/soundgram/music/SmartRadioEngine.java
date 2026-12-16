@@ -82,23 +82,94 @@ public final class SmartRadioEngine {
         }
     }
 
+    private static final String SETTINGS_OWNER = "wave_settings_owner_uid";
+    private static int settingsAccount = -1;
+    private static long settingsUserId;
+
+    private static long settingsUser(int account) {
+        return org.telegram.messenger.UserConfig.getInstance(account).getClientUserId();
+    }
+
+    private static String settingKey(String name, long userId) {
+        return name + "_user_" + userId;
+    }
+
+    private static android.content.SharedPreferences settings(int account, long userId) {
+        android.content.SharedPreferences prefs = MessagesController.getMainSettings(account);
+        if (userId <= 0 || prefs.contains(settingKey("wave_genre", userId))) return prefs;
+        long legacyOwner = prefs.getLong(SETTINGS_OWNER, 0);
+        boolean adoptLegacy = legacyOwner == 0 || legacyOwner == userId;
+        android.content.SharedPreferences.Editor editor = prefs.edit()
+                .putString(settingKey("wave_genre", userId), adoptLegacy ? prefs.getString("wave_genre", "инди") : "инди")
+                .putString(settingKey("wave_mood", userId), adoptLegacy ? prefs.getString("wave_mood", "Бодрое") : "Бодрое")
+                .putFloat(settingKey("wave_mood_progress", userId), adoptLegacy ? prefs.getFloat("wave_mood_progress", .75f) : .75f);
+        if (legacyOwner == 0) editor.putLong(SETTINGS_OWNER, userId);
+        // Keep legacy keys intact. Only the first known owner may adopt their unscoped values.
+        if (!editor.commit()) FileLog.e("Wave settings migration could not be persisted");
+        return prefs;
+    }
+
+    private static WaveConfig readSettings(int account, long userId) {
+        WaveConfig config = new WaveConfig();
+        config.query = "инди";
+        if (userId <= 0) return config;
+        android.content.SharedPreferences prefs = settings(account, userId);
+        String genre = prefs.getString(settingKey("wave_genre", userId), config.query);
+        if (genre != null && !genre.trim().isEmpty()) config.query = genre.trim();
+        config.mood = prefs.getString(settingKey("wave_mood", userId), config.mood);
+        float progress = prefs.getFloat(settingKey("wave_mood_progress", userId), config.moodProgress);
+        config.moodProgress = Float.isNaN(progress) ? .75f : Math.max(0f, Math.min(1f, progress));
+        return config;
+    }
+
     public static synchronized void restoreSettings(int account) {
         if (currentSession != null && !sameUser(currentSession)) stopWaveSession();
         if (pendingGenre != null && (pendingGenre.account != account || !sameUser(pendingGenre))) cancelPendingGenre();
-        android.content.SharedPreferences prefs = MessagesController.getMainSettings(account);
-        WaveConfig config = new WaveConfig();
-        config.query = prefs.getString("wave_genre", "инди");
-        config.mood = prefs.getString("wave_mood", config.mood);
-        float progress = prefs.getFloat("wave_mood_progress", config.moodProgress);
-        config.moodProgress = Float.isNaN(progress) ? 0.75f : Math.max(0f, Math.min(1f, progress));
-        currentConfig = config;
+        settingsAccount = account;
+        settingsUserId = settingsUser(account);
+        currentConfig = readSettings(account, settingsUserId);
     }
 
-    public static synchronized void saveSettings(int account) {
-        MessagesController.getMainSettings(account).edit()
-                .putString("wave_genre", currentConfig.query)
-                .putString("wave_mood", currentConfig.mood)
-                .putFloat("wave_mood_progress", currentConfig.moodProgress).apply();
+    private static void ensureSettings(int account) {
+        if (settingsAccount != account || settingsUserId != settingsUser(account)) restoreSettings(account);
+    }
+
+    /** Preferences belong to the account, never to the playing session or another open screen. */
+    public static synchronized String confirmedGenre(int account) {
+        return readSettings(account, settingsUser(account)).query;
+    }
+
+    /** Mood edits cannot confirm a draft genre or copy another account's global configuration. */
+    public static synchronized boolean saveSettings(int account) {
+        long userId = settingsUser(account);
+        if (userId <= 0 || settingsAccount != account || settingsUserId != userId) return false;
+        settings(account, userId).edit()
+                .putString(settingKey("wave_mood", userId), currentConfig.mood)
+                .putFloat(settingKey("wave_mood_progress", userId), currentConfig.moodProgress).apply();
+        return true;
+    }
+
+    public static synchronized void setMood(int account, String mood, float progress) {
+        ensureSettings(account);
+        currentConfig.mood = mood;
+        currentConfig.moodProgress = Float.isNaN(progress) ? .75f : Math.max(0f, Math.min(1f, progress));
+    }
+
+    private static boolean confirmGenre(int account, String genre) {
+        ensureSettings(account);
+        long userId = settingsUser(account);
+        android.content.SharedPreferences prefs = settings(account, userId);
+        String key = settingKey("wave_genre", userId);
+        String previous = confirmedGenre(account);
+        // Apply is a low-frequency explicit action. Finish the durable write before scheduling providers.
+        if (!prefs.edit().putString(key, genre).commit()) {
+            // SharedPreferences changes memory even when commit fails. Restore the last confirmed value.
+            if (!prefs.edit().putString(key, previous).commit()) FileLog.e("Wave settings rollback could not be persisted");
+            FileLog.e("Wave genre could not be persisted");
+            return false;
+        }
+        currentConfig.query = genre;
+        return true;
     }
 
     private static boolean isCurrent(Session session) {
@@ -106,6 +177,7 @@ public final class SmartRadioEngine {
     }
 
     private static Session beginSession(int account, WaveCallback callback) {
+        ensureSettings(account);
         stopWaveSession();
         Session session = new Session(account);
         currentSession = session;
@@ -173,14 +245,18 @@ public final class SmartRadioEngine {
     }
 
     /** Confirm settings immediately; prepare privately without mutating the active session or playback. */
-    public static synchronized void prepareGenre(int account, String genre, WaveCallback callback, Runnable ready) {
-        if (genre == null || genre.trim().isEmpty() || org.telegram.messenger.UserConfig.getInstance(account).getClientUserId() <= 0) return;
+    public static synchronized boolean prepareGenre(int account, String genre, WaveCallback callback, Runnable ready) {
+        return prepareGenre(account, genre, callback, ready, false);
+    }
+
+    public static synchronized boolean prepareGenre(int account, String genre, WaveCallback callback, Runnable ready, boolean resetSession) {
+        if (genre == null || genre.trim().isEmpty() || settingsUser(account) <= 0) return false;
         genre = genre.trim();
-        currentConfig.query = genre;
-        saveSettings(account);
-        if (hasPendingGenre(account) && genre.equalsIgnoreCase(pendingGenre.genre)) return;
+        if (!confirmGenre(account, genre)) return false;
+        if (resetSession) stopWaveSession();
+        if (hasPendingGenre(account) && genre.equalsIgnoreCase(pendingGenre.genre)) return true;
         cancelPendingGenre();
-        if (isCurrentSession(WaveQueueManager.MODE_GENRE, genre, account)) return;
+        if (isCurrentSession(WaveQueueManager.MODE_GENRE, genre, account)) return true;
         Session session = new Session(account);
         session.genre = genre; session.callback = callback; session.ready = ready;
         pendingGenre = session;
@@ -190,6 +266,7 @@ public final class SmartRadioEngine {
         try {
             session.preparation = genreWorker.submit(() -> prepareGenreSession(session, retiring));
         } catch (java.util.concurrent.RejectedExecutionException error) { failPreparation(session); }
+        return true;
     }
 
     private static void prepareGenreSession(Session session, WaveQueueManager retiring) {
@@ -268,6 +345,7 @@ public final class SmartRadioEngine {
      * Запускается МГНОВЕННО за счет встроенного каталога маяков-сидов.
      */
     public static synchronized void generateWaveFromSettings(int currentAccount, WaveCallback callback) {
+        ensureSettings(currentAccount);
         if (hasPendingGenre(currentAccount) && pendingGenre.genre.equalsIgnoreCase(currentConfig.query)) {
             Session prepared = pendingGenre;
             prepared.callback = callback;

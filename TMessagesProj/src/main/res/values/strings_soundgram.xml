@@ -478,4 +478,5 @@
     <string name="sg_home_action_album">Open album</string>
     <string name="sg_home_action_playlist">Open playlist</string>
     <string name="sg_home_mood">Energy for the next wave</string>
+    <string name="sg_wave_save_failed">Could not save Wave settings. Please try Apply again.</string>
 </resources>

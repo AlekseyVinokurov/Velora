@@ -96,8 +96,12 @@ public class WaveQueueManager {
 'soundgram/ui/RadioGenreScaleView.java': '''package soundgram.ui;public class RadioGenreScaleView {String genre="инди";public String getSelectedGenre(){return genre;}public void setSelectedGenre(String g){genre=g;}}''',
 }
 
+STUBS['android/content/SharedPreferences.java'] = (ROOT / 'tests/music/fixtures/SharedPreferences.java').read_text()
+STUBS['org/telegram/messenger/MessagesController.java'] = STUBS['org/telegram/messenger/MessagesController.java'].replace('new android.content.SharedPreferences()', 'new android.content.SharedPreferences(a==0 ? "mainconfig" : "mainconfig"+a)')
+
 ui = (SRC / 'soundgram/music/ChannelMusicFragment.java').read_text()
 helpers = '\n'.join(method(ui, sig).replace('private ', 'public ', 1) for sig in (
+    'private boolean isWaveSettingsOwner(', 'private void restoreWaveSettings(', 'private String waveMoodLabel(',
     'private String selectedWaveGenre(', 'private void selectWaveGenre(', 'private void cancelWaveGenreDraft(',
     'private void updateWaveGenreDisplay(', 'private void applyWaveGenre(', 'private void startGenreWave(',
     'private SmartRadioEngine.WaveCallback genreWaveCallback(', 'private void updateWavePlayButton('))
@@ -109,15 +113,15 @@ STUBS['soundgram/music/WaveUi.java'] = '''package soundgram.music;
 import android.content.Context;import org.telegram.messenger.*;import java.util.*;
 public class WaveUi {
  public int currentAccount; public TextView waveLiveText=new TextView(),waveGenreTitle=new TextView(),playWaveBtn=new TextView();
- public String waveDraftGenre;
+ public long waveSettingsUserId=100;public TextView waveMoodSlider,waveMoodCaption;public String waveDraftGenre;
  public Runnable waveGenreDisplay; public soundgram.ui.RadioGenreScaleView waveGenreScale;
  public final Runnable waveStatusUpdater=this::updateWavePlayButton;
- public static class TextView {public String text="";public void setText(String s){text=s;}public void setTextColor(int c){} public void setImageResource(int r){}}
+ public static class TextView {public String text="";public int progress,imageResource;public void setProgress(int p){progress=p;}public void setText(String s){text=s;}public void setTextColor(int c){} public void setImageResource(int r){imageResource=r;}}
  public static class AudioPlayerAlert {public static final int SOURCE_WAVE=1;public static int currentSource;public static String currentSourceLabel;}
  public static class SoundGramDesignTokens {public static final int COLOR_ACCENT=1,COLOR_ACCENT_TEXT=1,COLOR_TEXT=2;public static void text(TextView v,java.util.function.IntSupplier c){v.setTextColor(c.getAsInt());}}
  public static class Toast {public static int errors;public static final int LENGTH_SHORT=0;public static Toast makeText(Context c,String s,int n){errors++;return new Toast();}public void show(){}}
- public static class R {public static class string {public static int sg_wave_error=1,sg_home_wave_play=101,sg_home_wave_pause=102,sg_wave_switching=2,sg_wave_genre_preparing=3,sg_wave_genre_queued=4,sg_wave_genre_ready=5;} public static class drawable {public static int ic_pause,ic_play;}}
- public String getString(int id){return id==2 ? "Переключаем волну…" : "error";}public void applySpringClick(Object v){}
+ public static class R {public static class string {public static int sg_wave_save_failed=9,sg_mood_calm=10,sg_mood_steady=11,sg_mood_energetic=12,sg_mood_max=13,sg_wave_error=1,sg_home_wave_play=101,sg_home_wave_pause=102,sg_wave_switching=2,sg_wave_genre_preparing=3,sg_wave_genre_queued=4,sg_wave_genre_ready=5;} public static class drawable {public static int ic_pause=1,ic_play=2;}}
+ public String getString(int id){return id==2 ? "Переключаем волну…" : "resource-"+id;}public void applySpringClick(Object v){}
 ''' + helpers + '\n public void click(Context context){Object v=null;TextView liveBtnText=waveLiveText;\n' + click.replace('soundgram.ui.SoundGramDesignTokens.', 'SoundGramDesignTokens.') + '\n}}'
 
 # Compile and execute the actual MediaController history adapter methods too.
@@ -173,6 +177,7 @@ assert 'applyWaveGenre(context, genre);' not in ui
 assert 'playPreparedWaveGenre(byStop)' in method(media, 'private void playNextMessageWithoutOrder(')
 assert 'hasPendingGenre(currentPlayingMessageObject.currentAccount)' in media
 assert 'applyWaveGenre(context, selectedGenre[0]);' in sheet
+assert 'restoreWaveSettings();' in method(ui, 'public void onResume(')
 scale = method((SRC / 'soundgram/ui/RadioGenreScaleView.java').read_text(), 'public void setSelectedGenre(')
 assert 'listener.' not in scale and 'snapToIndex' not in scale
 

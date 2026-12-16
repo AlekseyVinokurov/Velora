@@ -311,7 +311,7 @@ public class SoundGramAudioFX {
             reverb.setEnabled(preset != PresetReverb.PRESET_NONE && isMusicPlaying());
         }
     }
-    public static short getReverbPreset() { return savedReverbPreset; }
+    public static short getReverbPreset() { return (short) getPrefs().getInt("reverb", 0); }
     public static int getReverbId() { return reverb != null ? reverb.getId() : 0; }
 
     public static void setBassLevel(short level) {
@@ -322,7 +322,7 @@ public class SoundGramAudioFX {
             bassBoost.setEnabled(level > 0 && isMusicPlaying());
         }
     }
-    public static short getBassLevel() { return savedBassLevel; }
+    public static short getBassLevel() { return (short) getPrefs().getInt("bass", 0); }
 
     public static void setVirtualizerLevel(short level) {
         savedVirtualizerLevel = level;
@@ -332,7 +332,7 @@ public class SoundGramAudioFX {
             virtualizer.setEnabled(level > 0 && isMusicPlaying());
         }
     }
-    public static short getVirtualizerLevel() { return savedVirtualizerLevel; }
+    public static short getVirtualizerLevel() { return (short) getPrefs().getInt("virtualizer", 0); }
 
     public static void setLoudnessGain(int gainMb) {
         savedLoudnessGain = gainMb;
@@ -342,15 +342,15 @@ public class SoundGramAudioFX {
             loudnessEnhancer.setEnabled(gainMb > 0 && isMusicPlaying());
         }
     }
-    public static int getLoudnessGain() { return savedLoudnessGain; }
+    public static int getLoudnessGain() { return getPrefs().getInt("loudness", 0); }
 
-    public static float getCurrentSpeed() { return currentSpeed; }
+    public static float getCurrentSpeed() { return getPrefs().getFloat("speed", 1.0f); }
     public static void setCurrentSpeed(float speed) {
         currentSpeed = speed;
         getPrefs().edit().putFloat("speed", speed).apply();
     }
 
-    public static float getCurrentPitch() { return currentPitch; }
+    public static float getCurrentPitch() { return getPrefs().getFloat("pitch", 1.0f); }
     public static void setCurrentPitch(float pitch) {
         currentPitch = pitch;
         getPrefs().edit().putFloat("pitch", pitch).apply();
@@ -513,7 +513,7 @@ public class SoundGramAudioFX {
         return (band >= 0 && band < defaultFreqs.length) ? defaultFreqs[band] : 1000;
     }
 
-    public static int getCurrentEqPreset() { return currentEqPreset; }
+    public static int getCurrentEqPreset() { return getPrefs().getInt("eq_preset", -1); }
     public static void setCurrentEqPreset(int preset) {
         currentEqPreset = preset;
         getPrefs().edit().putInt("eq_preset", preset).apply();
@@ -572,10 +572,9 @@ public class SoundGramAudioFX {
         setReverbPreset(PresetReverb.PRESET_NONE);
         setCurrentSpeed(1.0f);
         setCurrentPitch(1.0f);
-        currentEqPreset = 0; // Flat
-        if (equalizer != null) {
-            for (short i = 0; i < equalizer.getNumberOfBands(); i++) setBandLevel(i, (short) 0);
-        }
+        for (short i = 0; i < getBandsCount(); i++) setBandLevel(i, (short) 0);
+        currentEqPreset = 0; // Flat, including reset before the first audio session.
+        getPrefs().edit().putInt("eq_preset", 0).apply();
         try { MediaController.getInstance().applyMusicPlaybackParams(1.0f, 1.0f); } catch (Exception ignored) {}
     }
 

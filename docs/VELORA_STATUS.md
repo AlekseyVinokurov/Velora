@@ -1,5 +1,41 @@
 # Velora: состояние проекта
 
+## D04: надёжное восстановление музыкальных настроек — 2026-12-16
+
+Завершено поверх `76cdf3e20`, версия `0.1.8 / 100008` сохранена. D05 не начинался.
+Подтверждён host-сценарий потери жанра: общий `currentConfig` после загрузки B
+попадал в `saveSettings(A)` и перезаписывал A. Повторный `onResume` не восстанавливал
+настройки существующего экрана. Старый Apply уже предшествовал подготовке очереди,
+но использовал `SharedPreferences.apply()` без подтверждения записи на диск.
+
+Теперь Apply подтверждает жанр через `commit()` до подготовки и сброса начальной
+сессии. Ошибка записи оставляет черновик и показывает EN/RU/ru-RU feedback;
+queue failure не откатывает сохранённый выбор. Mood save не сохраняет жанр.
+Прежний MainSettings получил UID-scoped ключи и миграцию без удаления legacy keys.
+Новый UID в мигрированном слоте не наследует чужой выбор. `onResume` восстанавливает
+контролы без playback. Черновик, подтверждённый выбор и играющая сессия разделены;
+устаревшие ответы не перезаписывают настройки. M05.5 не прерывает активный трек.
+
+FX getters читают прежние сохранённые значения до создания audio session.
+Reset сохраняет flat preset и обнуляет bands также до первого воспроизведения.
+Quality, recommendation preferences и D02 appearance проверены без смены хранилищ.
+D01–D03, SEC01, Telegram, proxy и audio processing сохранены.
+
+Host checks: D04 — 70 assertions в пяти JVM; Wave — 54 + 22 + 14 + 29;
+history — 39 + 6 restore + 2 fresh; recommendation preferences — 90 + 3 restore;
+appearance — 625 + 3 restore; Home — 295. M04/source/M2/reliability/cache/diagnostics
+и quality — PASS, включая 37 + 2 quality restore. SEC01 privacy, D01 icons/branding,
+Java syntax, resource/localization contracts и `git diff --check` — PASS.
+Описание ключей и проверок: [MUSIC_SOURCES.ru.md](MUSIC_SOURCES.ru.md#d04-сохранение-музыкальных-настроек--2026-12-16).
+
+Ограничения: старые ключи не содержали UID; их миграция относится к первому
+активному пользователю слота. Уже потерянный старым кодом выбор не восстановить.
+Точный физический сценарий исходного дефекта не трассировался.
+На Pixel 8 нужны force-stop/restart сразу после Apply, account/slot switching,
+legacy update, офлайн/ошибка записи, M05.5 при активном треке, FX/reset до первого
+playback и проверка задержки синхронной записи. Host doubles не заменяют Android
+lifecycle и hardware DSP. Android builds, push, CI и публикации не выполнялись.
+
 ## D03: Aurora Music Home — 2026-12-15
 
 Локальная реализация поверх `82b1bd0a13a4ceb81e829662d1d1efa988f5cc2d`.

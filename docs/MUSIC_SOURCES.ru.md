@@ -1168,3 +1168,78 @@ Wave — 54 + 22 history + 14 failure + 29 queue; M05.5 apply/cancel RU/EN — P
 Это JVM/doubles/static checks. Физическая приёмка нужна для TalkBack, native SeekBar,
 переноса текста, жестов, actual ripple/touch dispatch, insets и плавности на Pixel 8.
 Android build не запускался. D04 и последующие стадии не начинались.
+
+
+## D04: сохранение музыкальных настроек — 2026-12-16
+
+Реализация продолжает `76cdf3e20`; версия остаётся `0.1.8 / 100008`.
+В исходном коде `currentConfig` был общим для аккаунтов. `saveSettings(account)`
+сохранял из него одновременно жанр и настроение в переданный аккаунт.
+Host-воспроизведение на исходном engine подтвердило: загрузка настроек B и
+последующий `saveSettings(A)` заменяли сохранённый жанр A значением B.
+Кроме того, повторный `onResume` существующего экрана не восстанавливал настройки.
+Это подтверждённые пути дефекта в коде; точный сценарий сбоя на Pixel 8 не записывался.
+Раньше жанр уже сохранялся до подготовки очереди, но через асинхронный `apply()`
+без подтверждения записи на диск.
+
+`SmartRadioEngine` использует прежний `MessagesController.getMainSettings(account)`:
+`mainconfig` для слота 0, `mainconfigN` для остальных. Нового хранилища нет.
+Ключи `wave_genre_user_<uid>`, `wave_mood_user_<uid>` и
+`wave_mood_progress_user_<uid>` разделяют пользователей внутри слота.
+`wave_settings_owner_uid` закрепляет владельца старых ключей при первой миграции.
+Исходные `wave_genre`, `wave_mood`, `wave_mood_progress` и посторонние данные сохранены.
+Старые ключи не содержали UID: их получает первый активный пользователь этого слота.
+Новый пользователь в уже мигрированном слоте получает значения по умолчанию;
+настройки прежнего UID сохраняются. Уже перезаписанные старым кодом значения
+восстановить без резервной копии нельзя.
+
+Подтверждение Apply записывает жанр через `commit()` до запуска provider worker
+и до возможного сброса начальной сессии. Отказ записи оставляет черновик,
+возвращает прежнее значение в памяти и показывает локализованную ошибку.
+Ошибка подготовки очереди не отменяет успешно сохранённый выбор.
+Изменение настроения больше не подтверждает жанр и не переносит чужой config.
+Асинхронные ответы очереди не записывают предпочтения; прежние UID/generation
+проверки сохранены. Cancel меняет только черновик.
+
+`ChannelMusicFragment.onResume()` восстанавливает жанр, mood control и подписи
+без запуска воспроизведения. Сохранённый жанр отделён от параметров играющей сессии.
+После отмены подготовки при переключении аккаунтов кнопка предлагает запустить
+сохранённый жанр, если старая сессия продолжает играть другой жанр.
+Механика M05.5 Apply во время трека и перехода на его границе сохранена.
+Повторное открытие того же аккаунта не отменяет его текущую подготовку.
+Устаревший экран другого UID не может применить настройки нового пользователя.
+
+Подтверждён и исправлен дефект отображения FX до первого playback: getters читали
+статические значения по умолчанию до `initFX`, хотя настройки уже были на диске.
+Теперь getters используют прежний `soundgram_fx`. Чтение не создаёт native effects
+и не меняет playback parameters. Reset сохраняет flat preset и нулевые bands даже
+без созданного equalizer. Область действия FX остаётся прежней, общей для приложения.
+Audio quality, WavePreferences и D02 appearance не переписывались: их сохранение
+и восстановление прошли существующие тесты. Алгоритмы рекомендаций не менялись.
+
+Проверки без Android build:
+
+- `python3 tests/music/persistence_run.py`: 70 assertions, пять отдельных JVM;
+  legacy migration, Apply/Cancel, reopen, account/UID isolation, отказ записи,
+  queue failure, stale responses, сохранение активного трека и cold FX/reset;
+  EN/RU/ru-RU сообщение ошибки сохранения.
+- `python3 tests/music/wave_run.py`: 54 session, 22 history integration,
+  14 failure и 29 preference queue checks; Java syntax и RU/EN wiring.
+- `python3 tests/music/history_run.py`: 39 + 6 restore + 2 fresh history,
+  90 + 3 restore recommendation preferences; реальная SQLite на host.
+- `python3 tests/music/appearance_run.py`: 625 + 3 restore checks.
+- `VELORA_TEST_JSON_JAR=.local-build/test-libs/json-20240303.jar python3 tests/music/run.py`:
+  source 73, M2 107, reliability 74, caching 38, diagnostics 52,
+  audio quality 37 + 2 restore; syntax/localization contracts.
+- `python3 tests/music/home_run.py`: 295, production syntax и RU/EN.
+- `python3 tests/security/privacy_run.py`, `python3 tests/icons/check_resources.py`
+  и `python3 tests/icons/check_branding.py`: PASS, SEC01 и D01 contracts сохранены.
+
+JVM использует file-backed SharedPreferences double и отдельные процессы;
+это симуляция рестарта, а не проверка Android force-stop или аппаратного DSP.
+На Pixel 8 остаются Apply → немедленный force-stop → restart, reopen, офлайн/ошибки,
+переключение A/B и повторное использование слота, обновление с legacy preferences,
+M05.5 на границе трека и отсутствие прерывания активного звука.
+Нужна проверка FX/reset до первого playback, quality/appearance restoration и
+задержки редкого синхронного Apply на реальном накопителе.
+Android build и D05 не запускались.
