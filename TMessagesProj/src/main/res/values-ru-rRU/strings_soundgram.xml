@@ -451,4 +451,13 @@
     <string name="sg_player_elapsed">Прошло: %1$s</string>
     <string name="sg_player_remaining">Осталось: %1$s</string>
     <string name="sg_player_artwork">Обложка</string>
+    <string name="sg_visualization_title">Визуализация</string>
+    <string name="sg_visualization_off">Выключено</string>
+    <string name="sg_visualization_aurora">Реактивная волна Aurora</string>
+    <string name="sg_visualization_spectrum">Частотный спектр</string>
+    <string name="sg_visualization_pulse">Пульс амплитуды</string>
+    <string name="sg_visualization_reduce_motion">Уменьшить движение визуализации</string>
+    <string name="sg_visualization_static">Статичное изображение: движение отключено или плеер неактивен.</string>
+    <string name="sg_visualization_unavailable">Статичное изображение: данные декодированного звука недоступны для этого пути воспроизведения. Доступ к микрофону не требуется.</string>
+    <string name="sg_visualization_live">Реагирует на декодированный звук до выходных аудиоэффектов.</string>
 </resources>

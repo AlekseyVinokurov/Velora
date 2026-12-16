@@ -35,6 +35,23 @@ public final class MusicAppearance {
     public static boolean isWaveMotionEnabled() { return preferences().getBoolean("music_wave_motion", true); }
     public static void waveMotion(boolean enabled) { preferences().edit().putBoolean("music_wave_motion", enabled).apply(); }
 
+    public static final int VISUALIZATION_OFF = 0, VISUALIZATION_AURORA = 1,
+            VISUALIZATION_SPECTRUM = 2, VISUALIZATION_PULSE = 3;
+    public static int visualizationMode() {
+        int mode = preferences().getInt("music_visualization_mode", VISUALIZATION_OFF);
+        return mode >= VISUALIZATION_OFF && mode <= VISUALIZATION_PULSE ? mode : VISUALIZATION_OFF;
+    }
+    public static void visualizationMode(int mode) {
+        if (mode < VISUALIZATION_OFF || mode > VISUALIZATION_PULSE) throw new IllegalArgumentException("Unknown visualization mode");
+        preferences().edit().putInt("music_visualization_mode", mode).apply();
+        refresh();
+    }
+    public static boolean isVisualizationMotionEnabled() { return preferences().getBoolean("music_visualization_motion", true); }
+    public static void visualizationMotion(boolean enabled) {
+        preferences().edit().putBoolean("music_visualization_motion", enabled).apply();
+        refresh();
+    }
+
     public static boolean isDynamic() { return preferences().getBoolean(DYNAMIC, false); }
 
     public static int selectedColor() {

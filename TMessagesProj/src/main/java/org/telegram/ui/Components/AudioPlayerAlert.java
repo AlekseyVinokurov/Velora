@@ -217,6 +217,7 @@ public class AudioPlayerAlert extends BottomSheet
     private RLottieImageView queueButton;
     private RLottieImageView nextButton;
     private ClippingTextViewSwitcher authorTextView;
+    private soundgram.ui.MusicVisualizationView musicVisualizationView;
     private TextView audioQualityTextView;
     private TextView playerStateTextView;
     private ValueAnimator playerColorTransition;
@@ -1352,6 +1353,7 @@ public class AudioPlayerAlert extends BottomSheet
                     catch (RuntimeException error) { FileLog.e(error); }
                 }
                 updatePlayerBackground();
+                if (musicVisualizationView != null) musicVisualizationView.setArtworkColor(artworkTint);
             }
         };
 
@@ -1442,6 +1444,9 @@ public class AudioPlayerAlert extends BottomSheet
         coverFrame.addView(lyricsChip, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 32, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 10, 10));
 
         playerUiContainer.addView(coverFrame, LayoutHelper.createLinear(coverWidthDp, coverHeightDp, 0, 16, 0, 20));
+        musicVisualizationView = new soundgram.ui.MusicVisualizationView(context, currentAccount);
+        musicVisualizationView.setArtworkColor(artworkTint);
+        playerUiContainer.addView(musicVisualizationView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         playerScroll.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
             int available = Math.max(dp(96), playerScroll.getWidth() - playerScroll.getPaddingLeft() - playerScroll.getPaddingRight());
             int size = Math.min(dp(360), available);
@@ -4371,6 +4376,7 @@ public class AudioPlayerAlert extends BottomSheet
 
     @Override
     public void dismiss() {
+        if (musicVisualizationView != null) musicVisualizationView.dispose();
         instance = null;
         stopPlayerTransitions();
         super.dismiss();
@@ -4678,6 +4684,7 @@ public class AudioPlayerAlert extends BottomSheet
     }
 
     private void updateAudioQuality() {
+        if (musicVisualizationView != null) musicVisualizationView.updatePlayback();
         if (audioQualityTextView == null) return;
         MediaController media = MediaController.getInstance();
         String quality = media.getMusicPlaybackQuality();

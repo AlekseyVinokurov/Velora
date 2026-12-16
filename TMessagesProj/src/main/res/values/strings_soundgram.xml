@@ -534,4 +534,13 @@
     <string name="sg_player_elapsed">Elapsed: %1$s</string>
     <string name="sg_player_remaining">Remaining: %1$s</string>
     <string name="sg_player_artwork">Artwork</string>
+    <string name="sg_visualization_title">Visualization</string>
+    <string name="sg_visualization_off">Off</string>
+    <string name="sg_visualization_aurora">Aurora reactive wave</string>
+    <string name="sg_visualization_spectrum">Spectrum</string>
+    <string name="sg_visualization_pulse">Pulse</string>
+    <string name="sg_visualization_reduce_motion">Reduce visualization motion</string>
+    <string name="sg_visualization_static">Static display: motion is disabled or the player is inactive.</string>
+    <string name="sg_visualization_unavailable">Static display: decoded audio data is unavailable on this playback route. Microphone access is not required.</string>
+    <string name="sg_visualization_live">Responds to decoded playback audio, before output effects.</string>
 </resources>

@@ -158,6 +158,10 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
     public interface AudioVisualizerDelegate {
         void onVisualizerUpdate(boolean playing, boolean animate, float[] values);
         boolean needUpdate();
+        default boolean needsMusicPcm() { return false; }
+        default void onMusicPcm(ByteBuffer buffer, int sampleRate, int channels, int encoding) {}
+        default void clearMusicPcm() {}
+
     }
 
     public ExoPlayer player;
@@ -1979,16 +1983,22 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
 
         @Override
         public void flush(int sampleRateHz, int channelCount, int encoding) {
-
+            pcmSampleRate = sampleRateHz; pcmChannels = channelCount; pcmEncoding = encoding;
+            if (audioVisualizerDelegate != null) audioVisualizerDelegate.clearMusicPcm();
         }
 
 
+        int pcmSampleRate, pcmChannels, pcmEncoding;
         long lastUpdateTime;
 
         @Override
         public void handleBuffer(ByteBuffer buffer) {
             if (audioVisualizerDelegate == null) {
                 return;
+            }
+            // TeeAudioProcessor supplies a read-only view. This observer uses absolute reads only.
+            if (mixedPlayWhenReady && audioVisualizerDelegate.needsMusicPcm()) {
+                audioVisualizerDelegate.onMusicPcm(buffer, pcmSampleRate, pcmChannels, pcmEncoding);
             }
             if (buffer == AudioProcessor.EMPTY_BUFFER || !mixedPlayWhenReady) {
                 audioUpdateHandler.postDelayed(() -> {

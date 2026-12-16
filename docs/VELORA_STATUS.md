@@ -1,5 +1,38 @@
 # Velora: состояние проекта
 
+## D07: реальная audio-reactive visualization — 2026-12-16
+
+Завершено поверх `8717fc550`, версия `0.1.8 / 100008` сохранена.
+AudioPlayerAlert получил Aurora reactive wave, Spectrum (16 полос), Pulse (RMS)
+и Off, выбранный по умолчанию. Настройки EN/RU/ru-RU и reduced-motion selection
+сохраняются в существующих D02 appearance preferences и применяются сразу.
+Palette/artwork colors имеют contrast guards; controls доступны через Telegram dialog.
+
+Источник — существующий decoded PCM Tee в VideoPlayer. PCM16/float анализируются
+через 512-sample Hann FFT и среднюю мощность каналов, включая противофазное стерео.
+Audio buffer не изменяется; engine/session, качество, маршрутизация и EQ сохранены.
+D07 не использует legacy random/idle data, microphone или platform Visualizer.
+Audio samples не сохраняются и не передаются; временные buffers очищаются.
+
+Интервал 34ms ограничивает анализ и data frames значением ниже 30 FPS.
+Pause/buffering/hide/focus loss/detach/dismiss/screen-off/reduced motion освобождают
+capture subscription и callbacks. Account/player guards отклоняют устаревшие данные.
+Без PCM или после 300ms отсутствия обновлений показывается статичный fallback.
+Cast/offload/неподдержанный формат могут не давать PCM; качество ради графики не меняется.
+
+Host checks: D07 signal/tap/view lifecycle, persistence в двух JVM, render limits,
+localization и production syntax — PASS. D06 player, D02 appearance, D05 UI,
+Wave/D04 persistence, Home, M02/M04/cache/quality/diagnostics, routing/TLS,
+SEC01 privacy и D01 resource/reference checks — PASS.
+Подробности: [MUSIC_SOURCES.ru.md](MUSIC_SOURCES.ru.md#d07-реальная-aurora-audio-visualization--2026-12-16).
+
+Результаты относятся к host/static проверкам. На Pixel 8 остаются PCM реакция,
+нагрузка/плавность, Bluetooth/routes, transitions/seek, EQ/quality/recovery,
+background/lock screen, fallback без разрешений, account/process restoration,
+TalkBack, большие шрифты, insets и palettes light/dark. Android builds,
+push, merge, CI и публикации не выполнялись. D08/D09 не начинались.
+Пользовательские docs/design исключены.
+
 ## D06: Aurora player и mini-player — 2026-12-16
 
 Завершено поверх `76f42aacd`, версия `0.1.8 / 100008` сохранена.

@@ -1040,6 +1040,19 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     private boolean isPaused = false;
     private boolean wasPlayingAudioBeforePause = false;
     private VideoPlayer audioPlayer = null;
+    private volatile soundgram.music.MusicVisualizationSignal musicVisualizationSignal;
+
+    public void setMusicVisualizationSignal(soundgram.music.MusicVisualizationSignal signal) {
+        soundgram.music.MusicVisualizationSignal previous = musicVisualizationSignal;
+        if (previous != null && previous != signal) previous.stop();
+        musicVisualizationSignal = signal;
+    }
+
+    public void clearMusicVisualizationSignal(soundgram.music.MusicVisualizationSignal signal) {
+        if (musicVisualizationSignal == signal) musicVisualizationSignal = null;
+        signal.stop();
+    }
+
     private VideoPlayer emojiSoundPlayer = null;
     private int emojiSoundPlayerNum = 0;
     private boolean isStreamingCurrentAudio;
@@ -4583,6 +4596,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 int cfMsEarly = soundgram.music.SoundGramConfig.getCrossfadeDurationMs();
                 boolean isMusicTrackEarly = messageObject.isMusic();
                 boolean shouldFadeInEarly = !messageObject.isVoice() && (cfMsEarly > 0 && isMusicTrackEarly);
+                if (musicVisualizationSignal != null) musicVisualizationSignal.stop();
                 audioPlayer = new VideoPlayer();
                 if (shouldFadeInEarly) {
                     try {
@@ -4709,7 +4723,27 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                         }
                     }
                 });
+                final VideoPlayer visualizedPlayer = audioPlayer;
                 audioPlayer.setAudioVisualizerDelegate(new VideoPlayer.AudioVisualizerDelegate() {
+                    @Override public boolean needsMusicPcm() {
+                        soundgram.music.MusicVisualizationSignal signal = musicVisualizationSignal;
+                        MessageObject message = playingMessageObject;
+                        return signal != null && audioPlayer == visualizedPlayer && message != null
+                                && message.isMusic() && message.currentAccount == signal.account;
+                    }
+                    @Override public void onMusicPcm(java.nio.ByteBuffer buffer, int rate, int channels, int encoding) {
+                        soundgram.music.MusicVisualizationSignal signal = musicVisualizationSignal;
+                        MessageObject message = playingMessageObject;
+                        if (signal != null && audioPlayer == visualizedPlayer && message != null
+                                && message.isMusic() && message.currentAccount == signal.account) {
+                            signal.feed(buffer, rate, channels, encoding, android.os.SystemClock.elapsedRealtime());
+                        }
+                    }
+                    @Override public void clearMusicPcm() {
+                        soundgram.music.MusicVisualizationSignal signal = musicVisualizationSignal;
+                        if (signal != null && audioPlayer == visualizedPlayer) signal.clear();
+                    }
+
                     @Override
                     public void onVisualizerUpdate(boolean playing, boolean animate, float[] values) {
                         Theme.getCurrentAudiVisualizerDrawable().setWaveform(playing, animate, values);

@@ -1412,3 +1412,78 @@ landscape/cutouts/gesture navigation и все D02 palettes light/dark.
 Необходима визуальная проверка отсутствия перекрытий mini-player и контента,
 TalkBack/keyboard и остановки переходов при скрытии/выключении экрана.
 Локальная Android-сборка, push, CI и публикации не выполнялись.
+
+## D07: реальная Aurora audio visualization — 2026-12-16
+
+Реализовано поверх `8717fc550`, версия `0.1.8 / 100008` сохранена.
+В AudioPlayerAlert добавлены локализованные настройки визуализации:
+Aurora reactive wave, Spectrum, Pulse и Off. По умолчанию выбран Off.
+Aurora изменяет форму по частотным полосам, Spectrum показывает 16 полос,
+Pulse использует RMS-амплитуду. Это данные декодированного воспроизведения,
+а не случайная анимация, график громкости микрофона или измеритель акустического выхода.
+
+Механизм подтверждён статическим tracing:
+`MediaController` → `VideoPlayer.AudioVisualizerRenderersFactory` → существующий
+`TeeAudioProcessor` → `VisualizerBufferSink` → `MusicVisualizationSignal`.
+Существующий Tee передаёт read-only buffer и отдельно копирует исходные bytes
+в playback output. D07 читает абсолютные позиции и не меняет buffer position,
+limit, byte order, DSP, output format, quality policy или параметры audio session.
+Новый tap работает независимо от legacy Telegram drawable и его idle/random data.
+Android platform Visualizer, AudioRecord и microphone permission flow не используются.
+Разрешения Telegram для голосовых функций сохранены без изменений.
+
+`MusicVisualizationSignal.java` обрабатывает PCM16 и float PCM, от 1 до 8 каналов.
+512-sample Hann FFT формирует логарифмические полосы. Средняя мощность каналов
+сохраняет спектр и RMS даже у противофазного стерео. Это относительные уровни,
+а не калиброванные dB SPL или точный анализ результата EQ/Bluetooth processing.
+Коэффициенты, FFT buffers, Paint и Path переиспользуются; кадры не создают массивы.
+Временные PCM очищаются после анализа и при остановке. Сэмплы не записываются
+в файлы, preferences, diagnostics или сеть. Сохраняются только пользовательские настройки.
+
+`MusicVisualizationView.java` принадлежит существующему player и его ScrollView.
+Настройки используют Telegram AlertDialog и D02 `soundgram_style` preferences:
+`music_visualization_mode` и `music_visualization_motion`. Они имеют прежнюю область
+настроек оформления приложения; данные звука ограничены аккаунтом текущего player.
+Выбор применяется сразу, без playback actions и сброса navigation/session.
+Неизвестное сохранённое значение безопасно восстанавливается как Off.
+Режим и reduced-motion selection переживают перезапуск процесса.
+MusicPalette/SoundGramDesignTokens задают поверхности, SP text и touch target 48dp.
+Accent смешивается с цветом уже загруженной обложки (25%) и проверяется на contrast >= 3.
+Декоративный Canvas исключён из TalkBack; настройки и status остаются доступными.
+
+Анализ и обновление данных ограничены интервалом 34ms, то есть менее 30 FPS.
+ValueAnimator, случайные значения и фоновый сервис не используются.
+Pause, buffering, скрытие, выход из scroll viewport, потеря focus, detach, dismiss, screen-off, TalkBack
+и reduced motion освобождают subscription, очищают данные и отменяют callbacks.
+Receiver, scroll observer и accessibility listener удаляются при detach. Decode flush очищает старые
+значения; новые track/player/account получают новую регистрацию. Retired decoder
+и поздние callbacks остановленного владельца не обновляют текущий player.
+Данные старше 300ms дают статичный нулевой рисунок с понятной подписью.
+При недоступном PCM проверка восстановления выполняется с интервалом 250ms.
+
+Ограничения: tap доступен только там, где существующий decoder выводит поддержанный
+PCM через Tee. Cast, offload, нестандартные форматы и некоторые output routes могут
+оставить статичный fallback. D07 не меняет маршрут, качество или audio session ради
+декорации и не запрашивает разрешения. Bluetooth показывает данные до выходных
+эффектов и транспортной задержки, а не фактический сигнал гарнитуры.
+Неподдерживаемый путь не получает выдуманный спектр. Исходные Telegram visualizers
+и декоративная D05 Aurora animation не заменялись. D08/D09 не начинались.
+
+Host-проверки: `python3 tests/music/visualization_run.py` компилирует реальные
+signal/view/preferences/motion классы и извлечённые decoder sink/MediaController
+registration handlers с API doubles. Проверяются PCM16/float, частоты, RMS,
+противофазное стерео, silence/NaN, partial blocks, immutable playback buffer,
+frame limits, pause/hide/focus/screen-off/detach, account/track changes, late callbacks,
+reduced motion, palette contrast, unavailable fallback и отдельная JVM restore.
+EN/RU/ru-RU resources и полный Java syntax изменённых player файлов проверены.
+D06 player, D02 appearance, D05 UI, Wave/D04 persistence, Home, M02/M04/cache/quality,
+routing/TLS, SEC01 и D01 resource/reference checks также выполнены без Android build.
+
+Это host/static результаты. Реального Android playback или сетевых наблюдений
+в D07 не проводилось. На Pixel 8 нужны проверка реакции на известные частоты и тишину,
+плавности/нагрузки, Bluetooth connect/disconnect, track/seek/format transitions,
+отсутствия влияния на звук/EQ/качество/recovery/background playback и M05.5.
+Также нужны permission-denied/fallback, lock/unlock, hide/dismiss/reopen, account switch,
+process restart, TalkBack, font scale 1.5–2, insets/landscape и D02 palettes light/dark.
+Android runtime/compile и аппаратные особенности host doubles не подтверждают.
+Локальные Android builds, push, merge, CI и публикации не выполнялись.
