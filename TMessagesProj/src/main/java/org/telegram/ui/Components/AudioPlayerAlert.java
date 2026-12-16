@@ -15,8 +15,6 @@ import static soundgram.music.ChannelMusicFragment.setAudioCover;
 
 import soundgram.music.PublicLibraryManager;
 import soundgram.music.SmartRadioEngine;
-import soundgram.ui.SoundGramStyleManager;
-import soundgram.ui.SoundGramStyleSettingsFragment;
 import android.Manifest;
 import android.graphics.Path;
 import android.animation.Animator;
@@ -220,6 +218,12 @@ public class AudioPlayerAlert extends BottomSheet
     private RLottieImageView nextButton;
     private ClippingTextViewSwitcher authorTextView;
     private TextView audioQualityTextView;
+    private TextView playerStateTextView;
+    private ValueAnimator playerColorTransition;
+    private int artworkTint, displayedPlayerTint;
+    private int playerTargetTint, playerBaseColor;
+    private GradientDrawable auroraBackground;
+    private android.graphics.Bitmap playerTintBitmap;
     private ActionBarMenuItem optionsButton;
     private ActionBarMenuItem topOptionsButton;
     private ChooseQualityLayout.QualityIcon optionsIcon;
@@ -244,7 +248,6 @@ public class AudioPlayerAlert extends BottomSheet
     private ActionBarMenuSubItem reverseOrderItem;
     private ImageView playButton;
     private PlayPauseDrawable playPauseDrawable;
-    private Drawable lastCoverDrawable;
     private ImageView eqBtn;
     private ImageView lyricsBtnBottom;
     private ImageView topOptionsBtn;
@@ -431,7 +434,7 @@ public class AudioPlayerAlert extends BottomSheet
         final boolean isSaved = (documentId != 0 && userFull != null && userFull.saved_music != null && userFull.saved_music.id == documentId);
 
         if (isSaved) {
-            o.add(R.drawable.msg_delete, "Открепить от профиля", () -> {
+            o.add(R.drawable.msg_delete, getString(R.string.sg_player_unpin), () -> {
                 o.dismiss();
                 if (document != null) {
                     boolean isPublic = PublicLibraryManager.isLibraryPublic(currentAccount);
@@ -501,8 +504,8 @@ public class AudioPlayerAlert extends BottomSheet
                         builder.setMessage(LocaleController.getString(R.string.sg_public_library_unpin_warning));
                         builder.setPositiveButton(LocaleController.getString(R.string.sg_public_library_keep_public), (dialog, which) -> {
                             Bulletin.ProgressTwoLineAnimatedTitleLottieLayout layout = new Bulletin.ProgressTwoLineAnimatedTitleLottieLayout(alertCtx, resourcesProvider);
-                            layout.titleTextView.setText("Публикация библиотеки");
-                            layout.subtitleTextView.setText("Обновление трека... 0%");
+                            layout.titleTextView.setText(getString(R.string.sg_player_publishing));
+                            layout.subtitleTextView.setText(formatString(R.string.sg_player_updating, 0));
                             layout.setAnimation(R.raw.ic_save_to_music, "Box", "Arrow");
                             layout.setProgress(0.01f);
 
@@ -518,7 +521,7 @@ public class AudioPlayerAlert extends BottomSheet
                                     public void onProgress(float progress) {
                                         AndroidUtilities.runOnUIThread(() -> {
                                             layout.setProgress(progress);
-                                            layout.subtitleTextView.setText("Обновление трека... " + (int) (progress * 100) + "%");
+                                            layout.subtitleTextView.setText(formatString(R.string.sg_player_updating, (int) (progress * 100)));
                                         });
                                     }
 
@@ -532,11 +535,11 @@ public class AudioPlayerAlert extends BottomSheet
                                             if (containerView != null) {
                                                 if (success) {
                                                     BulletinFactory.of((FrameLayout) containerView, resourcesProvider)
-                                                            .createSimpleBulletin(R.raw.saved_messages, "Библиотека обновлена")
+                                                            .createSimpleBulletin(R.raw.saved_messages, getString(R.string.sg_player_library_updated))
                                                             .show();
                                                 } else {
                                                     BulletinFactory.of((FrameLayout) containerView, resourcesProvider)
-                                                            .createErrorBulletin("Не удалось обновить публичную библиотеку")
+                                                            .createErrorBulletin(getString(R.string.sg_player_library_failed))
                                                             .show();
                                                 }
                                             }
@@ -550,7 +553,7 @@ public class AudioPlayerAlert extends BottomSheet
                                 PublicLibraryManager.setLibraryPublic(currentAccount, false);
                                 if (success && containerView != null) {
                                     BulletinFactory.of((FrameLayout) containerView, resourcesProvider)
-                                            .createSimpleBulletin(R.raw.saved_messages, "Удалено из профиля")
+                                            .createSimpleBulletin(R.raw.saved_messages, getString(R.string.sg_player_unpinned))
                                             .show();
                                 }
                             });
@@ -560,7 +563,7 @@ public class AudioPlayerAlert extends BottomSheet
                         PublicLibraryManager.saveDocumentToProfile(currentAccount, document, false, success -> {
                             if (success && containerView != null) {
                                 BulletinFactory.of((FrameLayout) containerView, resourcesProvider)
-                                        .createSimpleBulletin(R.raw.saved_messages, "Удалено из профиля")
+                                        .createSimpleBulletin(R.raw.saved_messages, getString(R.string.sg_player_unpinned))
                                         .show();
                             }
                         });
@@ -568,7 +571,7 @@ public class AudioPlayerAlert extends BottomSheet
                 }
             });
         } else {
-            o.add(R.drawable.left_status_profile, "Добавить в профиль", () -> {
+            o.add(R.drawable.left_status_profile, getString(R.string.sg_player_pin), () -> {
                 o.dismiss();
                 if (document != null) {
                     if (PublicLibraryManager.isLibraryPublic(currentAccount)) {
@@ -578,8 +581,8 @@ public class AudioPlayerAlert extends BottomSheet
                         builder.setMessage(LocaleController.getString(R.string.sg_public_library_attach_warning));
                         builder.setPositiveButton(LocaleController.getString(R.string.sg_public_library_keep_public), (dialog, which) -> {
                             Bulletin.ProgressTwoLineAnimatedTitleLottieLayout layout = new Bulletin.ProgressTwoLineAnimatedTitleLottieLayout(alertCtx, resourcesProvider);
-                            layout.titleTextView.setText("Публикация библиотеки");
-                            layout.subtitleTextView.setText("Обновление трека... 0%");
+                            layout.titleTextView.setText(getString(R.string.sg_player_publishing));
+                            layout.subtitleTextView.setText(formatString(R.string.sg_player_updating, 0));
                             layout.setAnimation(R.raw.ic_save_to_music, "Box", "Arrow");
                             layout.setProgress(0.01f);
 
@@ -594,7 +597,7 @@ public class AudioPlayerAlert extends BottomSheet
                                 public void onProgress(float progress) {
                                     AndroidUtilities.runOnUIThread(() -> {
                                         layout.setProgress(progress);
-                                        layout.subtitleTextView.setText("Обновление трека... " + (int) (progress * 100) + "%");
+                                        layout.subtitleTextView.setText(formatString(R.string.sg_player_updating, (int) (progress * 100)));
                                     });
                                 }
 
@@ -612,7 +615,7 @@ public class AudioPlayerAlert extends BottomSheet
                                                         .show();
                                             } else {
                                                 BulletinFactory.of((FrameLayout) containerView, resourcesProvider)
-                                                        .createErrorBulletin("Не удалось обновить публичную библиотеку")
+                                                        .createErrorBulletin(getString(R.string.sg_player_library_failed))
                                                         .show();
                                             }
                                         }
@@ -649,9 +652,7 @@ public class AudioPlayerAlert extends BottomSheet
                 && mo.messageOwner.message != null
                 && mo.messageOwner.message.startsWith("SG_STREAM|||");
 
-        if (isSGStream) {
-            o.add(R.drawable.live_stream, "Стриминг", o::dismiss);
-        } else if (mo.getId() > 0) {
+        if (!isSGStream && mo.getId() > 0) {
             long did = mo.getDialogId();
             TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-did);
             TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(did);
@@ -659,11 +660,11 @@ public class AudioPlayerAlert extends BottomSheet
             int iconRes = isChannel ? R.drawable.msg_channel : (chat != null ? R.drawable.msg_groups : R.drawable.msg_openprofile);
             String titleText;
             if (chat != null && !TextUtils.isEmpty(chat.title)) {
-                titleText = (isChannel ? "Канал: " : "Чат: ") + chat.title;
+                titleText = (isChannel ? getString(R.string.sg_player_channel) : getString(R.string.sg_player_chat)) + ": " + chat.title;
             } else if (user != null) {
-                titleText = "Чат: " + ContactsController.formatName(user.first_name, user.last_name);
+                titleText = getString(R.string.sg_player_chat) + ": " + ContactsController.formatName(user.first_name, user.last_name);
             } else {
-                titleText = isChannel ? "Канал" : "Чат";
+                titleText = isChannel ? getString(R.string.sg_player_channel) : getString(R.string.sg_player_chat);
             }
             o.add(iconRes, titleText, () -> {
                 o.dismiss();
@@ -1302,110 +1303,57 @@ public class AudioPlayerAlert extends BottomSheet
         playerLayout = new FrameLayout(context) {
             @Override
             public void setTranslationY(float translationY) {
-                // ... твой текущий код setTranslationY ...
-                if (containerView != null && getMeasuredHeight() > 0) {
-                    float targetY = scrollOffsetY - getMeasuredHeight();
-                    if (targetY > 0)
-                        targetY = 0;
-                    super.setTranslationY(targetY);
-                } else {
-                    super.setTranslationY(translationY);
-                }
+                super.setTranslationY(listView != null && listView.getVisibility() == View.GONE ? 0 : translationY);
             }
 
-            // ДОБАВИТЬ ЭТО:
-            @Override
-            public boolean dispatchTouchEvent(MotionEvent ev) {
-                // Сначала даем шанс кнопкам внутри плеера обработать нажатие
-                boolean handled = super.dispatchTouchEvent(ev);
-
-                // Если мы свайпаем по пустому месту плеера, передаем событие в список
-                if (!handled && listView != null) {
-                    MotionEvent e = MotionEvent.obtain(ev);
-                    // Корректируем Y-координату, чтобы список правильно понял жест
-                    e.offsetLocation(0, getTranslationY() - listView.getTranslationY());
-                    handled = listView.onTouchEvent(e);
-                    e.recycle();
-                }
-                return handled;
+            @Override public void onWindowFocusChanged(boolean focused) {
+                super.onWindowFocusChanged(focused);
+                if (!focused) stopPlayerTransitions();
+            }
+            @Override protected void onWindowVisibilityChanged(int visibility) {
+                super.onWindowVisibilityChanged(visibility);
+                if (visibility != VISIBLE) stopPlayerTransitions();
+            }
+            @Override protected void onVisibilityChanged(View changedView, int visibility) {
+                super.onVisibilityChanged(changedView, visibility);
+                if (visibility != VISIBLE) stopPlayerTransitions();
+            }
+            @Override protected void onDetachedFromWindow() {
+                stopPlayerTransitions();
+                super.onDetachedFromWindow();
             }
         };
-        int playerAccent = Theme.getColor(Theme.key_featuredStickers_addButton);
-        android.graphics.drawable.GradientDrawable playerGlass = SoundGramStyleManager.buildGlassDrawable(
-                SoundGramStyleSettingsFragment.KEY_GLASS_PLAYER,
-                SoundGramStyleSettingsFragment.KEY_ALPHA_PLAYER,
-                playerAccent, 28);
-        playerLayout.setBackground(playerGlass);
-        if (Build.VERSION.SDK_INT >= 21)
-            playerLayout.setElevation(AndroidUtilities.dp(12));
-
-        // playerUiContainer — FrameLayout, чтобы якорить элементы снизу вверх
-        // и вычислять оставшееся место для обложки динамически
-        FrameLayout playerUiContainer = new FrameLayout(context);
-        int navBarPad = AndroidUtilities.navigationBarHeight > 0 ? AndroidUtilities.navigationBarHeight : 0;
-        int statusBarPad = AndroidUtilities.statusBarHeight > 0 ? AndroidUtilities.statusBarHeight
-                : AndroidUtilities.dp(24);
-        playerUiContainer.setPadding(0, 0, 0, navBarPad);
-        playerLayout.addView(playerUiContainer,
-                LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP));
-
-        coverContainer = new CoverContainer(context) {
-            @Override
-            protected void onImageUpdated(ImageReceiver imageReceiver) {
-                android.graphics.drawable.GradientDrawable base = new android.graphics.drawable.GradientDrawable();
-                base.setCornerRadii(new float[] {
-                        AndroidUtilities.dp(28), AndroidUtilities.dp(28),
-                        AndroidUtilities.dp(28), AndroidUtilities.dp(28),
-                        0, 0, 0, 0
-                });
-                base.setStroke(AndroidUtilities.dp(1), 0x33FFFFFF);
-
-                android.content.SharedPreferences stylePrefs = ApplicationLoader.applicationContext
-                        .getSharedPreferences(SoundGramStyleSettingsFragment.PREFS_NAME,
-                                android.content.Context.MODE_PRIVATE);
-                int playerAlpha = stylePrefs.getInt(SoundGramStyleSettingsFragment.KEY_ALPHA_PLAYER, 220);
-
-                if (imageReceiver != null) {
-                    android.graphics.Bitmap b = imageReceiver.getBitmap();
-                    if (b != null && !b.isRecycled()) {
-                        try {
-                            int w = b.getWidth(), h = b.getHeight();
-                            // Усредняем 4 угла → доминирующий цвет обложки
-                            int avg = androidx.core.graphics.ColorUtils.blendARGB(
-                                    androidx.core.graphics.ColorUtils.blendARGB(b.getPixel(w / 4, h / 4),
-                                            b.getPixel(w * 3 / 4, h / 4), 0.5f),
-                                    androidx.core.graphics.ColorUtils.blendARGB(b.getPixel(w / 4, h * 3 / 4),
-                                            b.getPixel(w * 3 / 4, h * 3 / 4), 0.5f),
-                                    0.5f);
-                            // Непрозрачный градиент для "Выразительного" стиля
-                            int baseColor = Theme.isCurrentThemeDark() ? 0xFF181818 : 0xFFFFFFFF;
-                            int bottomColor = Theme.isCurrentThemeDark() ? 0xFF121212 : 0xFFF0F0F0;
-                            int dark = androidx.core.graphics.ColorUtils.blendARGB(baseColor, avg, 0.30f);
-                            int darker = bottomColor; // Почти черный/белый низ
-                            base.setColors(new int[] {
-                                    0xFF000000 | dark,
-                                    0xFF000000 | darker
-                            });
-                            base.setGradientType(android.graphics.drawable.GradientDrawable.LINEAR_GRADIENT);
-                        } catch (Exception e) {
-                            base.setColor(Theme.getColor(Theme.key_dialogBackground));
-                        }
-                    } else {
-                        base.setColor(Theme.getColor(Theme.key_dialogBackground));
-                    }
-                } else {
-                    base.setColor(Theme.getColor(Theme.key_dialogBackground));
-                }
-                lastCoverDrawable = base;
-                playerLayout.setBackground(base);
-            }
-        };
-
-        // Слушаем изменения стиля — перерисовываем фон плеера при смене прозрачности
-        SoundGramStyleManager.addStyleListener(playerLayout, () -> {
-            if (coverContainer != null)
-                coverContainer.invalidate();
+        playerLayout.setBackground(soundgram.ui.SoundGramDesignTokens.makeBackgroundDrawable());
+        android.widget.ScrollView playerScroll = new android.widget.ScrollView(context);
+        playerScroll.setFillViewport(true);
+        playerScroll.setClipToPadding(false);
+        LinearLayout playerUiContainer = new LinearLayout(context);
+        playerUiContainer.setOrientation(LinearLayout.VERTICAL);
+        playerUiContainer.setGravity(Gravity.CENTER_HORIZONTAL);
+        int navBarPad = AndroidUtilities.navigationBarHeight;
+        int statusBarPad = AndroidUtilities.statusBarHeight;
+        playerScroll.setPadding(dp(20), statusBarPad + dp(8), dp(20), navBarPad + dp(20));
+        playerScroll.addView(playerUiContainer);
+        playerLayout.addView(playerScroll, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(playerScroll, (view, insets) -> {
+            androidx.core.graphics.Insets bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                    | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+            playerScroll.setPadding(bars.left + dp(20), bars.top + dp(8), bars.right + dp(20), bars.bottom + dp(20));
+            return insets;
         });
+        coverContainer = new CoverContainer(context) {
+            @Override protected void onImageUpdated(ImageReceiver receiver) {
+                android.graphics.Bitmap bitmap = receiver == null ? null : receiver.getBitmap();
+                if (bitmap != null && bitmap == playerTintBitmap) return;
+                artworkTint = soundgram.ui.MusicAppearance.palette().accent;
+                playerTintBitmap = bitmap;
+                if (bitmap != null && !bitmap.isRecycled()) {
+                    try { artworkTint = AndroidUtilities.calcBitmapColor(bitmap); }
+                    catch (RuntimeException error) { FileLog.e(error); }
+                }
+                updatePlayerBackground();
+            }
+        };
 
         borderView = new View(context);
         borderView.setVisibility(View.GONE);
@@ -1424,9 +1372,10 @@ public class AudioPlayerAlert extends BottomSheet
         topBackBg.setCornerRadius(AndroidUtilities.dp(14));
         topBackBg.setStroke(AndroidUtilities.dp(1), getThemedColor(Theme.key_divider));
         topOptionsBtn.setBackground(topBackBg);
+        topOptionsBtn.setContentDescription(getString(R.string.sg_player_collapse));
         topOptionsBtn.setOnClickListener(v -> dismiss());
         playerTopBar.addView(topOptionsBtn,
-                LayoutHelper.createFrame(44, 44, Gravity.CENTER_VERTICAL | Gravity.LEFT, 0, 0, 0, 0));
+                LayoutHelper.createFrame(48, 48, Gravity.CENTER_VERTICAL | Gravity.LEFT, 0, 0, 0, 0));
 
         // Текст источника скрыт по запросу пользователя
         sourceChipTextView = new TextView(context);
@@ -1440,7 +1389,7 @@ public class AudioPlayerAlert extends BottomSheet
         moreBtn.setImageResource(R.drawable.ic_ab_other);
         moreBtn.setScaleType(ImageView.ScaleType.CENTER);
         moreBtn.setColorFilter(getThemedColor(Theme.key_player_button), PorterDuff.Mode.SRC_IN);
-        moreBtn.setContentDescription("Опции");
+        moreBtn.setContentDescription(getString(R.string.sg_player_options));
         GradientDrawable moreBtnBg = new GradientDrawable();
         moreBtnBg.setColor(getThemedColor(Theme.key_windowBackgroundGray));
         moreBtnBg.setCornerRadius(AndroidUtilities.dp(14));
@@ -1448,33 +1397,12 @@ public class AudioPlayerAlert extends BottomSheet
         moreBtn.setBackground(moreBtnBg);
         moreBtn.setOnClickListener(v -> showPlayerMoreOptions(v));
         playerTopBar.addView(moreBtn,
-                LayoutHelper.createFrame(44, 44, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, 0, 0));
+                LayoutHelper.createFrame(48, 48, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, 0, 0));
 
-        // topBar — в самом верху плеера, минимальный отступ под статус-бар
-        int topBarTopMargin = statusBarPad > 0 ? (int) (statusBarPad / AndroidUtilities.density) + 4 : 8;
-        playerUiContainer.addView(playerTopBar,
-                LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44,
-                        Gravity.TOP | Gravity.CENTER_HORIZONTAL,
-                        18, topBarTopMargin, 18, 0));
-
-        // ── Обложка ───────────────────────────────────────────────────────────
+        playerUiContainer.addView(playerTopBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
         int screenWidthDp = (int) (AndroidUtilities.displaySize.x / AndroidUtilities.density);
-        int screenHeightDp = (int) (AndroidUtilities.displaySize.y / AndroidUtilities.density);
-
-        // Отступы снизу (строго по дизайн-системе SoundGram)
-        int baseBottom = (navBarPad > 0 ? (int) (navBarPad / AndroidUtilities.density) : 0) + 10;
-        int nextTrackBarMargin = baseBottom;
-        int mediaButtonsBottomMargin = nextTrackBarMargin + 42 + 10;
-        int seekBottomMargin = mediaButtonsBottomMargin + 76 + 10;
-        int textBottomMargin = seekBottomMargin + 48 + 10;
-
-        int totalControlsTop = textBottomMargin + 64;
-        int topBarHeightArea = topBarTopMargin + 44 + 8;
-        int availableForCover = Math.max(160, screenHeightDp - topBarHeightArea - totalControlsTop);
-        int coverWidthDp = Math.min(screenWidthDp - 36, (int) (availableForCover / 0.92f));
-        coverWidthDp = Math.min(coverWidthDp, 340);
-        int coverHeightDp = (int) (coverWidthDp * 0.92f);
-        int coverTopMargin = topBarHeightArea + Math.max(4, (availableForCover - coverHeightDp) / 2);
+        int coverWidthDp = soundgram.ui.MusicPlayerPresentation.artworkSize(screenWidthDp);
+        int coverHeightDp = coverWidthDp;
 
         FrameLayout coverFrame = new FrameLayout(context);
         coverFrame.addView(coverContainer, LayoutHelper.createFrame(coverWidthDp, coverHeightDp, Gravity.CENTER));
@@ -1482,10 +1410,7 @@ public class AudioPlayerAlert extends BottomSheet
         GradientDrawable borderBg = new GradientDrawable();
         borderBg.setColor(Color.TRANSPARENT);
         borderBg.setCornerRadii(new float[]{
-                AndroidUtilities.dp(4), AndroidUtilities.dp(4),
-                AndroidUtilities.dp(4), AndroidUtilities.dp(4),
-                AndroidUtilities.dp(4), AndroidUtilities.dp(4),
-                AndroidUtilities.dp(56), AndroidUtilities.dp(56)
+                AndroidUtilities.dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD), AndroidUtilities.dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD), AndroidUtilities.dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD), AndroidUtilities.dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD), AndroidUtilities.dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD), AndroidUtilities.dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD), AndroidUtilities.dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD), AndroidUtilities.dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD)
         });
         borderBg.setStroke(AndroidUtilities.dp(1), getThemedColor(Theme.key_divider));
         borderView.setBackground(borderBg);
@@ -1504,7 +1429,7 @@ public class AudioPlayerAlert extends BottomSheet
 
         // "текст" / "обложка" чип — BOTTOM RIGHT обложки, акцентный
         lyricsChip = new TextView(context);
-        lyricsChip.setText("≡  текст");
+        lyricsChip.setText(getString(R.string.sg_player_lyrics));
         lyricsChip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
         android.graphics.Typeface monoFaceChip = AndroidUtilities.getTypeface("fonts/rmono.ttf");
         if (monoFaceChip == null) monoFaceChip = android.graphics.Typeface.MONOSPACE;
@@ -1516,10 +1441,20 @@ public class AudioPlayerAlert extends BottomSheet
         lyricsChip.setOnClickListener(v -> toggleLyrics());
         coverFrame.addView(lyricsChip, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 32, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 10, 10));
 
-        // coverFrame — под topBar с центрированием в доступном пространстве
-        playerUiContainer.addView(coverFrame, LayoutHelper.createFrame(
-                coverWidthDp, coverHeightDp,
-                Gravity.TOP | Gravity.CENTER_HORIZONTAL, 18, coverTopMargin, 18, 0));
+        playerUiContainer.addView(coverFrame, LayoutHelper.createLinear(coverWidthDp, coverHeightDp, 0, 16, 0, 20));
+        playerScroll.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
+            int available = Math.max(dp(96), playerScroll.getWidth() - playerScroll.getPaddingLeft() - playerScroll.getPaddingRight());
+            int size = Math.min(dp(360), available);
+            android.view.ViewGroup.LayoutParams frame = coverFrame.getLayoutParams();
+            if (frame.width != size || frame.height != size) {
+                frame.width = size; frame.height = size; coverFrame.setLayoutParams(frame);
+                for (int i = 0; i < coverFrame.getChildCount(); i++) {
+                    if (coverFrame.getChildAt(i) == lyricsChip) continue;
+                    android.view.ViewGroup.LayoutParams child = coverFrame.getChildAt(i).getLayoutParams();
+                    child.width = size; child.height = size; coverFrame.getChildAt(i).setLayoutParams(child);
+                }
+            }
+        });
 
         // ── Название + автор + кнопка лирики ─────────────────────────────────
         // Используем горизонтальный LinearLayout: [текст (weight=1)] [кнопка лирики
@@ -1537,18 +1472,19 @@ public class AudioPlayerAlert extends BottomSheet
             protected TextView createTextView() {
                 final TextView textView = new MarqueeTextView(context);
                 textView.setTextColor(getThemedColor(Theme.key_player_actionBarTitle));
-                textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 32);
+                textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
                 // Unbounded/Geologica для заголовка трека
                 android.graphics.Typeface titleFace = AndroidUtilities.getTypeface("fonts/roundedmplus1c_bold.ttf");
                 if (titleFace == null) titleFace = AndroidUtilities.bold();
                 textView.setTypeface(titleFace);
-                textView.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+                textView.setEllipsize(TextUtils.TruncateAt.END);
                 textView.setMarqueeRepeatLimit(-1);
-                textView.setSingleLine(true);
-                textView.setSelected(true);
+                textView.setSingleLine(false);
+                textView.setMaxLines(2);
+                textView.setSelected(false);
                 textView.setFocusable(true);
                 textView.setFocusableInTouchMode(true);
-                textView.setHorizontallyScrolling(true);
+                textView.setHorizontallyScrolling(false);
                 textView.setGravity(Gravity.CENTER_VERTICAL);
                 return textView;
             }
@@ -1567,14 +1503,15 @@ public class AudioPlayerAlert extends BottomSheet
             protected TextView createTextView() {
                 final TextView textView = new MarqueeTextView(context);
                 textView.setTextColor(getThemedColor(Theme.key_player_actionBarSubtitle));
-                textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-                textView.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+                textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                textView.setEllipsize(TextUtils.TruncateAt.END);
                 textView.setMarqueeRepeatLimit(-1);
-                textView.setSingleLine(true);
-                textView.setSelected(true);
+                textView.setSingleLine(false);
+                textView.setMaxLines(2);
+                textView.setSelected(false);
                 textView.setFocusable(true);
                 textView.setFocusableInTouchMode(true);
-                textView.setHorizontallyScrolling(true);
+                textView.setHorizontallyScrolling(false);
                 textView.setGravity(Gravity.CENTER_VERTICAL);
                 return textView;
             }
@@ -1583,12 +1520,17 @@ public class AudioPlayerAlert extends BottomSheet
                 LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 0));
 
         audioQualityTextView = new TextView(context);
-        audioQualityTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
+        audioQualityTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         audioQualityTextView.setTextColor(getThemedColor(Theme.key_player_actionBarSubtitle));
         audioQualityTextView.setGravity(Gravity.CENTER_HORIZONTAL);
         textLayout.addView(audioQualityTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         updateAudioQuality();
 
+        playerStateTextView = new TextView(context);
+        playerStateTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        playerStateTextView.setGravity(Gravity.CENTER);
+        playerStateTextView.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        textLayout.addView(playerStateTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         // Обработчик нажатия на автора — переход в профиль артиста
         authorTextView.setOnClickListener(v -> {
             MessageObject playingMsg = MediaController.getInstance().getPlayingMessageObject();
@@ -1597,6 +1539,7 @@ public class AudioPlayerAlert extends BottomSheet
             String fullAuthor = playingMsg.getMusicAuthor();
             String[] authors = fullAuthor.split("\\s*(,|&|\\bfeat\\.|\\bft\\.)\\s*");
             soundgram.music.ChannelMusicFragment dummyFragment = new soundgram.music.ChannelMusicFragment();
+            dummyFragment.setCurrentAccount(currentAccount);
             if (authors.length > 1) {
                 BottomSheet.Builder builder = new BottomSheet.Builder(getContext());
                 LinearLayout container = new LinearLayout(getContext());
@@ -1674,7 +1617,7 @@ public class AudioPlayerAlert extends BottomSheet
                 onSubItemClick(5);
             }
         });
-        favButton.setContentDescription(LocaleController.getString(R.string.AddToFavorites));
+        favButton.setContentDescription(getString(R.string.sg_menu_to_library));
         favButton.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         textAndButtonsContainer.addView(favButton,
                 LayoutHelper.createLinear(48, 48, Gravity.CENTER_VERTICAL, 0, 0, 0, 0));
@@ -1683,11 +1626,8 @@ public class AudioPlayerAlert extends BottomSheet
         buttons[6] = optionsButton = new ActionBarMenuItem(context, null, 0, getThemedColor(Theme.key_player_button), false, resourcesProvider);
         optionsButton.setVisibility(View.GONE);
 
-        // Название + автор + кнопка скачать — якорим СНИЗУ, прямо над seekFrame
         playerUiContainer.addView(textAndButtonsContainer,
-                LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
-                        Gravity.BOTTOM | Gravity.START,
-                        18, 0, 18, textBottomMargin));
+                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 12));
 
         // Перемотка — с отступом под текстом
         seekBarView = new SeekBarView(context, resourcesProvider) {
@@ -1696,14 +1636,16 @@ public class AudioPlayerAlert extends BottomSheet
                 return rewindingState == 0 && super.onTouch(ev);
             }
         };
-        seekBarView.setLineWidth(16);
+        seekBarView.setLineWidth(4);
+        seekBarView.setContentDescription(getString(R.string.sg_player_seek));
         
         seekBarView.setDelegate(new SeekBarView.SeekBarViewDelegate() {
             @Override
             public void onSeekBarDrag(boolean stop, float progress) {
-                if (stop)
-                    MediaController.getInstance()
-                            .seekToProgress(MediaController.getInstance().getPlayingMessageObject(), progress);
+                MessageObject selected = MediaController.getInstance().getPlayingMessageObject();
+                if (stop && selected != null && selected.getDuration() > 0
+                        && !MediaController.getInstance().isResolvingMusic(selected))
+                    MediaController.getInstance().seekToProgress(selected, soundgram.ui.MusicPlayerPresentation.progress(progress));
                 MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
                 if (messageObject != null && (messageObject.isMusic() || messageObject.isVoice()))
                     updateProgress(messageObject);
@@ -1716,7 +1658,7 @@ public class AudioPlayerAlert extends BottomSheet
 
             @Override
             public CharSequence getContentDescription() {
-                return "";
+                return getString(R.string.sg_player_seek);
             }
         });
         seekBarView.setReportChanges(true);
@@ -1732,46 +1674,33 @@ public class AudioPlayerAlert extends BottomSheet
         progressView.setVisibility(View.INVISIBLE);
 
         timeTextView = new SimpleTextView(context);
-        timeTextView.setTextSize(11);
+        timeTextView.setTextSize((int) Math.ceil(12 * context.getResources().getConfiguration().fontScale));
         timeTextView.setText("0:00");
         timeTextView.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
         timeTextView.setTextColor(getThemedColor(Theme.key_player_time));
 
         durationTextView = new TextView(context);
-        durationTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
+        durationTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         durationTextView.setTypeface(AndroidUtilities.getTypeface("fonts/rmono.ttf") != null ? AndroidUtilities.getTypeface("fonts/rmono.ttf") : android.graphics.Typeface.MONOSPACE);
         durationTextView.setTextColor(getThemedColor(Theme.key_player_time));
         durationTextView.setGravity(Gravity.RIGHT);
         int accentColor = Theme.getColor(Theme.key_featuredStickers_addButton);
         int bgColor = Theme.getColor(Theme.key_dialogBackground);
 
-        // SeekFrame with 60-bar RadioWaveProgressView
         FrameLayout seekFrame = new FrameLayout(context);
-        waveProgressView = new soundgram.ui.RadioWaveProgressView(context);
-        waveProgressView.setOnSeekListener((progress, isFinal) -> {
-            if (isFinal) {
-                MediaController.getInstance().seekToProgress(MediaController.getInstance().getPlayingMessageObject(), progress);
-            }
-            MessageObject mo = MediaController.getInstance().getPlayingMessageObject();
-            if (mo != null) {
-                updateProgress(mo, false);
-            }
-        });
-        seekFrame.addView(waveProgressView,
-                LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 32, Gravity.TOP | Gravity.LEFT, 0, 0, 0, 0));
-        seekBarView.setVisibility(View.GONE);
+        seekFrame.addView(seekBarView,
+                LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 40, Gravity.TOP));
+        seekFrame.addView(progressView,
+                LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 3, Gravity.TOP, 0, 18, 0, 0));
 
         timeTextView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         durationTextView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        seekFrame.addView(timeTextView,
-                LayoutHelper.createFrame(100, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.LEFT, 0, 0, 0, 0));
-        seekFrame.addView(durationTextView,
-                LayoutHelper.createFrame(100, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 0, 0));
-
-        // seekFrame — волна и время прямо над кнопками воспроизведения
-        playerUiContainer.addView(seekFrame, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 52,
-                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL,
-                18, 0, 18, seekBottomMargin));
+        LinearLayout timeRow = new LinearLayout(context);
+        timeRow.addView(timeTextView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+        timeRow.addView(durationTextView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+        seekFrame.addView(timeRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
+        int seekHeight = 44 + (int) Math.ceil(20 * context.getResources().getConfiguration().fontScale);
+        playerUiContainer.addView(seekFrame, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, seekHeight, 0, 0, 0, 8));
 
         buttons = new View[7];
         final int iconColor = Theme.getColor(Theme.key_player_actionBarTitle);
@@ -1791,17 +1720,19 @@ public class AudioPlayerAlert extends BottomSheet
         hiddenContainer.addView(forwardButton);
         hiddenContainer.addView(backwardButton);
 
-        FrameLayout mediaButtonsContainer = new FrameLayout(context);
+        LinearLayout mediaButtonsContainer = new LinearLayout(context);
+        mediaButtonsContainer.setGravity(Gravity.CENTER);
+        mediaButtonsContainer.setOrientation(LinearLayout.HORIZONTAL);
 
         buttons[3] = playButton = new ImageView(context) {
             @Override
             public boolean onTouchEvent(MotionEvent event) {
                 if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                    animate().scaleX(0.94f).scaleY(0.94f).setDuration(150)
+                    if (soundgram.ui.MusicPlayerMotion.allowed(this)) animate().scaleX(0.94f).scaleY(0.94f).setDuration(150)
                             .setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT).start();
                 } else if (event.getAction() == MotionEvent.ACTION_UP
                         || event.getAction() == MotionEvent.ACTION_CANCEL) {
-                    animate().scaleX(1f).scaleY(1f).setDuration(250)
+                    if (soundgram.ui.MusicPlayerMotion.allowed(this)) animate().scaleX(1f).scaleY(1f).setDuration(250)
                             .setInterpolator(new android.view.animation.OvershootInterpolator(2f)).start();
                 }
                 return super.onTouchEvent(event);
@@ -1815,14 +1746,17 @@ public class AudioPlayerAlert extends BottomSheet
         playButton.setOnClickListener(v -> {
             if (MediaController.getInstance().isDownloadingCurrentMessage())
                 return;
-            boolean willPlay = MediaController.getInstance().isMessagePaused();
+            MessageObject track = MediaController.getInstance().getPlayingMessageObject();
+            if (track == null) return;
+            boolean willPlay = soundgram.ui.MusicPlayerPresentation.shouldPlay(MediaController.getInstance().isMessagePaused(),
+                    MediaController.getInstance().getProgressMs(track), MediaController.getInstance().isResolvingMusic(track) || MediaController.getInstance().isBuffering());
             soundgram.music.SoundGramTTS.speak(v, LocaleController.getString(willPlay ? R.string.AccActionPlay : R.string.AccActionPause));
             if (willPlay)
                 MediaController.getInstance().playMessage(MediaController.getInstance().getPlayingMessageObject());
             else
                 MediaController.getInstance().pauseMessage(MediaController.getInstance().getPlayingMessageObject());
         });
-        mediaButtonsContainer.addView(playButton, LayoutHelper.createFrame(76, 76, Gravity.CENTER, 0, 0, 0, 0));
+
 
         buttons[2] = prevButton = new RLottieImageView(context) {
             float startX;
@@ -1959,7 +1893,7 @@ public class AudioPlayerAlert extends BottomSheet
         prevButton.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 1, dp(16)));
         prevButton.setContentDescription(LocaleController.getString(R.string.AccDescrPrevious));
         prevButton.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        mediaButtonsContainer.addView(prevButton, LayoutHelper.createFrame(44, 44, Gravity.CENTER, -78, 0, 0, 0));
+
 
         buttons[1] = queueButton = new RLottieImageView(context);
         queueButton.setScaleType(ImageView.ScaleType.CENTER);
@@ -2066,7 +2000,7 @@ public class AudioPlayerAlert extends BottomSheet
         nextButton.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 1, dp(16)));
         nextButton.setContentDescription(LocaleController.getString(R.string.AccDescrNext));
         nextButton.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        mediaButtonsContainer.addView(nextButton, LayoutHelper.createFrame(44, 44, Gravity.CENTER, 78, 0, 0, 0));
+
 
         // Repeat button — крайняя левая кнопка в ряду управления (по макету)
         buttons[0] = repeatButton = new ActionBarMenuItem(context, null, 0, 0, false, resourcesProvider);
@@ -2148,18 +2082,20 @@ public class AudioPlayerAlert extends BottomSheet
                 new SoundGramEQAlert(parentActivity).show();
         });
 
-        // Добавляем все 5 кнопок в единый ряд mediaButtonsContainer:
-        // [повтор: -140] [назад: -78] [Play 76x76: 0] [вперёд: +78] [звук: +140]
-        mediaButtonsContainer.addView(repeatButton, LayoutHelper.createFrame(44, 44, Gravity.CENTER, -140, 0, 0, 0));
-        mediaButtonsContainer.addView(eqBtn, LayoutHelper.createFrame(44, 44, Gravity.CENTER, 140, 0, 0, 0));
+        mediaButtonsContainer.addView(prevButton, LayoutHelper.createLinear(0, 64, 1f));
+        mediaButtonsContainer.addView(playButton, LayoutHelper.createLinear(76, 76));
+        mediaButtonsContainer.addView(nextButton, LayoutHelper.createLinear(0, 64, 1f));
+        LinearLayout utilityControls = new LinearLayout(context);
+        utilityControls.setGravity(Gravity.CENTER);
+        utilityControls.addView(repeatButton, LayoutHelper.createLinear(0, 56, 1f));
+        utilityControls.addView(queueButton, LayoutHelper.createLinear(0, 56, 1f));
+        utilityControls.addView(eqBtn, LayoutHelper.createLinear(0, 56, 1f));
+        queueButton.setContentDescription(getString(R.string.sg_player_queue));
+        repeatButton.setContentDescription(getString(R.string.sg_player_order));
 
         // ── "дальше" bar — фон #1B1B1B, радиус 14 ──
         FrameLayout nextTrackBar = new FrameLayout(context);
-        GradientDrawable nextTrackBg = new GradientDrawable();
-        nextTrackBg.setColor(getThemedColor(Theme.key_windowBackgroundGray));
-        nextTrackBg.setCornerRadius(AndroidUtilities.dp(14));
-        nextTrackBg.setStroke(AndroidUtilities.dp(1), getThemedColor(Theme.key_divider));
-        nextTrackBar.setBackground(nextTrackBg);
+        soundgram.ui.SoundGramDesignTokens.background(nextTrackBar, soundgram.ui.SoundGramDesignTokens::makeHomeCardDrawable);
         nextTrackBar.setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16), 0);
 
         LinearLayout nextTrackContent = new LinearLayout(context);
@@ -2170,18 +2106,18 @@ public class AudioPlayerAlert extends BottomSheet
         if (monoNextBar == null) monoNextBar = android.graphics.Typeface.MONOSPACE;
 
         TextView nextLabelView = new TextView(context);
-        nextLabelView.setText("дальше");
-        nextLabelView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
+        nextLabelView.setText(getString(R.string.sg_player_next));
+        nextLabelView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         nextLabelView.setTypeface(monoNextBar);
-        nextLabelView.setTextColor(getThemedColor(Theme.key_player_actionBarSubtitle));
+        soundgram.ui.SoundGramDesignTokens.text(nextLabelView, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
         nextTrackContent.addView(nextLabelView,
                 LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
 
         nextTrackTitleView = new TextView(context);
         nextTrackTitleView.setText("—");
-        nextTrackTitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        nextTrackTitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         nextTrackTitleView.setTypeface(AndroidUtilities.bold());
-        nextTrackTitleView.setTextColor(getThemedColor(Theme.key_player_actionBarTitle));
+        soundgram.ui.SoundGramDesignTokens.text(nextTrackTitleView, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT);
         nextTrackTitleView.setSingleLine(true);
         nextTrackTitleView.setEllipsize(TextUtils.TruncateAt.END);
         nextTrackContent.addView(nextTrackTitleView,
@@ -2189,47 +2125,20 @@ public class AudioPlayerAlert extends BottomSheet
 
         nextTrackDurationView = new TextView(context);
         nextTrackDurationView.setText("");
-        nextTrackDurationView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
+        nextTrackDurationView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         nextTrackDurationView.setTypeface(monoNextBar);
-        nextTrackDurationView.setTextColor(getThemedColor(Theme.key_player_actionBarSubtitle));
+        soundgram.ui.SoundGramDesignTokens.text(nextTrackDurationView, () -> soundgram.ui.SoundGramDesignTokens.COLOR_TEXT_MUTED);
         nextTrackContent.addView(nextTrackDurationView,
                 LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
         nextTrackBar.addView(nextTrackContent,
                 LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 42, Gravity.CENTER_VERTICAL));
 
-        // Тап переключает на следующий трек, свайп вверх открывает очередь
-        nextTrackBar.setOnClickListener(v -> MediaController.getInstance().playNextMessage());
-        nextTrackBar.setOnTouchListener(new View.OnTouchListener() {
-            private float startY;
-            @Override
-            public boolean onTouch(View v, MotionEvent event) {
-                if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                    startY = event.getY();
-                } else if (event.getAction() == MotionEvent.ACTION_UP) {
-                    if (startY - event.getY() > AndroidUtilities.dp(20)) {
-                        showQueueSheet();
-                        return true;
-                    }
-                }
-                return false;
-            }
-        });
-
-        // mediaButtonsContainer прямо над nextTrackBar
-        playerUiContainer.addView(mediaButtonsContainer,
-                LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 80,
-                        Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL,
-                        18, 0, 18, mediaButtonsBottomMargin));
-
-        // "дальше" bar в самом низу
-        playerUiContainer.addView(nextTrackBar,
-                LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 42,
-                        Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL,
-                        18, 0, 18, nextTrackBarMargin));
-
-        // Инициализируем остальные поля для безопасности
-        queueButton = new RLottieImageView(context);
+        nextTrackBar.setOnClickListener(v -> showQueueSheet());
+        nextTrackBar.setContentDescription(getString(R.string.sg_player_queue));
+        playerUiContainer.addView(mediaButtonsContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 80));
+        playerUiContainer.addView(utilityControls, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 56, 0, 8, 0, 8));
+        playerUiContainer.addView(nextTrackBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 56));
         lyricsBtnBottom = new ImageView(context);
 
         emptyView = new LinearLayout(context);
@@ -2260,7 +2169,7 @@ public class AudioPlayerAlert extends BottomSheet
         emptySubtitleTextView = new TextView(context);
         emptySubtitleTextView.setTextColor(getThemedColor(Theme.key_dialogEmptyText));
         emptySubtitleTextView.setGravity(Gravity.CENTER);
-        emptySubtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        emptySubtitleTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         emptySubtitleTextView.setPadding(dp(40), 0, dp(40), 0);
         emptyView.addView(emptySubtitleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT,
                 LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 0, 6, 0, 0));
@@ -2734,7 +2643,7 @@ public class AudioPlayerAlert extends BottomSheet
         final int iconColor = soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_player_button);
 
         if (seekBarView != null) {
-            seekBarView.setWavy(true);
+            seekBarView.setWavy(false);
             seekBarView.setColors(progressBg, progressColor);
         }
         if (waveProgressView != null) {
@@ -2750,6 +2659,7 @@ public class AudioPlayerAlert extends BottomSheet
             titleTextView.setTextColor(titleColor);
         }
         if (audioQualityTextView != null) audioQualityTextView.setTextColor(timeColor);
+        if (playerStateTextView != null) playerStateTextView.setTextColor(timeColor);
         if (authorTextView != null) {
             authorTextView.setTextColor(timeColor);
         }
@@ -2758,10 +2668,7 @@ public class AudioPlayerAlert extends BottomSheet
             GradientDrawable borderBg = new GradientDrawable();
             borderBg.setColor(Color.TRANSPARENT);
             borderBg.setCornerRadii(new float[]{
-                    AndroidUtilities.dp(4), AndroidUtilities.dp(4),
-                    AndroidUtilities.dp(4), AndroidUtilities.dp(4),
-                    AndroidUtilities.dp(4), AndroidUtilities.dp(4),
-                    AndroidUtilities.dp(56), AndroidUtilities.dp(56)
+                    AndroidUtilities.dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD), AndroidUtilities.dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD), AndroidUtilities.dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD), AndroidUtilities.dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD), AndroidUtilities.dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD), AndroidUtilities.dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD), AndroidUtilities.dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD), AndroidUtilities.dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD)
             });
             borderBg.setStroke(AndroidUtilities.dp(1), dividerColor);
             borderView.setBackground(borderBg);
@@ -2789,6 +2696,10 @@ public class AudioPlayerAlert extends BottomSheet
             repeatBg.setCornerRadius(AndroidUtilities.dp(14));
             repeatBg.setStroke(AndroidUtilities.dp(1), dividerColor);
             repeatButton.setBackground(repeatBg);
+        }
+        if (queueButton != null) {
+            queueButton.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
+            queueButton.setBackground(Theme.createSelectorDrawable(soundgram.ui.MusicAppearance.palette().selection, 1));
         }
         if (eqBtn != null) {
             eqBtn.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN);
@@ -2831,19 +2742,57 @@ public class AudioPlayerAlert extends BottomSheet
         if (sourceChipTextView != null) {
             sourceChipTextView.setVisibility(View.GONE);
         }
+        if (repeatButton != null) updateRepeatButton();
         updatePlayerBackground();
     }
 
     public void updatePlayerBackground() {
         if (playerLayout == null) return;
-        android.graphics.drawable.GradientDrawable base = new android.graphics.drawable.GradientDrawable();
-        base.setCornerRadii(new float[] {
-                AndroidUtilities.dp(28), AndroidUtilities.dp(28),
-                AndroidUtilities.dp(28), AndroidUtilities.dp(28),
-                0, 0, 0, 0
+        soundgram.ui.MusicPalette palette = soundgram.ui.MusicAppearance.palette();
+        int tint = soundgram.ui.MusicPlayerPresentation.artworkBackground(palette, artworkTint == 0 ? palette.accent : artworkTint);
+        if (auroraBackground == null) {
+            auroraBackground = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{tint, palette.background});
+            auroraBackground.setCornerRadius(dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD));
+            playerLayout.setBackground(auroraBackground);
+            displayedPlayerTint = playerTargetTint = tint;
+            playerBaseColor = palette.background;
+            return;
+        }
+        boolean themeChanged = playerBaseColor != palette.background;
+        playerBaseColor = palette.background;
+        if (!themeChanged && playerTargetTint == tint && playerColorTransition != null && playerColorTransition.isRunning()) return;
+        if (playerColorTransition != null) playerColorTransition.cancel();
+        playerTargetTint = tint;
+        if (themeChanged || displayedPlayerTint == tint || !soundgram.ui.MusicPlayerMotion.allowed(playerLayout)) {
+            displayedPlayerTint = tint;
+            auroraBackground.setColors(new int[]{tint, palette.background});
+            return;
+        }
+        int start = displayedPlayerTint;
+        playerColorTransition = ValueAnimator.ofFloat(0, 1);
+        playerColorTransition.setDuration(soundgram.ui.SoundGramDesignTokens.DURATION_NAVIGATION);
+        playerColorTransition.addUpdateListener(animation -> {
+            displayedPlayerTint = soundgram.ui.MusicPalette.blend(start, tint, (float) animation.getAnimatedValue());
+            auroraBackground.setColors(new int[]{displayedPlayerTint, palette.background});
         });
-        base.setColor(soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_dialogBackground));
-        playerLayout.setBackground(base);
+        playerColorTransition.start();
+    }
+
+    private void stopPlayerTransitions() {
+        if (playerColorTransition != null) playerColorTransition.cancel();
+        if (auroraBackground != null) {
+            displayedPlayerTint = playerTargetTint;
+            auroraBackground.setColors(new int[]{playerTargetTint, soundgram.ui.MusicAppearance.palette().background});
+        }
+        if (coverContainer != null) coverContainer.stopTransition();
+        if (seekBarBufferSpring != null) seekBarBufferSpring.cancel();
+        if (prevButton != null) prevButton.stopAnimation();
+        if (nextButton != null) nextButton.stopAnimation();
+        if (playButton != null) { playButton.animate().cancel(); playButton.setScaleX(1); playButton.setScaleY(1); }
+        if (blurredView != null) blurredView.animate().cancel();
+        if (bigAlbumConver != null) bigAlbumConver.animate().cancel();
+        if (lyricsAnimator != null) lyricsAnimator.cancel();
+        if (rightPaddingAnimator != null) rightPaddingAnimator.cancel();
     }
 
     private boolean blockAudiusFileAction(MessageObject message) {
@@ -3578,7 +3527,7 @@ public class AudioPlayerAlert extends BottomSheet
         TextView deleteText = new TextView(getContext());
         deleteText.setText(getString(R.string.dll));
         deleteText.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
-        deleteText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        deleteText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         deleteRow.addView(deleteIcon, LayoutHelper.createLinear(22, 22));
         deleteRow.addView(deleteText, LayoutHelper.createLinear(
                 LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT,
@@ -4020,7 +3969,7 @@ public class AudioPlayerAlert extends BottomSheet
             textLayout.setFocusable(false);
 
             titleTextView = new TextView(context);
-            titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             titleTextView.setTypeface(AndroidUtilities.bold());
             titleTextView.setSingleLine(true);
             titleTextView.setEllipsize(TextUtils.TruncateAt.END);
@@ -4107,6 +4056,7 @@ public class AudioPlayerAlert extends BottomSheet
     }
 
     private void showAlbumCover(boolean show, boolean animated) {
+        animated = animated && soundgram.ui.MusicPlayerMotion.allowed(playerLayout);
         if (show) {
             if (blurredView.getVisibility() == View.VISIBLE || blurredAnimationInProgress) {
                 return;
@@ -4130,6 +4080,13 @@ public class AudioPlayerAlert extends BottomSheet
                 blurredView.setBackground(new BitmapDrawable(bitmap));
             }
             blurredView.setVisibility(View.VISIBLE);
+            if (!animated) {
+                blurredView.setAlpha(1);
+                bigAlbumConver.setScaleX(1);
+                bigAlbumConver.setScaleY(1);
+                blurredAnimationInProgress = false;
+                return;
+            }
             blurredView.animate().alpha(1.0f).setDuration(180).setListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationEnd(Animator animation) {
@@ -4319,7 +4276,8 @@ public class AudioPlayerAlert extends BottomSheet
                 }
                 if (bufferedProgress != -1) {
                     seekBarBufferSpring.getSpring().setFinalPosition(bufferedProgress * 1000);
-                    seekBarBufferSpring.start();
+                    if (soundgram.ui.MusicPlayerMotion.allowed(seekBarView)) seekBarBufferSpring.start();
+                    else { seekBarBufferSpring.cancel(); seekBarView.setBufferedProgress(bufferedProgress); }
                 }
             }
         } else if (id == NotificationCenter.musicIdsLoaded) {
@@ -4336,6 +4294,12 @@ public class AudioPlayerAlert extends BottomSheet
         if (listView == null || playerLayout == null)
             return;
 
+        if (listView.getVisibility() != View.VISIBLE) {
+            scrollOffsetY = 0;
+            playerLayout.setTranslationY(0);
+            AndroidUtilities.setLightStatusBar(this, wasLight = !Theme.isCurrentThemeDark());
+            return;
+        }
         if (listView.getChildCount() <= 0) {
             listView.setTopGlowOffset(scrollOffsetY = listView.getPaddingTop());
             containerView.invalidate();
@@ -4408,6 +4372,7 @@ public class AudioPlayerAlert extends BottomSheet
     @Override
     public void dismiss() {
         instance = null;
+        stopPlayerTransitions();
         super.dismiss();
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingDidReset);
         NotificationCenter.getInstance(currentAccount).removeObserver(this,
@@ -4439,17 +4404,18 @@ public class AudioPlayerAlert extends BottomSheet
 
     @Override
     public void onFailedDownload(String fileName, boolean canceled) {
-
+        updateTitle(false);
     }
 
     @Override
     public void onSuccessDownload(String fileName) {
-
+        updateTitle(false);
     }
 
     @Override
     public void onProgressDownload(String fileName, long downloadedSize, long totalSize) {
-        progressView.setProgress(Math.min(1f, downloadedSize / (float) totalSize), true);
+        progressView.setProgress(totalSize > 0 ? soundgram.ui.MusicPlayerPresentation.progress(downloadedSize / (float) totalSize) : 0,
+                soundgram.ui.MusicPlayerMotion.allowed(progressView));
     }
 
     @Override
@@ -4505,15 +4471,15 @@ public class AudioPlayerAlert extends BottomSheet
             }
             if (mode == 0 && !SharedConfig.shuffleMusic && !SharedConfig.playOrderReversed) {
                 repeatButton.setTag(Theme.key_player_button);
-                repeatButton.setIconColor(getThemedColor(Theme.key_player_button));
-                Theme.setSelectorDrawableColor(repeatButton.getBackground(), getThemedColor(Theme.key_listSelector),
+                repeatButton.setIconColor(soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_player_button));
+                Theme.setSelectorDrawableColor(repeatButton.getBackground(), soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_listSelector),
                         true);
                 repeatButton.setContentDescription(LocaleController.getString(R.string.AccDescrRepeatOff));
             } else {
                 repeatButton.setTag(Theme.key_player_buttonActive);
-                repeatButton.setIconColor(getThemedColor(Theme.key_player_buttonActive));
+                repeatButton.setIconColor(soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_player_buttonActive));
                 Theme.setSelectorDrawableColor(repeatButton.getBackground(),
-                        getThemedColor(Theme.key_player_buttonActive) & 0x19ffffff, true);
+                        soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_player_buttonActive) & 0x19ffffff, true);
                 if (mode == 0) {
                     if (SharedConfig.shuffleMusic) {
                         repeatButton.setContentDescription(LocaleController.getString(R.string.ShuffleList));
@@ -4527,16 +4493,16 @@ public class AudioPlayerAlert extends BottomSheet
         } else if (mode == 2) {
             repeatButton.setIcon(R.drawable.player_new_repeatone);
             repeatButton.setTag(Theme.key_player_buttonActive);
-            repeatButton.setIconColor(getThemedColor(Theme.key_player_buttonActive));
+            repeatButton.setIconColor(soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_player_buttonActive));
             Theme.setSelectorDrawableColor(repeatButton.getBackground(),
-                    getThemedColor(Theme.key_player_buttonActive) & 0x19ffffff, true);
+                    soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_player_buttonActive) & 0x19ffffff, true);
             repeatButton.setContentDescription(LocaleController.getString(R.string.AccDescrRepeatOne));
         } else if (mode == PLAY_ONCE) {
             repeatButton.setIcon(R.drawable.photo_timer);
             repeatButton.setTag(Theme.key_player_buttonActive);
-            repeatButton.setIconColor(getThemedColor(Theme.key_player_buttonActive));
+            repeatButton.setIconColor(soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_player_buttonActive));
             Theme.setSelectorDrawableColor(repeatButton.getBackground(),
-                    getThemedColor(Theme.key_player_buttonActive) & 0x19ffffff, true);
+                    soundgram.ui.SoundGramDesignTokens.themeColor(Theme.key_player_buttonActive) & 0x19ffffff, true);
             repeatButton.setContentDescription(LocaleController.getString(R.string.PlayOnce));
         }
     }
@@ -4546,7 +4512,7 @@ public class AudioPlayerAlert extends BottomSheet
     }
 
     private void updateProgress(MessageObject messageObject, boolean animated) {
-        if (seekBarView != null) {
+        if (seekBarView != null && messageObject != null) {
             int newTime;
             if (seekBarView.isDragging()) {
                 newTime = (int) (messageObject.getDuration() * seekBarView.getProgress());
@@ -4576,7 +4542,8 @@ public class AudioPlayerAlert extends BottomSheet
                 }
                 if (bufferedProgress != -1) {
                     seekBarBufferSpring.getSpring().setFinalPosition(bufferedProgress * 1000);
-                    seekBarBufferSpring.start();
+                    if (soundgram.ui.MusicPlayerMotion.allowed(seekBarView)) seekBarBufferSpring.start();
+                    else { seekBarBufferSpring.cancel(); seekBarView.setBufferedProgress(bufferedProgress); }
                 }
                 if (updateRewinding) {
                     newTime = (int) (messageObject.getDuration() * seekBarView.getProgress());
@@ -4588,11 +4555,14 @@ public class AudioPlayerAlert extends BottomSheet
             if (waveProgressView != null) {
                 waveProgressView.setProgress(messageObject.audioProgress);
             }
+            newTime = Math.max(0, Math.min(newTime, (int) Math.max(0, messageObject.getDuration())));
             if (lastTime != newTime) {
                 lastTime = newTime;
                 timeTextView.setText(AndroidUtilities.formatShortDuration(newTime));
-                int remaining = (int) Math.max(0, messageObject.getDuration() - newTime);
+                timeTextView.setContentDescription(formatString(R.string.sg_player_elapsed, AndroidUtilities.formatShortDuration(newTime)));
+                int remaining = soundgram.ui.MusicPlayerPresentation.remaining((long) messageObject.getDuration(), newTime);
                 durationTextView.setText("−" + AndroidUtilities.formatShortDuration(remaining));
+                durationTextView.setContentDescription(formatString(R.string.sg_player_remaining, AndroidUtilities.formatShortDuration(remaining)));
             }
             seekBarView.updateTimestamps(messageObject, null);
         }
@@ -4697,18 +4667,31 @@ public class AudioPlayerAlert extends BottomSheet
             progressView.setProgress(progress != null ? progress : 0, false);
             progressView.setVisibility(View.VISIBLE);
             seekBarView.setVisibility(View.INVISIBLE);
-            playButton.setEnabled(false);
+            playButton.setEnabled(!MediaController.getInstance().isDownloadingCurrentMessage());
         } else {
             DownloadController.getInstance(currentAccount).removeLoadingFileObserver(this);
             progressView.setVisibility(View.INVISIBLE);
             seekBarView.setVisibility(View.VISIBLE);
+            seekBarView.setEnabled(messageObject.getDuration() > 0 && !MediaController.getInstance().isResolvingMusic(messageObject));
             playButton.setEnabled(true);
         }
     }
 
     private void updateAudioQuality() {
         if (audioQualityTextView == null) return;
-        String quality = MediaController.getInstance().getMusicPlaybackQuality();
+        MediaController media = MediaController.getInstance();
+        String quality = media.getMusicPlaybackQuality();
+        String source = media.getMusicPlaybackSource();
+        if (!TextUtils.isEmpty(source)) quality = TextUtils.isEmpty(quality) ? source : source + " · " + quality;
+        if (playerStateTextView != null) {
+            MessageObject track = media.getPlayingMessageObject();
+            int state = track == null ? R.string.sg_player_unavailable : media.isResolvingMusic(track) ? R.string.sg_music_resolving
+                    : media.isDownloadingCurrentMessage() || media.isBuffering() ? R.string.sg_player_buffering
+                    : media.getProgressMs(track) < 0 ? R.string.sg_player_retry
+                    : media.isMessagePaused() ? R.string.sg_player_paused : R.string.sg_player_playing;
+            String label = getString(state);
+            if (!TextUtils.equals(playerStateTextView.getText(), label)) playerStateTextView.setText(label);
+        }
         if (!TextUtils.equals(audioQualityTextView.getText(), quality)) audioQualityTextView.setText(quality);
         audioQualityTextView.setVisibility(TextUtils.isEmpty(quality) ? View.GONE : View.VISIBLE);
     }
@@ -4768,18 +4751,19 @@ public class AudioPlayerAlert extends BottomSheet
                 topOptionsButton.setSubItemShown(203, isInLib);
                 topOptionsButton.setSubItemShown(5, !isInLib); // <-- Показываем 'В библиотеку' если трека там нет
             }
-            if (MediaController.getInstance().isMessagePaused()) {
-                playPauseDrawable.setPause(false);
+            if (soundgram.ui.MusicPlayerPresentation.shouldPlay(MediaController.getInstance().isMessagePaused(),
+                    MediaController.getInstance().getProgressMs(messageObject), MediaController.getInstance().isResolvingMusic(messageObject) || MediaController.getInstance().isBuffering())) {
+                playPauseDrawable.setPause(false, soundgram.ui.MusicPlayerMotion.allowed(playButton));
                 playButton.setContentDescription(LocaleController.getString(R.string.AccActionPlay));
             } else {
-                playPauseDrawable.setPause(true);
+                playPauseDrawable.setPause(true, soundgram.ui.MusicPlayerMotion.allowed(playButton));
                 playButton.setContentDescription(LocaleController.getString(R.string.AccActionPause));
             }
             String title = messageObject.getMusicTitle();
             String author = messageObject.getMusicAuthor();
-            titleTextView.setText(title);
+            titleTextView.setText(title, false);
             titleTextView.setContentDescription(title);
-            authorTextView.setText(author);
+            authorTextView.setText(author, false);
             authorTextView.setContentDescription(author);
             // ФИКС ТЕКСТА: Запрашиваем новый текст только если трек сменился
             // или лирика ещё не загружена (isFetchingLyrics или список пуст/placeholder)
@@ -4805,14 +4789,13 @@ public class AudioPlayerAlert extends BottomSheet
             // Обновляем иконку кнопки-закладки (библиотека)
             if (favButton != null) {
                 boolean nowInLib = findInLibrary(messageObject) != null;
+                favButton.setContentDescription(getString(nowInLib ? R.string.sg_player_remove_library : R.string.sg_menu_to_library));
                 favButton.setImageResource(nowInLib ? R.drawable.msg_delete : R.drawable.msg_download);
             }
 
             int duration = lastDuration = (int) messageObject.getDuration();
-
-            if (durationTextView != null) {
-                durationTextView.setText(duration != 0 ? AndroidUtilities.formatShortDuration(duration) : "-:--");
-            }
+            if (durationTextView != null) durationTextView.setText(duration > 0 ? "−" + AndroidUtilities.formatShortDuration(
+                    soundgram.ui.MusicPlayerPresentation.remaining(duration, messageObject.audioProgressSec)) : "—");
 
             if (duration > 60 * 10) {
                 playbackSpeedButton.setVisibility(View.VISIBLE);
@@ -4835,7 +4818,7 @@ public class AudioPlayerAlert extends BottomSheet
                         nextTrackDurationView.setText(dur > 0 ? AndroidUtilities.formatShortDuration(dur) : "");
                     }
                 } else {
-                    nextTrackTitleView.setText("Конец очереди");
+                    nextTrackTitleView.setText(getString(R.string.sg_player_queue_end));
                     if (nextTrackDurationView != null) {
                         nextTrackDurationView.setText("");
                     }
@@ -4850,43 +4833,15 @@ public class AudioPlayerAlert extends BottomSheet
 
     private void updateCover(MessageObject messageObject, boolean animated) {
         final BackupImageView imageView = animated ? coverContainer.getNextImageView() : coverContainer.getImageView();
-        final AudioInfo audioInfo = MediaController.getInstance().getAudioInfo();
-        if (animated) {
-            coverContainer.switchImageViews();
-        }
-        if (audioInfo != null && audioInfo.getCover() != null) {
-            imageView.setImageBitmap(audioInfo.getCover());
-            currentFile = null;
-            currentAudioFinishedLoading = true;
-        } else {
-            // SG_STREAM треки хранят URL обложки в parts[6] — проверяем первым делом
-            if (messageObject.messageOwner != null
-                    && messageObject.messageOwner.message != null
-                    && messageObject.messageOwner.message.startsWith("SG_STREAM|||")) {
-                String[] sgParts = messageObject.messageOwner.message.split("\\|\\|\\|");
-                if (sgParts.length >= 7 && !TextUtils.isEmpty(sgParts[6])) {
-                    imageView.setImage(ImageLocation.getForPath(sgParts[6]), null, Theme.createRoundRectDrawable(0, Theme.getColor(Theme.key_graySection)), messageObject);
-                    currentFile = null;
-                    currentAudioFinishedLoading = true;
-                    imageView.invalidate();
-                    return;
-                }
-            }
-            TLRPC.Document document = messageObject.getDocument();
-            currentFile = FileLoader.getAttachFileName(document);
-            currentAudioFinishedLoading = false;
-            String artworkUrl = messageObject.getArtworkUrl(false);
-            final ImageLocation thumbImageLocation = getArtworkThumbImageLocation(messageObject);
-            if (!TextUtils.isEmpty(artworkUrl)) {
-                imageView.setImage(ImageLocation.getForPath(artworkUrl), null, thumbImageLocation, null, null, 0, 1,
-                        messageObject);
-            } else if (thumbImageLocation != null) {
-                imageView.setImage(null, null, thumbImageLocation, null, null, 0, 1, messageObject);
-            } else {
-                imageView.setImageDrawable(null);
-            }
-            imageView.invalidate();
-        }
+        if (animated) coverContainer.switchImageViews();
+        final AudioInfo info = MediaController.getInstance().getAudioInfo();
+        boolean stream = messageObject.messageOwner != null && messageObject.messageOwner.message != null
+                && messageObject.messageOwner.message.startsWith("SG_STREAM|||");
+        currentAudioFinishedLoading = info != null && info.getCover() != null || stream;
+        TLRPC.Document document = messageObject.getDocument();
+        currentFile = currentAudioFinishedLoading || document == null ? null : FileLoader.getAttachFileName(document);
+        setAudioCover(imageView, messageObject, "600_600", soundgram.ui.SoundGramDesignTokens.RADIUS_CARD, true);
+        imageView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
     private ImageLocation getArtworkThumbImageLocation(MessageObject messageObject) {
@@ -5975,7 +5930,7 @@ public class AudioPlayerAlert extends BottomSheet
                         onImageUpdated(imageReceiver);
                     }
                 });
-                imageViews[i].setRoundRadius(dp(4), dp(4), dp(56), dp(4)); // асимметричные грани обложки (4 4 4 56 -> BL=56)
+                imageViews[i].setRoundRadius(dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD));
                 if (i == 1) {
                     imageViews[i].setVisibility(GONE);
                 }
@@ -5983,70 +5938,42 @@ public class AudioPlayerAlert extends BottomSheet
             }
         }
 
+        public final void stopTransition() {
+            if (animatorSet != null) { animatorSet.cancel(); animatorSet = null; }
+            for (int i = 0; i < imageViews.length; i++) {
+                imageViews[i].setAlpha(1);
+                imageViews[i].setVisibility(i == activeIndex ? VISIBLE : GONE);
+            }
+        }
+
         public final void switchImageViews() {
-            if (animatorSet != null) {
-                animatorSet.cancel();
-            }
-            animatorSet = new AnimatorSet();
+            stopTransition();
+            final BackupImageView previous = imageViews[activeIndex];
             activeIndex = activeIndex == 0 ? 1 : 0;
-
-            final BackupImageView prevImageView = imageViews[activeIndex == 0 ? 1 : 0];
-            final BackupImageView currImageView = imageViews[activeIndex];
-
-            final boolean hasBitmapImage = prevImageView.getImageReceiver().hasBitmapImage();
-
-            currImageView.setAlpha(hasBitmapImage ? 1f : 0f);
-            currImageView.setScaleX(0.8f);
-            currImageView.setScaleY(0.8f);
-            currImageView.setVisibility(VISIBLE);
-
-            if (hasBitmapImage) {
-                prevImageView.bringToFront();
-            } else {
-                prevImageView.setVisibility(GONE);
-                prevImageView.setImageDrawable(null);
+            final BackupImageView current = imageViews[activeIndex];
+            current.setVisibility(VISIBLE);
+            if (!soundgram.ui.MusicPlayerMotion.allowed(this)) {
+                previous.setVisibility(GONE);
+                previous.setImageDrawable(null);
+                return;
             }
-
-            final ValueAnimator expandAnimator = ValueAnimator.ofFloat(0.8f, 1f);
-            expandAnimator.setDuration(125);
-            expandAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT);
-            expandAnimator.addUpdateListener(a -> {
-                float animatedValue = (float) a.getAnimatedValue();
-                currImageView.setScaleX(animatedValue);
-                currImageView.setScaleY(animatedValue);
-                if (!hasBitmapImage) {
-                    currImageView.setAlpha(a.getAnimatedFraction());
+            current.setAlpha(0);
+            animatorSet = new AnimatorSet();
+            animatorSet.playTogether(ObjectAnimator.ofFloat(previous, View.ALPHA, 0), ObjectAnimator.ofFloat(current, View.ALPHA, 1));
+            animatorSet.setDuration(soundgram.ui.SoundGramDesignTokens.DURATION_NAVIGATION);
+            animatorSet.addListener(new AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(Animator animation) {
+                    previous.setVisibility(GONE);
+                    previous.setAlpha(1);
+                    previous.setImageDrawable(null);
                 }
             });
-
-            if (hasBitmapImage) {
-                final ValueAnimator collapseAnimator = ValueAnimator.ofFloat(prevImageView.getScaleX(), 0.8f);
-                collapseAnimator.setDuration(125);
-                collapseAnimator.setInterpolator(CubicBezierInterpolator.EASE_IN);
-                collapseAnimator.addUpdateListener(a -> {
-                    float animatedValue = (float) a.getAnimatedValue();
-                    prevImageView.setScaleX(animatedValue);
-                    prevImageView.setScaleY(animatedValue);
-                    final float fraction = a.getAnimatedFraction();
-                    if (fraction > 0.25f && !currImageView.getImageReceiver().hasBitmapImage()) {
-                        prevImageView.setAlpha(1f - (fraction - 0.25f) * (1f / 0.75f));
-                    }
-                });
-                collapseAnimator.addListener(new AnimatorListenerAdapter() {
-                    @Override
-                    public void onAnimationEnd(Animator animation) {
-                        prevImageView.setVisibility(GONE);
-                        prevImageView.setImageDrawable(null);
-                        prevImageView.setAlpha(1f);
-                    }
-                });
-
-                animatorSet.playSequentially(collapseAnimator, expandAnimator);
-            } else {
-                animatorSet.play(expandAnimator);
-            }
-
             animatorSet.start();
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            stopTransition();
+            super.onDetachedFromWindow();
         }
 
         public final BackupImageView getImageView() {
@@ -6070,10 +5997,10 @@ public class AudioPlayerAlert extends BottomSheet
             super.onSizeChanged(w, h, oldw, oldh);
             clipPath.reset();
             clipRect.set(0, 0, w, h);
-            float rTL = dp(4);
-            float rTR = dp(4);
-            float rBR = dp(4);
-            float rBL = dp(56);
+            float rTL = dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD);
+            float rTR = dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD);
+            float rBR = dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD);
+            float rBL = dp(soundgram.ui.SoundGramDesignTokens.RADIUS_CARD);
             radii[0] = rTL; radii[1] = rTL;
             radii[2] = rTR; radii[3] = rTR;
             radii[4] = rBR; radii[5] = rBR;
@@ -6362,7 +6289,7 @@ public class AudioPlayerAlert extends BottomSheet
         isLyricsVisible = !isLyricsVisible;
 
         if (lyricsChip != null) {
-            lyricsChip.setText(isLyricsVisible ? "■  обложка" : "≡  текст");
+            lyricsChip.setText(getString(isLyricsVisible ? R.string.sg_player_artwork : R.string.sg_player_lyrics));
             lyricsChip.bringToFront();
         }
 

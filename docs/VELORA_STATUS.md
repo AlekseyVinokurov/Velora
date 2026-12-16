@@ -1,5 +1,43 @@
 # Velora: состояние проекта
 
+## D06: Aurora player и mini-player — 2026-12-16
+
+Завершено поверх `76f42aacd`, версия `0.1.8 / 100008` сохранена.
+AudioPlayerAlert получил прокручиваемую Aurora-компоновку с крупной квадратной
+обложкой, SP metadata, доступным seek, elapsed/remaining и отдельным рядом
+queue/repeat-shuffle/EQ. Переиспользуются прежние MediaController, service, playlist,
+artwork cache, библиотечные действия и audio effects. Favorites не имитируется.
+Убраны скрытый seek за декоративной волной, повторное создание queueButton
+и позиционирование поверхности относительно скрытого списка.
+
+Mini-player получил progress, 48dp controls и безопасные previous/next swipes.
+CANCEL, vertical-first scroll, multi-touch и жесты на кнопках не переключают трек.
+Свайп больше не вызывает cleanupPlayer. Tap раскрывает прежний AudioPlayerAlert;
+непрозрачная поверхность и font-scaled scroll clearance сохранены.
+
+Artwork background использует restrained tint с contrast checks и D02 tokens.
+Конечные crossfade/color transitions останавливаются при скрытии, потере фокуса,
+detach/dismiss и screen-off; reduced motion/TalkBack дают static fallback.
+Quality label использует фактический Format/stream из M05.2; неизвестные данные
+скрыты, lossless не обещается. YouTube source показывается только при подтверждении
+current URI и resolved stream. Playback/seek/retry остаются в M04.
+M05.1 routing/TLS, caching, diagnostics, D04/D05 и M05.5 не заменялись.
+Новые lyrics/visualization, D07 и D08 не начинались.
+
+Host checks: player — 968; Wave — 62 + 22 + 14 + 32; persistence — 78 в пяти JVM;
+D05 UI — 20; Home — 295; appearance — 625 + 4 restore;
+history — 39 + 6 restore + 2 fresh; ranking — 106 + 3 restore.
+M02/M04/cache/quality/diagnostics, routing — 146 (12 combinations), SEC01,
+D01 resources/branding, syntax и localization — PASS.
+Детали и ограничения: [MUSIC_SOURCES.ru.md](MUSIC_SOURCES.ru.md#d06-aurora-full-screen-player-и-mini-player--2026-12-16).
+
+Физическая приёмка Pixel 8 остаётся: визуальное оформление/переходы, реальные
+playback/buffering/retry и quality, seek/swipe/scroll, queue/shuffle/repeat/EQ,
+M05.5 boundary transitions, background/lock screen, TalkBack, большие шрифты,
+landscape/insets/mini-player clearance и palettes light/dark.
+Host API doubles не заменяют Android compile/runtime. Android builds,
+push, merge, CI и публикации не выполнялись. Пользовательские docs/design исключены.
+
 ## D05: Aurora My Wave — 2026-12-16
 
 Завершено поверх `7dfcce6d0`. Версия `0.1.8 / 100008` сохранена. D06 не начинался.

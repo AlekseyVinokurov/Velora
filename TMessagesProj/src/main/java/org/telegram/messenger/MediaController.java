@@ -1745,6 +1745,13 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         }
     }
 
+    /** Report only a provider identified by the active data source, never inferred from a title or extension. */
+    public String getMusicPlaybackSource() {
+        return playingMessageObject != null && playingMessageObject.isMusic() && audioPlayer != null
+                && !CastSync.isActive() && audioPlayer.getMusicStream() != null && audioPlayer.getCurrentUri() != null
+                && soundgram.music.YouTubeMusicClient.isReference(audioPlayer.getCurrentUri().toString()) ? "YouTube" : "";
+    }
+
     public String getMusicPlaybackQuality() {
         if (playingMessageObject == null || !playingMessageObject.isMusic() || audioPlayer == null || CastSync.isActive()) return "";
         androidx.media3.common.Format format = audioPlayer.getAudioFormat();

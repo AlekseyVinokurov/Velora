@@ -1318,3 +1318,97 @@ light/dark и все D02 palettes, insets/mini-player, motion disable/background
 Apply/Cancel, mode-only/genre transitions во время трека, offline/recovery,
 force-stop/restart и переключение аккаунтов. Нужна оценка кадровой плавности/нагрева
 на устройстве. D06 и последующие стадии не начинались.
+
+
+## D06: Aurora full-screen player и mini-player — 2026-12-16
+
+База — `76f42aacd`, версия остаётся `0.1.8 / 100008`.
+`AudioPlayerAlert` сохраняет существующий BottomSheet, MediaController и playback
+service. Его основной UI теперь использует вертикальный ScrollView вместо нижних
+фиксированных якорей. Квадратная обложка ограничена 360dp и доступной шириной;
+длинные metadata используют SP, две строки и ellipsis. На малом экране и крупном
+шрифте контролы доступны прокруткой. Insets учитывают system bars и cutouts.
+Основной ряд содержит previous/play/next, отдельный ряд — repeat/shuffle menu,
+очередь и прежний SoundGramEQAlert с существующими audio effects.
+Original Telegram icons, menu actions и queue/reorder implementation сохранены.
+Кнопка библиотеки показывает Add/Remove library, а не вымышленное Favorites.
+Настоящего Favorites API в музыкальной модели нет; новый favorite control не добавлен.
+
+Статически подтверждены и исправлены три пути дефектов: mini-player выполнял
+cleanupPlayer при большом свайпе, включая ACTION_CANCEL; queueButton повторно
+создавался без обработчика; доступный SeekBarView скрывался за декоративным
+RadioWaveProgressView. Также устранена связь позиции full-screen поверхности
+со скрытым списком. Up-next bar открывает очередь и больше не переключает трек
+случайным нажатием во время прокрутки. Queue button сохраняет исходный обработчик.
+
+SeekBarView видим, без декоративной волны, поддерживает прежнюю accessibility
+семантику и вызывает MediaController.seekToProgress на завершении действия.
+Позиция ограничена диапазоном 0–1; отсутствие duration и resolving не допускают seek.
+Elapsed и remaining согласованы; оставшееся время не заменяется total duration
+при обновлении title. TalkBack получает подписи elapsed/remaining и seek target.
+Playback controls используют реальное paused/resolving/buffering/downloading
+состояние. При отсутствии native player Play повторяет существующий M04 путь.
+Ошибки/завершение file download обновляют доступность контролов; загрузка сама
+по себе не заменяется успешным playback. Пользовательский pause отменяет recovery
+через прежний MediaController. Поведение engine и качество звука не менялись.
+
+Полноразмерная обложка переиспользует `ChannelMusicFragment.setAudioCover`:
+ID3/embedded bitmap, SG metadata, Telegram thumbs и прежний artwork cache.
+Дополнительный fullSize overload выбирает крупный artwork URL/thumbnail;
+существующие mini/Home вызовы сохраняют прежнюю сигнатуру и small artwork.
+Недоступная обложка получает тот же семантический placeholder.
+`MusicPlayerPresentation.artworkBackground` ограничивает artwork tint до 12%
+и проверяет contrast primary/secondary >= 4.5 и controls >= 3.
+Palette changes проходят через прежние MusicThemeBinding/SoundGramDesignTokens.
+Смена light/dark применяется сразу, без нечитаемого промежуточного фона.
+
+Существующие два ImageReceiver обеспечивают короткий crossfade обложки.
+Градиент использует короткий ValueAnimator только при новом цвете.
+`MusicPlayerMotion` проверяет attached/shown/focus, interactive screen, TalkBack
+и системный animation scale, включая API 24. Focus loss, window hide, detach
+и dismiss отменяют переходы. Buffer progress spring также не запускается скрыто.
+Metadata и mini-player больше не используют непрерывный marquee/reveal loop.
+Логика наследованного lyrics feature не расширялась; его доступ и подписи сохранены.
+Новые lyrics, audio-reactive visualization, D07 и D08 не реализованы.
+
+Mini-player сохраняет непрозрачную поверхность, artwork и tap-to-expand.
+Добавлены progress indicator и отдельный ряд трёх кнопок с targets 48dp.
+Высота и нижние scroll insets используют прежний font-scaled token.
+`MiniPlayerGesture` допускает один палец, явное горизонтальное направление
+(>1.8× vertical), touch slop и достаточную дистанцию (>=72dp и >=22% ширины).
+Левый свайп вызывает next, правый — previous, ровно один раз на ACTION_UP.
+Vertical-first, короткие/диагональные движения, multi-touch, начало на контролах
+и ACTION_CANCEL не переключают трек. Жест не останавливает playback и не создаёт
+ложных listening signals. Доступные previous/next buttons остаются альтернативой.
+
+Quality label получает codec/bitrate/sample rate из прежнего M05.2
+getMusicPlaybackQuality; неизвестные параметры скрыты. Source getter показывает
+YouTube только при наличии resolved stream и соответствующего current URI;
+для прочих неподтверждённых источников подпись не выдумывается.
+Cast не получает предполагаемые параметры локального decoder. Lossless promises,
+новые providers, external graphics requests, зависимости и telemetry не добавлены.
+
+Проверки без Android build:
+
+- `python3 tests/music/player_run.py`: 968 assertions. Компилируются реальные
+  presentation/motion/gesture classes, извлечённые dispatch/play/seek/source,
+  CoverContainer и background transition/stop methods с Android API doubles.
+  Проверены gesture cancellation, playback retry/pause, seek, source guards,
+  contrast/palette updates, reduced motion, screen-off и detach/stop.
+  Queue/EQ/shuffle/repeat bindings и EN/RU/ru-RU resources проверяются статически.
+- `wave_run.py`: 62 + 22 + 14 + 32; `persistence_run.py`: 78 в пяти JVM;
+  `aurora_run.py`: 20; `home_run.py`: 295; `appearance_run.py`: 625 + 4 restore.
+- `history_run.py`: 39 + 6 restore + 2 fresh history, 106 + 3 restore ranking.
+  `run.py`: source 73, M02 107, reliability 74, cache 38, diagnostics 52,
+  quality 37 + 2 restore. `network_run.py`: 146, 12 routing combinations.
+- SEC01 privacy, D01 icon/branding/reference contracts, production Java syntax,
+  localization и `git diff --check`: PASS.
+
+Это host/JVM/static проверки, а не наблюдения реального playback на Android.
+На Pixel 8 нужны artwork/gradient transitions, touch/seek и cancellation в движении,
+queue/shuffle/repeat/EQ/library actions, буферизация/ошибки/recovery, реальный codec
+и bitrate, фон/lock-screen playback, M05.5 handoff при жестах next, font scale 1.5–2,
+landscape/cutouts/gesture navigation и все D02 palettes light/dark.
+Необходима визуальная проверка отсутствия перекрытий mini-player и контента,
+TalkBack/keyboard и остановки переходов при скрытии/выключении экрана.
+Локальная Android-сборка, push, CI и публикации не выполнялись.

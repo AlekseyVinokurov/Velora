@@ -3030,6 +3030,10 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
     }
 
     public static void setAudioCover(BackupImageView coverImage, MessageObject msg, String filter, int radius) {
+        setAudioCover(coverImage, msg, filter, radius, false);
+    }
+
+    public static void setAudioCover(BackupImageView coverImage, MessageObject msg, String filter, int radius, boolean fullSize) {
         if (coverImage == null) return;
         coverImage.setRoundRadius(AndroidUtilities.dp(radius));
         android.graphics.drawable.ShapeDrawable placeholder = Theme.createRoundRectDrawable(AndroidUtilities.dp(radius), SoundGramDesignTokens.getSurface3Color());
@@ -3077,13 +3081,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
         // 5. Миниатюра из Telegram document.thumbs
         TLRPC.Document document = msg.getDocument();
-        TLRPC.PhotoSize thumb = document != null ? org.telegram.messenger.FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 360) : null;
+        TLRPC.PhotoSize thumb = document != null ? org.telegram.messenger.FileLoader.getClosestPhotoSizeWithSize(document.thumbs, fullSize ? 800 : 360) : null;
         if (!(thumb instanceof TLRPC.TL_photoSize) && !(thumb instanceof TLRPC.TL_photoSizeProgressive)) {
             thumb = null;
         }
 
         // 6. artworkUrl (iTunes / athumb)
-        String artworkUrl = msg.getArtworkUrl(true);
+        String artworkUrl = msg.getArtworkUrl(!fullSize);
 
         if (thumb != null && document != null) {
             coverImage.setImage(org.telegram.messenger.ImageLocation.getForDocument(thumb, document), filter, placeholder, msg);
@@ -7725,72 +7729,45 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             init(context, fragment);
         }
 
-        private float swipeStartX;
-        private float swipeStartY;
-        private boolean isSwipingHorizontal;
-        private int touchSlop;
-        private boolean startDisallowed;
+        private final soundgram.ui.MiniPlayerGesture swipe = new soundgram.ui.MiniPlayerGesture();
+        private boolean consumingSwipe;
+        private View controlRow;
+        private android.widget.ProgressBar playbackProgress;
 
         @Override
         public void requestDisallowInterceptTouchEvent(boolean disallowIntercept) {
             super.requestDisallowInterceptTouchEvent(disallowIntercept);
-            startDisallowed = disallowIntercept;
+            if (disallowIntercept && !consumingSwipe) swipe.cancel();
         }
 
         @Override
         public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
-            if (touchSlop == 0) {
-                touchSlop = android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop();
-            }
             int action = ev.getActionMasked();
-            float absX = ev.getRawX();
-            float absY = ev.getRawY();
-
-            if (action == android.view.MotionEvent.ACTION_DOWN) {
-                swipeStartX = absX;
-                swipeStartY = absY;
-                isSwipingHorizontal = false;
-                startDisallowed = false;
-            } else if (action == android.view.MotionEvent.ACTION_MOVE && !isSwipingHorizontal && !startDisallowed) {
-                float dx = absX - swipeStartX;
-                float dy = absY - swipeStartY;
-                if (Math.abs(dx) > touchSlop && Math.abs(dx) > Math.abs(dy)) {
-                    isSwipingHorizontal = true;
-                    android.view.MotionEvent cancel = android.view.MotionEvent.obtain(ev);
-                    cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);
+            if (action == MotionEvent.ACTION_DOWN) {
+                consumingSwipe = false;
+                swipe.begin(ev.getX(), ev.getY(), controlRow != null && ev.getX() >= controlRow.getLeft());
+            } else if (action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_CANCEL) {
+                swipe.cancel();
+                if (consumingSwipe) { consumingSwipe = false; return true; }
+            } else if (action == MotionEvent.ACTION_MOVE && swipe.move(ev.getX(), ev.getY(),
+                    android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop())) {
+                if (!consumingSwipe) {
+                    consumingSwipe = true;
+                    MotionEvent cancel = MotionEvent.obtain(ev);
+                    cancel.setAction(MotionEvent.ACTION_CANCEL);
                     super.dispatchTouchEvent(cancel);
                     cancel.recycle();
-                    if (getParent() != null) {
-                        getParent().requestDisallowInterceptTouchEvent(true);
-                    }
-                }
-            }
-
-            if (isSwipingHorizontal) {
-                float dx = absX - swipeStartX;
-                if (action == android.view.MotionEvent.ACTION_MOVE) {
-                    setTranslationX(dx);
-                    setAlpha(1.0f - Math.min(1f, Math.abs(dx) / (float) getMeasuredWidth()));
-                } else if (action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_CANCEL) {
-                    if (Math.abs(dx) > getMeasuredWidth() / 3f) {
-                        MediaController.getInstance().cleanupPlayer(true, true);
-                        postDelayed(() -> {
-                            setTranslationX(0);
-                            setAlpha(1.0f);
-                        }, 300);
-                    } else {
-                        animate().translationX(0).alpha(1.0f).setDuration(SoundGramDesignTokens.DURATION_NAVIGATION).start();
-                    }
-                    isSwipingHorizontal = false;
+                    if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
                 }
                 return true;
+            } else if (action == MotionEvent.ACTION_UP && consumingSwipe) {
+                int direction = swipe.finish(ev.getX(), ev.getY(), getWidth(), AndroidUtilities.dp(72));
+                consumingSwipe = false;
+                if (direction > 0) MediaController.getInstance().playNextMessage();
+                else if (direction < 0) MediaController.getInstance().playPreviousMessage();
+                return true;
             }
-
-            boolean handled = super.dispatchTouchEvent(ev);
-            if (action == android.view.MotionEvent.ACTION_DOWN && !handled) {
-                handled = true;
-            }
-            return handled;
+            return super.dispatchTouchEvent(ev);
         }
 
         private void init(Context context, BaseFragment fragment) {
@@ -7802,6 +7779,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 setElevation(AndroidUtilities.dp(8));
             }
             setClickable(true);
+            setFocusable(true);
             setVisibility(View.GONE);
             coverImage = new BackupImageView(context);
             coverImage.getImageReceiver().setDelegate((receiver, set, thumb, memCache) -> {
@@ -7821,9 +7799,9 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             titleTextView.setTypeface(AndroidUtilities.getTypeface(SoundGramDesignTokens.FONT_EMPHASIS));
             SoundGramDesignTokens.text(titleTextView, () -> SoundGramDesignTokens.themeColor(Theme.key_windowBackgroundWhiteBlackText));
             titleTextView.setSingleLine(true);
-            titleTextView.setEllipsize(TextUtils.TruncateAt.MARQUEE);
+            titleTextView.setEllipsize(TextUtils.TruncateAt.END);
             titleTextView.setMarqueeRepeatLimit(-1);
-            titleTextView.setSelected(true);
+            titleTextView.setSelected(false);
 
             artistTextView = new TextView(context);
             artistTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
@@ -7833,8 +7811,12 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
             textLayout.addView(titleTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             textLayout.addView(artistTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
-            addView(textLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.CENTER_VERTICAL, 64, 0, 148, 0));
+            addView(textLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.CENTER_VERTICAL, 64, 0, 160, 6));
 
+            LinearLayout controls = new LinearLayout(context);
+            controlRow = controls;
+            controls.setOrientation(LinearLayout.HORIZONTAL);
+            addView(controls, LayoutHelper.createFrame(144, 48, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 8, 0));
             ImageView prevBtn = new ImageView(context);
             prevBtn.setImageResource(R.drawable.baseline_skip_previous_24_white);
             prevBtn.setScaleType(ImageView.ScaleType.CENTER);
@@ -7848,7 +7830,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             });
             prevBtn.setContentDescription(LocaleController.getString(R.string.AccDescrPrevious));
             prevBtn.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-            addView(prevBtn, LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 100, 0));
+            controls.addView(prevBtn, LayoutHelper.createLinear(48, 48));
 
             playPauseBtn = new ImageView(context);
             playPauseBtn.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -7861,11 +7843,12 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 SoundGramTTS.speak(v, playPauseBtn.getContentDescription());
                 MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
                 if (playing != null) {
-                    if (MediaController.getInstance().isMessagePaused()) MediaController.getInstance().playMessage(playing);
+                    if (soundgram.ui.MusicPlayerPresentation.shouldPlay(MediaController.getInstance().isMessagePaused(),
+                            MediaController.getInstance().getProgressMs(playing), MediaController.getInstance().isResolvingMusic(playing) || MediaController.getInstance().isBuffering())) MediaController.getInstance().playMessage(playing);
                     else MediaController.getInstance().pauseMessage(playing);
                 }
             });
-            addView(playPauseBtn, LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 54, 0));
+            controls.addView(playPauseBtn, LayoutHelper.createLinear(48, 48));
 
             ImageView nextBtn = new ImageView(context);
             nextBtn.setImageResource(R.drawable.baseline_skip_next_24_white);
@@ -7880,9 +7863,16 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 SoundGramTTS.speak(v, nextBtn.getContentDescription());
                 MediaController.getInstance().playNextMessage();
             });
-            addView(nextBtn, LayoutHelper.createFrame(44, 44, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 8, 0));
+            controls.addView(nextBtn, LayoutHelper.createLinear(48, 48));
 
-            // ПРОГРЕСС-БАР УДАЛЁН
+            playbackProgress = new android.widget.ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal);
+            playbackProgress.setMax(1000);
+            playbackProgress.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            SoundGramDesignTokens.refreshWithTheme(playbackProgress, () -> {
+                playbackProgress.setProgressTintList(android.content.res.ColorStateList.valueOf(SoundGramDesignTokens.COLOR_CONTROL));
+                playbackProgress.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(SoundGramDesignTokens.COLOR_SELECTION));
+            });
+            addView(playbackProgress, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 3, Gravity.BOTTOM, 16, 0, 16, 3));
 
             setOnClickListener(v -> {
                 SoundGramTTS.speak(v, getContentDescription());
@@ -7896,19 +7886,17 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 }
             });
 
-            setTranslationY(AndroidUtilities.dp(80));
+            setTranslationY(0);
         }
 
-        private void applyPlayerButtonSpring(View v) {
-            v.animate().scaleX(0.80f).scaleY(0.80f).setDuration(SoundGramDesignTokens.DURATION_PRESS).withEndAction(() ->
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(300)
-                            .setInterpolator(new OvershootInterpolator(4f)).start()
-            ).start();
+        private void applyPlayerButtonSpring(View view) {
+            view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
         }
 
         @Override
         protected void onAttachedToWindow() {
             super.onAttachedToWindow();
+            NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.messagePlayingProgressDidChanged);
             NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.messagePlayingDidReset);
             NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
             NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.messagePlayingDidStart);
@@ -7918,6 +7906,9 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         @Override
         protected void onDetachedFromWindow() {
             super.onDetachedFromWindow();
+            swipe.cancel();
+            animate().cancel();
+            NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingProgressDidChanged);
             NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingDidReset);
             NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
             NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.messagePlayingDidStart);
@@ -7925,6 +7916,12 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
         @Override
         public void didReceivedNotification(int id, int account, Object... args) {
+            if (id == NotificationCenter.messagePlayingProgressDidChanged) {
+                MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+                if (playbackProgress != null && playing != null && isShown()) playbackProgress.setProgress(
+                        Math.round(soundgram.ui.MusicPlayerPresentation.progress(playing.audioProgress) * 1000));
+                return;
+            }
             if (id == NotificationCenter.messagePlayingDidReset
                     || id == NotificationCenter.messagePlayingPlayStateChanged
                     || id == NotificationCenter.messagePlayingDidStart) {
@@ -7939,20 +7936,19 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
                 soundgram.ui.MusicAppearance.artwork(null);
             }
             if (playing == null || (!playing.isMusic() && playing.messageOwner.attachPath == null)) {
-                if (getVisibility() == View.VISIBLE) {
-                    animate().translationY(AndroidUtilities.dp(80)).alpha(0f).setDuration(220)
-                            .withEndAction(() -> setVisibility(View.GONE)).start();
-                }
+                animate().cancel();
+                setVisibility(View.GONE);
                 return;
             }
-            if (getVisibility() != View.VISIBLE) {
-                setVisibility(View.VISIBLE);
-                animate().translationY(0).alpha(1f).setDuration(SoundGramDesignTokens.DURATION_REVEAL)
-                        .setInterpolator(new OvershootInterpolator(1.5f)).start();
-            }
+            setTranslationY(0);
+            setAlpha(1);
+            setVisibility(View.VISIBLE);
+            playbackProgress.setProgress(Math.round(soundgram.ui.MusicPlayerPresentation.progress(playing.audioProgress) * 1000));
             titleTextView.setText(playing.getMusicTitle());
             artistTextView.setText(MediaController.getInstance().isResolvingMusic(playing)
-                    ? getString(R.string.sg_music_resolving) : playing.getMusicAuthor());
+                    ? getString(R.string.sg_music_resolving) : MediaController.getInstance().isBuffering()
+                    ? getString(R.string.sg_player_buffering) : MediaController.getInstance().getProgressMs(playing) < 0
+                    ? getString(R.string.sg_player_retry) : playing.getMusicAuthor());
             if (artworkMessage != playing) {
                 artworkMessage = playing;
                 soundgram.ui.MusicAppearance.artwork(null);
@@ -7960,7 +7956,8 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             setAudioCover(coverImage, playing, "50_50", SoundGramDesignTokens.RADIUS_ARTWORK);
             if (playing.isMusic()) soundgram.ui.MusicAppearance.artwork(coverImage.getImageReceiver().getBitmap());
 
-            boolean isPaused = MediaController.getInstance().isMessagePaused();
+            boolean isPaused = soundgram.ui.MusicPlayerPresentation.shouldPlay(MediaController.getInstance().isMessagePaused(),
+                    MediaController.getInstance().getProgressMs(playing), MediaController.getInstance().isResolvingMusic(playing) || MediaController.getInstance().isBuffering());
             playPauseBtn.setImageResource(isPaused ? R.drawable.ic_play : R.drawable.ic_pause);
             playPauseBtn.setContentDescription(LocaleController.getString(isPaused ? R.string.AccActionPlay : R.string.AccActionPause));
             playPauseBtn.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
