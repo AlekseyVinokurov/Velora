@@ -158,7 +158,10 @@ public final class LyricsTest {
         UserConfig.uid=101;sheet.playbackChanged();check((boolean)get(sheet,"closed") && context.receivers==0,"account UID change closes view and releases resources");
         Fixture isolated=new Fixture();AuroraLyricsSheet second=new AuroraLyricsSheet(context,0,0,null,isolated);second.show();check(isolated.calls.get()==0,"reused account slot cannot inherit online consent");second.dismiss();
         UserConfig.uid=100;Fixture resumed=new Fixture();AuroraLyricsSheet third=new AuroraLyricsSheet(context,0,0,null,resumed);third.show();waitUi(third);
-        check((int)get(third,"offset")==250,"reopening restores account recording offset");third.dismiss();
+        check((int)get(third,"offset")==250,"reopening restores account recording offset");third.show();
+        check(context.receivers==1,"show does not duplicate receiver registration");
+        ((org.telegram.ui.ActionBar.BottomSheet)third).release();third.dismiss();third.release();
+        check(!third.custom.attached,"framework release detaches the lyrics view");
         check(context.receivers==0 && ((android.view.View)get(third,"root")).callbacks.isEmpty(),"dismiss releases receiver, jobs and UI callbacks");
         int count=resumed.calls.get();third.playbackChanged();check(resumed.calls.get()==count,"closed view cannot request another track");
         try(var clear=new LyricsRepository("100",resumed)){clear.clearCache();}

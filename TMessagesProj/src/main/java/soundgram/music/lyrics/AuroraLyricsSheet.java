@@ -75,7 +75,7 @@ public final class AuroraLyricsSheet extends BottomSheet {
                 super.onMeasure(width,MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(height),MeasureSpec.EXACTLY));
             }
             @Override protected void onAttachedToWindow(){super.onAttachedToWindow();playbackChanged();}
-            @Override protected void onDetachedFromWindow(){release();super.onDetachedFromWindow();}
+            @Override protected void onDetachedFromWindow(){closeLyrics();super.onDetachedFromWindow();}
             @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);playbackChanged();}
             @Override protected void onWindowVisibilityChanged(int visibility){super.onWindowVisibilityChanged(visibility);if(visibility!=VISIBLE)suspend();playbackChanged();}
             @Override protected void onVisibilityChanged(View view,int visibility){super.onVisibilityChanged(view,visibility);if(visibility!=VISIBLE)suspend();playbackChanged();}
@@ -241,11 +241,22 @@ public final class AuroraLyricsSheet extends BottomSheet {
         try {byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(value.getBytes("UTF-8"));StringBuilder key=new StringBuilder();for(byte b:hash)key.append(String.format(java.util.Locale.ROOT,"%02x",b&255));return key.toString();}
         catch(Exception error){throw new IllegalStateException("Lyrics key unavailable",error);}
     }
-    @Override public void show(){super.show();if(closed)return;IntentFilter filter=new IntentFilter(Intent.ACTION_SCREEN_OFF);filter.addAction(Intent.ACTION_SCREEN_ON);androidx.core.content.ContextCompat.registerReceiver(getContext(),screen,filter,androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);receiverRegistered=true;playbackChanged();}
+    @Override public void show(){if(closed || receiverRegistered)return;super.show();if(closed)return;IntentFilter filter=new IntentFilter(Intent.ACTION_SCREEN_OFF);filter.addAction(Intent.ACTION_SCREEN_ON);androidx.core.content.ContextCompat.registerReceiver(getContext(),screen,filter,androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);receiverRegistered=true;playbackChanged();}
     private void suspend(){
         root.removeCallbacks(tick);repository.cancel();
         if(request!=null){request=null;attempted=false;if(document==null && status!=null)status.setText(text(R.string.sg_lyrics_network_error));}
     }
-    private void release(){closed=true;root.removeCallbacks(tick);repository.close();if(receiverRegistered){getContext().unregisterReceiver(screen);receiverRegistered=false;}}
-    @Override public void dismiss(){release();super.dismiss();}
+    private void closeLyrics() {
+        if (closed) return;
+        closed = true;
+        root.removeCallbacks(tick);
+        repository.close();
+        if (receiverRegistered) {
+            getContext().unregisterReceiver(screen);
+            receiverRegistered = false;
+        }
+    }
+
+    @Override public void release(){closeLyrics();super.release();}
+    @Override public void dismiss(){closeLyrics();super.dismiss();}
 }

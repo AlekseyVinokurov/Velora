@@ -31,6 +31,10 @@ public final class MusicPlayerTest {
         check(media.next==1, "multiple pointers cancel skip intent");
         mini.control(true);event(mini,0,250,10);event(mini,2,30,10);event(mini,1,10,10);
         check(media.next==1, "drag starting on playback buttons is excluded");
+        mini.control(false);media.track.currentAccount=1;
+        event(mini,0,150,10);event(mini,2,30,12);event(mini,1,20,12);
+        check(media.next==1 && media.previous==1, "stale mini-player cannot skip another account's track");
+        media.track.currentAccount=0;
         MiniPlayerGesture gesture=new MiniPlayerGesture();gesture.begin(0,0,false);gesture.move(100,60,8);
         check(gesture.finish(100,60,320,72)==0, "diagonal motion does not commit");
         gesture.begin(0,0,false);gesture.move(150,0,8);

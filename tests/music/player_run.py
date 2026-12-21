@@ -24,7 +24,7 @@ def method(source, signature):
 player = (SRC / 'org/telegram/ui/Components/AudioPlayerAlert.java').read_text()
 channel = (SRC / 'soundgram/music/ChannelMusicFragment.java').read_text()
 media = (SRC / 'org/telegram/messenger/MediaController.java').read_text()
-mini = method(channel,'    public class MiniPlayerView')
+mini = method(channel,'    public static class MiniPlayerView')
 STUBS['android/content/Context.java'] = STUBS['android/content/Context.java'].replace('public static final String ACCESSIBILITY_SERVICE=', 'public Object getContentResolver(){return null;}public static final String POWER_SERVICE="power";public static final String ACCESSIBILITY_SERVICE=').replace('return android.view.accessibility.AccessibilityManager.instance;', 'return name.equals(POWER_SERVICE) ? android.os.PowerManager.instance : android.view.accessibility.AccessibilityManager.instance;')
 STUBS['android/os/PowerManager.java'] = 'package android.os;public class PowerManager {public static final PowerManager instance=new PowerManager();public boolean interactive=true;public boolean isInteractive(){return interactive;}}'
 STUBS['android/provider/Settings.java'] = 'package android.provider;public class Settings {public static class Global {public static final String ANIMATOR_DURATION_SCALE="animator_duration_scale";public static float scale=1;public static float getFloat(Object c,String k,float d){return scale;}}}'
@@ -48,9 +48,9 @@ STUBS['soundgram/music/SoundGramTTS.java'] = 'package soundgram.music;public cla
 # Execute the actual dispatch method, not a separate model of its integration.
 dispatch = method(mini,'        public boolean dispatchTouchEvent(')
 STUBS['soundgram/ui/MiniHarness.java'] = '''package soundgram.ui;import android.view.*;import org.telegram.messenger.*;public class MiniHarness extends android.widget.FrameLayout {
- private final MiniPlayerGesture swipe=new MiniPlayerGesture();private boolean consumingSwipe;private View controlRow;
+ private final MiniPlayerGesture swipe=new MiniPlayerGesture();private boolean consumingSwipe;private View controlRow;private final int currentAccount=0;
  public MiniHarness(){super(ApplicationLoader.applicationContext);}public void control(boolean present){controlRow=present?new View(getContext()):null;}
-''' + dispatch + '}'
+''' + dispatch + method(mini, '        private MessageObject getAccountPlayingMessage(') + '}'
 seek = method(player,'            public void onSeekBarDrag(')
 play_start = player.index('        playButton.setOnClickListener(v -> {')
 play_end = player.index('\n        });',play_start)

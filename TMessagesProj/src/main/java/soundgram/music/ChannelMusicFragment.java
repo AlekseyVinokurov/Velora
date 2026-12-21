@@ -7714,17 +7714,17 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
         return !TextUtils.isEmpty(m.getArtworkUrl(true));
     }
 
-    public class MiniPlayerView extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
+    public static class MiniPlayerView extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
         private TextView titleTextView;
         private TextView artistTextView;
         private BackupImageView coverImage;
         private ImageView playPauseBtn;
-        private Context parentContext;
+        private final int currentAccount;
         private MessageObject artworkMessage;
 
         public MiniPlayerView(Context context, BaseFragment fragment) {
             super(context);
-            this.parentContext = context;
+            currentAccount = fragment.getCurrentAccount();
             setHasTransientState(true);
             init(context, fragment);
         }
@@ -7763,6 +7763,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             } else if (action == MotionEvent.ACTION_UP && consumingSwipe) {
                 int direction = swipe.finish(ev.getX(), ev.getY(), getWidth(), AndroidUtilities.dp(72));
                 consumingSwipe = false;
+                if (getAccountPlayingMessage() == null) return true;
                 if (direction > 0) MediaController.getInstance().playNextMessage();
                 else if (direction < 0) MediaController.getInstance().playPreviousMessage();
                 return true;
@@ -7824,6 +7825,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             prevBtn.setBackground(Theme.createSelectorDrawable(SoundGramDesignTokens.themeColor(Theme.key_listSelector), 1));
             prevBtn.setHasTransientState(true);
             prevBtn.setOnClickListener(v -> {
+                if (getAccountPlayingMessage() == null) return;
                 applyPlayerButtonSpring(v);
                 SoundGramTTS.speak(v, prevBtn.getContentDescription());
                 MediaController.getInstance().playPreviousMessage();
@@ -7841,7 +7843,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             playPauseBtn.setOnClickListener(v -> {
                 applyPlayerButtonSpring(v);
                 SoundGramTTS.speak(v, playPauseBtn.getContentDescription());
-                MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+                MessageObject playing = getAccountPlayingMessage();
                 if (playing != null) {
                     if (soundgram.ui.MusicPlayerPresentation.shouldPlay(MediaController.getInstance().isMessagePaused(),
                             MediaController.getInstance().getProgressMs(playing), MediaController.getInstance().isResolvingMusic(playing) || MediaController.getInstance().isBuffering())) MediaController.getInstance().playMessage(playing);
@@ -7859,6 +7861,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             nextBtn.setContentDescription(LocaleController.getString(R.string.AccDescrNext));
             nextBtn.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
             nextBtn.setOnClickListener(v -> {
+                if (getAccountPlayingMessage() == null) return;
                 applyPlayerButtonSpring(v);
                 SoundGramTTS.speak(v, nextBtn.getContentDescription());
                 MediaController.getInstance().playNextMessage();
@@ -7875,6 +7878,7 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             addView(playbackProgress, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 3, Gravity.BOTTOM, 16, 0, 16, 3));
 
             setOnClickListener(v -> {
+                if (getAccountPlayingMessage() == null) return;
                 SoundGramTTS.speak(v, getContentDescription());
                 try {
                     if (fragment.getParentActivity() != null) {
@@ -7916,8 +7920,9 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
 
         @Override
         public void didReceivedNotification(int id, int account, Object... args) {
+            if (account != currentAccount) return;
             if (id == NotificationCenter.messagePlayingProgressDidChanged) {
-                MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+                MessageObject playing = getAccountPlayingMessage();
                 if (playbackProgress != null && playing != null && isShown()) playbackProgress.setProgress(
                         Math.round(soundgram.ui.MusicPlayerPresentation.progress(playing.audioProgress) * 1000));
                 return;
@@ -7929,8 +7934,13 @@ public class ChannelMusicFragment extends BaseFragment implements NotificationCe
             }
         }
 
-        private void updateView() {
+        private MessageObject getAccountPlayingMessage() {
             MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+            return playing != null && playing.currentAccount == currentAccount ? playing : null;
+        }
+
+        private void updateView() {
+            MessageObject playing = getAccountPlayingMessage();
             if (playing == null) {
                 artworkMessage = null;
                 soundgram.ui.MusicAppearance.artwork(null);
