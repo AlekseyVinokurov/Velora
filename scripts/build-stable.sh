@@ -56,7 +56,13 @@ if $low_memory; then
         -Pkotlin.compiler.execution.strategy=in-process -PveloraNativeJobs=2)
 fi
 if $arm64_only; then build_options+=(-PngArm64Only); fi
-./gradlew --no-daemon --no-configuration-cache --no-scan --console=plain "${build_options[@]}" :TMessagesProj_AppStandalone:assembleAfatStandalone
+tasks=()
+if $ci_config && $arm64_only; then
+    tasks+=(:TMessagesProj:lintStandalone :TMessagesProj:testStandaloneUnitTest
+        :TMessagesProj_AppStandalone:lintAfatStandalone :TMessagesProj_AppStandalone:testAfatStandaloneUnitTest)
+fi
+tasks+=(:TMessagesProj_AppStandalone:assembleAfatStandalone)
+./gradlew --no-daemon --no-configuration-cache --no-scan --console=plain "${build_options[@]}" "${tasks[@]}"
 unset RELEASE_STORE_PASSWORD RELEASE_KEY_PASSWORD TELEGRAM_API_HASH
 [[ $(git rev-parse HEAD) == "$source_commit" && -z $(git status --porcelain=v1 --untracked-files=all) ]] || {
     echo 'Source changed during the build; do not release this artifact.' >&2; exit 1;

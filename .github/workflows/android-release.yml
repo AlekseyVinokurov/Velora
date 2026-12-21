@@ -91,11 +91,30 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Check icon resources and launcher switching on the host JVM
+      - name: Run blocking resource, privacy, security and unit preflight checks
         run: |
+          set -euo pipefail
           python3 tests/icons/check_resources.py
+          python3 tests/icons/check_branding.py
           python3 tests/icons/run.py
           python3 tests/security/run.py
+          python3 tests/security/privacy_run.py
+          python3 tests/security/test_ws_proxy_diagnostics.py
+          python3 tests/release/github_ci_test.py
+          unit_dir=$(mktemp -d)
+          trap 'rm -rf -- "$unit_dir"' EXIT
+          javac -d "$unit_dir" \
+            TMessagesProj/src/main/java/app/nimarkogram/messenger/DownloadSpeedPolicy.java \
+            TMessagesProj/src/test/java/app/nimarkogram/messenger/DownloadSpeedPolicyTest.java
+          java -cp "$unit_dir" app.nimarkogram.messenger.DownloadSpeedPolicyTest
+
+      - name: Require QA02 version for the ARM64 acceptance build
+        if: inputs.abi == 'arm64'
+        run: |
+          set -euo pipefail
+          grep -Fxq 'APP_VERSION_NAME=0.1.8' gradle.properties
+          grep -Fxq 'APP_VERSION_CODE=100008' gradle.properties
+          grep -Fxq 'APP_PACKAGE=io.github.alekseyvinokurov.velora' gradle.properties
 
       - name: Install the pinned Android toolchain on GitHub
         run: |
@@ -118,9 +137,12 @@ jobs:
           fi
 
       - name: Rebuild WS engine from reviewed source with verified TLS
+        env:
+          APK_ABI: ${{ inputs.abi }}
         run: |
+          set -euo pipefail
           GO111MODULE=off go test -count=1 -v TMessagesProj/src/main/java/soundgram/wsproxy/tg-ws-proxy.go TMessagesProj/src/main/java/soundgram/wsproxy/proxy_test.go
-          bash scripts/build-ws-proxy-ci.sh
+          bash scripts/build-ws-proxy-ci.sh "$APK_ABI"
 
       - name: Check required secrets without printing values
         env:
@@ -221,6 +243,8 @@ jobs:
           shutil.copyfile(source, target)
           if hashlib.sha256(target.read_bytes()).hexdigest() != receipt['sha256']:
               raise SystemExit('APK digest changed during artifact staging')
+          if receipt['sourceCommit'] != os.environ['GITHUB_SHA']:
+              raise SystemExit('Receipt does not match the dispatched commit')
           summary = ('Verified release APK\n\n'
                      + ''.join(f'- {name}: `{receipt[name]}`\n' for name in
                                ('applicationId', 'versionCode', 'versionName', 'certificateSha256', 'sha256', 'sourceCommit'))

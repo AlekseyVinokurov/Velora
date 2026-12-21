@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = 'io.github.alekseyvinokurov.velora'
 REPOSITORY = 'AlekseyVinokurov/Velora'
 MAX_APK = 512 * 1024 * 1024
+REQUIRED_ARM64_LIBRARIES = ('libtmessages.49.so', 'libtgwsproxy_jni.so', 'libtgwsproxy.so', 'libpine.so')
 ALLOWED_DOWNLOAD_HOSTS = {'github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com', 'github-releases.githubusercontent.com'}
 
 
@@ -137,6 +138,15 @@ def verify_apk(apk, pin=None, expected=None, arm64_only=False):
                            if re.fullmatch(r'lib/[^/]+/[^/]+\.so', name)}
             if native_abis != {'arm64-v8a'}:
                 raise ValueError('Expected native libraries for arm64-v8a only')
+            for library in REQUIRED_ARM64_LIBRARIES:
+                entry = 'lib/arm64-v8a/' + library
+                if entry not in names:
+                    raise ValueError('Missing required ARM64 library: ' + library)
+                with archive.open(entry) as native:
+                    header = native.read(20)
+                # ELF64, little endian, version 1, ET_DYN, EM_AARCH64.
+                if header[:7] != b'\x7fELF\x02\x01\x01' or header[16:20] != b'\x03\x00\xb7\x00':
+                    raise ValueError('Invalid ARM64 ELF header: ' + library)
         for name in names:
             lower = name.lower()
             if re.search(r'\.(?:jks|keystore|p12|pfx)(?:\.|$)', lower) or Path(lower).name in {

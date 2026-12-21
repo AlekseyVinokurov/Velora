@@ -47,7 +47,9 @@ class SetupTests(unittest.TestCase):
                     with zipfile.ZipFile(archive_path, 'w') as archive:
                         archive.writestr('assets/fixture', b'fixture')
                         for abi in abis:
-                            archive.writestr(f'lib/{abi}/libfixture.so', b'fixture')
+                            for library in release.REQUIRED_ARM64_LIBRARIES:
+                                elf = b'\x7fELF\x02\x01\x01' + bytes(9) + b'\x03\x00\xb7\x00'
+                                archive.writestr(f'lib/{abi}/{library}', elf)
                     def tool_output(command):
                         return signature if command[0].name == 'apksigner' else badging
 
@@ -59,6 +61,26 @@ class SetupTests(unittest.TestCase):
                             with self.assertRaisesRegex(ValueError, 'arm64-v8a only'):
                                 release.verify_apk(archive_path, pin, expected, arm64_only=True)
                         release.verify_apk(archive_path, pin, expected)
+
+    def test_arm64_mode_rejects_missing_or_mislabeled_native_library(self):
+        pin = 'a' * 64
+        expected = {'APP_VERSION_CODE': '100008', 'APP_VERSION_NAME': '0.1.8'}
+        output = (
+            f"package: name='{release.PACKAGE}' versionCode='100008' versionName='0.1.8'\nsdkVersion:'24'\n"
+            f'Signer #1 certificate SHA-256 digest: {pin}\nVerified using v2 scheme: true\n'
+            'Signer #1 key algorithm: RSA\nSigner #1 key size (bits): 4096\n'
+        )
+        elf = b'\x7fELF\x02\x01\x01' + bytes(9) + b'\x03\x00\xb7\x00'
+        with tempfile.TemporaryDirectory() as directory, patch.object(release, 'command_output', return_value=output):
+            path = Path(directory) / 'fixture.zip'
+            for entry, error in [(None, 'Missing required'), (elf[:-2] + b'\x28\x00', 'Invalid ARM64 ELF')]:
+                with zipfile.ZipFile(path, 'w') as archive:
+                    for library in release.REQUIRED_ARM64_LIBRARIES[1:]:
+                        archive.writestr(f'lib/arm64-v8a/{library}', elf)
+                    if entry is not None:
+                        archive.writestr('lib/arm64-v8a/' + release.REQUIRED_ARM64_LIBRARIES[0], entry)
+                with self.assertRaisesRegex(ValueError, error):
+                    release.verify_apk(path, pin, expected, arm64_only=True)
 
     def test_repository_api_has_no_trailing_slash(self):
         with patch.object(setup, 'gh', return_value=b'{}') as gh:
