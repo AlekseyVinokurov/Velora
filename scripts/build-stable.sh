@@ -51,8 +51,18 @@ fi
 build_options=()
 if $ci_config; then build_options+=(--no-build-cache); fi
 if $low_memory; then
+    jvm_memory='-Xmx3072M -XX:MaxMetaspaceSize=768M'
+    if $ci_config && $arm64_only; then
+        # Keep at least 2 GiB available beyond the heap and metaspace limits.
+        available_kib=$(awk '$1 == "MemAvailable:" { print $2 }' /proc/meminfo)
+        if [[ ! $available_kib =~ ^[0-9]+$ ]] || (( available_kib < 9 * 1024 * 1024 )); then
+            echo '::error::ARM64 QA02 needs at least 9 GiB available RAM before Gradle starts.' >&2
+            exit 1
+        fi
+        jvm_memory='-Xmx6g -XX:MaxMetaspaceSize=1g'
+    fi
     build_options+=(--max-workers=1 --no-parallel
-        '-Dorg.gradle.jvmargs=-Xmx3072M -XX:MaxMetaspaceSize=768M -XX:+UseG1GC -Dfile.encoding=UTF-8'
+        "-Dorg.gradle.jvmargs=$jvm_memory -XX:+UseG1GC -Dfile.encoding=UTF-8"
         -Pkotlin.compiler.execution.strategy=in-process -PveloraNativeJobs=2)
 fi
 if $arm64_only; then build_options+=(-PngArm64Only); fi
