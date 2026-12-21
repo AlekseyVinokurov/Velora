@@ -96,12 +96,14 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(run.call_args.kwargs['input'], credential)
         self.assertNotIn(credential.decode(), str(run.call_args.args))
 
+    @patch.dict('os.environ', {'GITHUB_ACTIONS': 'false'})
     def test_noninteractive_setup_cannot_read_key_or_prompt(self):
         with patch.object(setup.sys.stdin, 'isatty', return_value=False), patch.object(setup.getpass, 'getpass') as prompt:
             with self.assertRaises(setup.SetupError):
                 setup.main()
             prompt.assert_not_called()
 
+    @patch.dict('os.environ', {'GITHUB_ACTIONS': 'false'})
     def test_owner_upload_is_main_only_and_never_prints_values(self):
         # These are inert bytes. All gh/keytool processes are mocked; no key is generated.
         inert_bytes = b'inert-keystore-fixture'
