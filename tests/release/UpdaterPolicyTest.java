@@ -32,13 +32,12 @@ public final class UpdaterPolicyTest {
                         .put("sha256", digest).put("certificateSha256", pin));
     }
     public static void main(String[] args) throws Exception {
-        File signed = new File(args[0]);
-        File otherSigner = new File(args[1]);
-        File tampered = new File(args[2]);
-        File unsigned = new File(args[3]);
-        String pin = args[4]; // Real, random, temporary fixture certificate; never the product pin.
-        String digest = VeloraApkSignature.fingerprint(Files.readAllBytes(signed.toPath()));
-        long size = signed.length();
+        boolean offline = args.length == 0;
+        if (!offline && args.length != 5) throw new IllegalArgumentException("Expected five signed-fixture arguments");
+        byte[] payload = offline ? new byte[]{1, 2, 3} : Files.readAllBytes(new File(args[0]).toPath());
+        String pin = offline ? "a".repeat(64) : args[4];
+        String digest = VeloraApkSignature.fingerprint(payload);
+        long size = payload.length;
         String json = metadata(pin, digest, size).toString();
         VeloraRelease release = VeloraRelease.parse(json, pin);
         check(release.isNewerThan(100000, 36), "new update");
@@ -71,14 +70,29 @@ public final class UpdaterPolicyTest {
         JSONObject shortHash = metadata(pin, digest, size);
         shortHash.getJSONObject("apk").put("sha256", "abcd");
         reject(() -> VeloraRelease.parse(shortHash.toString(), pin), "short digest");
-        check(VeloraApkSignature.verifyDigest(signed, size, digest), "download hash accepted");
-        check(!VeloraApkSignature.verifyDigest(signed, size + 1, digest), "wrong size rejected");
-        check(!VeloraApkSignature.verifyDigest(signed, size, "f".repeat(64)), "wrong digest rejected");
-        check(!VeloraApkSignature.verifyDigest(tampered, size, digest), "tampered download rejected");
-        check(signatureAccepted(signed, pin), "cryptographic signature accepted");
-        check(!signatureAccepted(otherSigner, pin), "valid APK from another key rejected");
-        check(!signatureAccepted(tampered, pin), "APK with altered bytes rejected");
-        check(!signatureAccepted(unsigned, pin), "unsigned APK rejected");
+        if (offline) {
+            var fixture = Files.createTempFile("velora-updater-digest-", ".bin");
+            try {
+                Files.write(fixture, payload);
+                checkDigest(fixture.toFile(), size, digest);
+                payload[0] ^= 1;
+                Files.write(fixture, payload);
+                check(!VeloraApkSignature.verifyDigest(fixture.toFile(), size, digest), "tampered download rejected");
+            } finally {
+                Files.deleteIfExists(fixture);
+            }
+        } else {
+            File signed = new File(args[0]);
+            File otherSigner = new File(args[1]);
+            File tampered = new File(args[2]);
+            File unsigned = new File(args[3]);
+            checkDigest(signed, size, digest);
+            check(!VeloraApkSignature.verifyDigest(tampered, size, digest), "tampered download rejected");
+            check(signatureAccepted(signed, pin), "cryptographic signature accepted");
+            check(!signatureAccepted(otherSigner, pin), "valid APK from another key rejected");
+            check(!signatureAccepted(tampered, pin), "APK with altered bytes rejected");
+            check(!signatureAccepted(unsigned, pin), "unsigned APK rejected");
+        }
         JSONObject asset = new JSONObject().put("name", release.apkName).put("state", "uploaded").put("size", size)
                 .put("browser_download_url", release.downloadUrl()).put("digest", "sha256:" + digest);
         JSONObject github = new JSONObject().put("tag_name", release.tag).put("draft", false).put("prerelease", false)
@@ -112,8 +126,13 @@ public final class UpdaterPolicyTest {
         reject(() -> GitHubReleaseClient.latest(pin, unavailable), "server failure");
         reject(() -> GitHubReleaseClient.latest(pin, new StubConnection(-1, "")), "offline connection");
         reject(() -> GitHubReleaseClient.latest(pin, new StubConnection(200, "{broken")), "invalid release response");
-        System.out.println("PASS: " + assertions + " production updater policy/signature assertions.");
-        System.out.println("Temporary test APKs only; no Velora app was built, installed or upgraded by this host test.");
+        System.out.println("PASS: " + assertions + (offline ? " offline updater metadata/HTTP/digest assertions."
+                : " production updater policy/signature assertions with disposable test APKs."));
+    }
+    private static void checkDigest(File file, long size, String digest) throws Exception {
+        check(VeloraApkSignature.verifyDigest(file, size, digest), "download hash accepted");
+        check(!VeloraApkSignature.verifyDigest(file, size + 1, digest), "wrong size rejected");
+        check(!VeloraApkSignature.verifyDigest(file, size, "f".repeat(64)), "wrong digest rejected");
     }
     private static final class StubConnection extends java.net.HttpURLConnection {
         private final int status;

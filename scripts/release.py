@@ -95,7 +95,7 @@ def command_output(command):
     return completed.stdout
 
 
-def verify_apk(apk, pin=None, expected=None):
+def verify_apk(apk, pin=None, expected=None, arm64_only=False):
     apk = Path(apk).resolve()
     pin = fingerprint() if pin is None else pin
     expected = properties(ROOT / 'gradle.properties') if expected is None else expected
@@ -132,6 +132,11 @@ def verify_apk(apk, pin=None, expected=None):
         names = archive.namelist()
         if len(names) != len(set(names)):
             raise ValueError('APK contains duplicate ZIP entries')
+        if arm64_only:
+            native_abis = {name.split('/')[1] for name in names
+                           if re.fullmatch(r'lib/[^/]+/[^/]+\.so', name)}
+            if native_abis != {'arm64-v8a'}:
+                raise ValueError('Expected native libraries for arm64-v8a only')
         for name in names:
             lower = name.lower()
             if re.search(r'\.(?:jks|keystore|p12|pfx)(?:\.|$)', lower) or Path(lower).name in {
@@ -254,6 +259,7 @@ def main():
     verify = commands.add_parser('verify')
     verify.add_argument('apk', type=Path)
     verify.add_argument('--receipt', type=Path)
+    verify.add_argument('--arm64-only', action='store_true')
     stage = commands.add_parser('prepare')
     stage.add_argument('apk', type=Path)
     stage.add_argument('--receipt', type=Path, default=ROOT / '.local-build/stable-build.json')
@@ -261,7 +267,7 @@ def main():
     stage.add_argument('--output', type=Path, default=ROOT / '.local-build/releases')
     args = parser.parse_args()
     if args.command == 'verify':
-        result = verify_apk(args.apk)
+        result = verify_apk(args.apk, arm64_only=args.arm64_only)
         if args.receipt:
             result['sourceCommit'] = clean_commit()
             args.receipt.parent.mkdir(parents=True, exist_ok=True)

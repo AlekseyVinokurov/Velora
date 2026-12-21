@@ -63,4 +63,6 @@ unset RELEASE_STORE_PASSWORD RELEASE_KEY_PASSWORD TELEGRAM_API_HASH
 }
 receipt=.local-build/stable-build.json
 if $ci_config; then receipt="$RUNNER_TEMP/velora-artifacts/stable-build.json"; fi
-python3 scripts/release.py verify TMessagesProj_AppStandalone/build/outputs/apk/afat/standalone/app.apk --receipt "$receipt"
+verify_options=(--receipt "$receipt")
+if $arm64_only; then verify_options+=(--arm64-only); fi
+python3 scripts/release.py verify TMessagesProj_AppStandalone/build/outputs/apk/afat/standalone/app.apk "${verify_options[@]}"

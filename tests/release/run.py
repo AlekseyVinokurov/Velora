@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Compile production updater policy and verify disposable signed fixture APKs on the JVM."""
+"""Test updater policy. Use --offline for JVM-only tests with cached libraries."""
+import argparse
 import hashlib
 import importlib.util
 import os
@@ -26,15 +27,34 @@ def run(command, **kwargs):
     return subprocess.run([str(item) for item in command], check=True, **kwargs)
 
 
+def compile_updater(classes, classpath):
+    source_dir = ROOT / 'TMessagesProj/src/main/java/app/nimarkogram/messenger/updater'
+    run(['javac', '--release', '17', '-cp', classpath, '-d', classes,
+         *[source_dir / name for name in ['VeloraRelease.java', 'GitHubReleaseClient.java', 'VeloraApkSignature.java']],
+         ROOT / 'tests/release/UpdaterPolicyTest.java'])
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--offline', action='store_true')
+    args = parser.parse_args()
     LIBS.mkdir(parents=True, exist_ok=True)
     for name, url, expected in ARTIFACTS:
         destination = LIBS / name
         if not destination.is_file():
+            if args.offline:
+                raise ValueError('Missing cached test dependency: ' + name)
             with urllib.request.urlopen(url, timeout=120) as response, destination.open('wb') as out:
                 shutil.copyfileobj(response, out)
         if hashlib.sha256(destination.read_bytes()).hexdigest() != expected:
             raise ValueError('Test dependency checksum differs: ' + name)
+    classpath = os.pathsep.join(str(LIBS / name) for name, _, _ in ARTIFACTS)
+    if args.offline:
+        with tempfile.TemporaryDirectory(prefix='velora-updater-offline-') as classes:
+            compile_updater(classes, classpath)
+            run(['java', '-cp', classes + os.pathsep + classpath,
+                 'app.nimarkogram.messenger.updater.UpdaterPolicyTest'])
+        return
     spec = importlib.util.spec_from_file_location('velora_release_tool', ROOT / 'scripts/release.py')
     release_tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(release_tool)
@@ -43,13 +63,9 @@ def main():
     for path in [tools / 'aapt2', tools / 'apksigner', sdk / 'platforms/android-36/android.jar']:
         if not path.is_file():
             raise ValueError('Android test tooling missing; run scripts/setup-android.py: ' + str(path))
-    source_dir = ROOT / 'TMessagesProj/src/main/java/app/nimarkogram/messenger/updater'
     classes = WORK / 'updater-test-classes'
     classes.mkdir(exist_ok=True)
-    classpath = os.pathsep.join(str(LIBS / name) for name, _, _ in ARTIFACTS)
-    run(['javac', '--release', '17', '-cp', classpath, '-d', classes,
-         *[source_dir / name for name in ['VeloraRelease.java', 'GitHubReleaseClient.java', 'VeloraApkSignature.java']],
-         ROOT / 'tests/release/UpdaterPolicyTest.java'])
+    compile_updater(classes, classpath)
     # Passwords are random and passed only through child process environment; files are disposable.
     with tempfile.TemporaryDirectory(prefix='fixture-', dir=WORK) as temporary:
         temporary = Path(temporary)

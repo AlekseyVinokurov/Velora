@@ -83,10 +83,11 @@ The existing release verifier invokes `aapt2` and `apksigner verify --verbose
 
 - applicationId `io.github.alekseyvinokurov.velora`;
 - versionCode and versionName exactly matching committed `gradle.properties`
-  (currently `100000` / `0.1.0`), minSdk 24;
+  (Velora 0.1.8 uses `100008` / `0.1.8`), minSdk 24;
 - one cryptographically verified RSA signer of at least 4096 bits, APK v2/v3,
   matching the permanent certificate SHA-256 above;
-- no embedded keystore or private configuration files.
+- no embedded keystore or private configuration files;
+- native libraries for `arm64-v8a` only when the `arm64` workflow option is selected.
 
 Only the verified `Velora-<version>-<code>.apk` and public `stable-build.json`
 receipt are uploaded. The receipt contains source commit, APK SHA-256 and verified

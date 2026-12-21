@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import patch
 
 sys.dont_write_bytecode = True
@@ -18,9 +19,47 @@ ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('github_setup', ROOT / 'scripts/configure-github-secrets.py')
 setup = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(setup)
+release_spec = importlib.util.spec_from_file_location('release_verifier', ROOT / 'scripts/release.py')
+release = importlib.util.module_from_spec(release_spec)
+release_spec.loader.exec_module(release)
 
 
 class SetupTests(unittest.TestCase):
+    def test_arm64_mode_verifies_actual_native_entries(self):
+        pin = 'a' * 64
+        badging = f"package: name='{release.PACKAGE}' versionCode='100008' versionName='0.1.8'\nsdkVersion:'24'"
+        signature = (
+            f'Signer #1 certificate SHA-256 digest: {pin}\n'
+            'Verified using v2 scheme: true\n'
+            'Signer #1 key algorithm: RSA\n'
+            'Signer #1 key size (bits): 4096\n'
+        )
+        cases = [
+            (['arm64-v8a'], True),
+            (['arm64-v8a', 'armeabi-v7a'], False),
+            (['armeabi-v7a'], False),
+            ([], False),
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            archive_path = Path(directory) / 'fixture.zip'
+            for abis, accepted in cases:
+                with self.subTest(abis=abis):
+                    with zipfile.ZipFile(archive_path, 'w') as archive:
+                        archive.writestr('assets/fixture', b'fixture')
+                        for abi in abis:
+                            archive.writestr(f'lib/{abi}/libfixture.so', b'fixture')
+                    def tool_output(command):
+                        return signature if command[0].name == 'apksigner' else badging
+
+                    with patch.object(release, 'command_output', side_effect=tool_output):
+                        expected = {'APP_VERSION_CODE': '100008', 'APP_VERSION_NAME': '0.1.8'}
+                        if accepted:
+                            release.verify_apk(archive_path, pin, expected, arm64_only=True)
+                        else:
+                            with self.assertRaisesRegex(ValueError, 'arm64-v8a only'):
+                                release.verify_apk(archive_path, pin, expected, arm64_only=True)
+                        release.verify_apk(archive_path, pin, expected)
+
     def test_repository_api_has_no_trailing_slash(self):
         with patch.object(setup, 'gh', return_value=b'{}') as gh:
             setup.api('')
