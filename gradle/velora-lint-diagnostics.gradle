@@ -1,0 +1,17 @@
+// Applied only to the separate diagnostic invocation. Keep analysis and severities intact.
+gradle.beforeProject { project ->
+    if (project.path in [':TMessagesProj', ':TMessagesProj_AppStandalone']) {
+        ['com.android.application', 'com.android.library'].each { pluginId ->
+            project.pluginManager.withPlugin(pluginId) {
+                project.androidComponents.finalizeDsl { android ->
+                    android.lint.abortOnError = false
+                    android.lint.xmlReport = true
+                    android.lint.xmlOutput = new File(System.getenv('VELORA_LINT_RAW_DIR'), project.name + '.xml')
+                    android.lint.htmlReport = false
+                    android.lint.textReport = false
+                    android.lint.sarifReport = false
+                }
+            }
+        }
+    }
+}

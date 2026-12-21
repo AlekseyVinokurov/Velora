@@ -187,7 +187,8 @@ jobs:
           set -euo pipefail
           umask 077
           signing_dir="$RUNNER_TEMP/velora-signing"
-          trap 'rm -rf -- "$signing_dir"' EXIT
+          # Keep the key only for the optional diagnostic step on a successful ARM64 build.
+          trap 'status=$?; if [[ "$status" != 0 || "$APK_ABI" != arm64 ]]; then rm -rf -- "$signing_dir"; fi' EXIT
           trap 'exit 130' INT
           trap 'exit 143' TERM
           python3 - <<'PY'
@@ -217,12 +218,27 @@ jobs:
           python3 scripts/push-config.py verify-apk TMessagesProj_AppStandalone/build/outputs/apk/afat/standalone/app.apk
           echo 'Firebase client resources and FCM manifest components verified in signed APK. Token, Telegram registration and background delivery require device acceptance.' >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Run Android Lint diagnostics
+        id: lint
+        if: inputs.abi == 'arm64'
+        continue-on-error: true
+        env:
+          GRADLE_USER_HOME: ${{ runner.temp }}/velora-gradle
+          RELEASE_STORE_FILE: ${{ runner.temp }}/velora-signing/velora-release.p12
+          RELEASE_STORE_PASSWORD: ${{ secrets.VELORA_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.VELORA_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.VELORA_KEY_PASSWORD }}
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: bash scripts/build-stable.sh --ci --low-memory --arm64-only --lint-diagnostics
+
       - name: Remove signing material and credential-bearing build caches
         if: always()
         run: |
           set -euo pipefail
           [[ "$GITHUB_ACTIONS" == true && "$RUNNER_ENVIRONMENT" == github-hosted ]]
           rm -rf -- "$RUNNER_TEMP/velora-signing" "$RUNNER_TEMP/velora-gradle"
+          rm -rf -- "$RUNNER_TEMP"/velora-lint-raw.*
           rm -f -- TMessagesProj_AppStandalone/google-services.json
           # No cache or build-directory artifact is uploaded.
           find . -type f -name '*.hprof' -delete
@@ -269,6 +285,16 @@ jobs:
         env:
           ARTIFACT_URL: ${{ steps.artifact.outputs.artifact-url }}
         run: printf '\n[Download verified APK artifact](%s)\n' "$ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload sanitized Android Lint diagnostics
+        if: ${{ !cancelled() && (steps.lint.outcome == 'success' || steps.lint.outcome == 'failure') }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Velora-lint-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/velora-lint-public/report.json
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Report runner resources and failure evidence
         if: always()

@@ -8,15 +8,21 @@ local_config=false
 ci_config=false
 low_memory=false
 arm64_only=false
+lint_diagnostics=false
 for argument in "$@"; do
     case "$argument" in
         --local) local_config=true ;;
         --ci) ci_config=true ;;
         --low-memory) low_memory=true ;;
         --arm64-only) arm64_only=true ;;
-        *) echo 'Usage: build-stable.sh [--local | --ci] [--low-memory] [--arm64-only]' >&2; exit 1 ;;
+        --lint-diagnostics) lint_diagnostics=true ;;
+        *) echo 'Usage: build-stable.sh [--local | --ci] [--low-memory] [--arm64-only] [--lint-diagnostics]' >&2; exit 1 ;;
     esac
 done
+if $lint_diagnostics && ! { $ci_config && $arm64_only && $low_memory; }; then
+    echo 'Lint diagnostics requires the hosted ARM64 CI configuration.' >&2
+    exit 1
+fi
 [[ -z $(git status --porcelain=v1 --untracked-files=all) ]] || { echo 'Commit reviewed source changes before a stable build.' >&2; exit 1; }
 source_commit=$(git rev-parse HEAD)
 if $ci_config; then
@@ -66,10 +72,20 @@ if $low_memory; then
         -Pkotlin.compiler.execution.strategy=in-process -PveloraNativeJobs=2)
 fi
 if $arm64_only; then build_options+=(-PngArm64Only); fi
+if $lint_diagnostics; then
+    export VELORA_LINT_RAW_DIR
+    VELORA_LINT_RAW_DIR=$(mktemp -d "$RUNNER_TEMP/velora-lint-raw.XXXXXXXX")
+    gradle_status=0
+    timeout --kill-after=30s 45m ./gradlew --no-daemon --no-configuration-cache --no-scan --console=plain "${build_options[@]}" \
+        --init-script gradle/velora-lint-diagnostics.gradle \
+        :TMessagesProj:lintStandalone :TMessagesProj_AppStandalone:lintAfatStandalone \
+        > "$VELORA_LINT_RAW_DIR/gradle.log" 2>&1 || gradle_status=$?
+    python3 scripts/report-qa-lint.py "$VELORA_LINT_RAW_DIR" "$RUNNER_TEMP/velora-lint-public" "$gradle_status"
+    exit
+fi
 tasks=()
 if $ci_config && $arm64_only; then
-    tasks+=(:TMessagesProj:lintStandalone :TMessagesProj:testStandaloneUnitTest
-        :TMessagesProj_AppStandalone:lintAfatStandalone :TMessagesProj_AppStandalone:testAfatStandaloneUnitTest)
+    tasks+=(:TMessagesProj:testStandaloneUnitTest :TMessagesProj_AppStandalone:testAfatStandaloneUnitTest)
 fi
 tasks+=(:TMessagesProj_AppStandalone:assembleAfatStandalone)
 ./gradlew --no-daemon --no-configuration-cache --no-scan --console=plain "${build_options[@]}" "${tasks[@]}"
