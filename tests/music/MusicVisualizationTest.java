@@ -9,9 +9,12 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.Components.VideoPlayer;
 import soundgram.music.MusicVisualizationSignal;
+import soundgram.music.MusicVisualizationInput;
 import java.lang.reflect.Field;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.concurrent.*;
+import java.util.concurrent.locks.ReentrantLock;
 
 public final class MusicVisualizationTest {
     private static int checks;
@@ -92,6 +95,59 @@ public final class MusicVisualizationTest {
         signal.stop();signal.feed(tone(16,1,1,false),48000,1,2,25000);
         check(!signal.isEnabled() && !signal.snapshot(levels,25000),"stop releases and rejects late callback");
     }
+    private static void asynchronousInput() throws Exception {
+        MusicVisualizationSignal signal = new MusicVisualizationSignal(0);
+        signal.start();
+        ByteBuffer pcm = tone(16, .5f, 2, false);
+        CountDownLatch holding = new CountDownLatch(1);
+        Thread holder = new Thread(() -> {
+            synchronized(signal) {
+                holding.countDown();
+                try { Thread.sleep(200); } catch (InterruptedException error) { throw new AssertionError(error); }
+            }
+        });
+        holder.start(); check(holding.await(2,TimeUnit.SECONDS), "analyzer contention installed");
+        long start=System.nanoTime();signal.feed(pcm,48000,2,2,1000);
+        long synchronous=System.nanoTime()-start; holder.join();
+        check(synchronous>=TimeUnit.MILLISECONDS.toNanos(100), "direct decoder feed waits for analyzer monitor");
+        signal.clear();
+        MusicVisualizationInput input = new MusicVisualizationInput(signal);
+        try {
+            ReentrantLock lock = (ReentrantLock)get(input,"lock");
+            long offerTime;
+            synchronized(signal) {
+                start=System.nanoTime();input.offer(pcm,48000,2,2,2000);offerTime=System.nanoTime()-start;
+                long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(2);
+                while(!lock.isLocked() && System.nanoTime()<deadline)Thread.sleep(1);
+                check(lock.isLocked(), "worker owns capture and waits for analyzer, never decoder");
+                start=System.nanoTime();
+                for(int i=0;i<1000;i++)input.offer(pcm,48000,2,2,2100+i);
+                input.clear();
+                check(System.nanoTime()-start<TimeUnit.MILLISECONDS.toNanos(100), "saturated tap and decoder flush never wait for FFT");
+                ThreadPoolExecutor worker=(ThreadPoolExecutor)get(input,"worker");
+                check(worker.getQueue().isEmpty(), "no audio analysis backlog under contention");
+            }
+            long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(2);
+            while(lock.isLocked() && System.nanoTime()<deadline)Thread.sleep(1);
+            float[] levels=new float[17];
+            check(!signal.snapshot(levels,2000), "flush invalidates queued and in-progress old PCM");
+            input.offer(pcm,48000,2,2,4000);
+            deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(2);
+            while(!signal.snapshot(levels,4000) && System.nanoTime()<deadline)Thread.sleep(1);
+            check(signal.snapshot(levels,4000) && levels[16]>.3, "fresh decoded samples resume after flush");
+            long accepted=(long)get(input,"lastOffer");
+            input.offer(pcm,48000,2,2,4033);
+            check((long)get(input,"lastOffer")==accepted,"worker wakeups limited to 34ms");
+            input.clear();check(!signal.snapshot(levels,4000),"flush invalidates immediately without monitor wait");
+            System.out.printf(java.util.Locale.ROOT,"D09 host PCM contention: synchronous callback %.2f ms; bounded offer %.2f ms%n",synchronous/1e6,offerTime/1e6);
+        } finally { input.close();signal.stop(); }
+        ThreadPoolExecutor worker=(ThreadPoolExecutor)get(input,"worker");
+        check(worker.awaitTermination(2,TimeUnit.SECONDS),"analysis worker terminates on release");
+        for(byte value:((ByteBuffer)get(input,"pcm")).array()) check(value==0,"captured PCM erased on release");
+        input.offer(pcm,48000,2,2,5000);
+        check(!signal.snapshot(new float[17],5000),"closed input cannot restart capture");
+    }
+
     private static void lifecycle() throws Exception {
         Context context=ApplicationLoader.applicationContext;
         MediaController media=MediaController.getInstance();
@@ -113,6 +169,8 @@ public final class MusicVisualizationTest {
         sink.handleBuffer(bytes);
         check(bytes.position()==position,"actual decoder tap does not consume playback buffer");
         float[] levels=new float[17];
+        long waitUntil=System.nanoTime()+TimeUnit.SECONDS.toNanos(2);
+        while(!first.snapshot(levels,android.os.SystemClock.elapsedRealtime()) && System.nanoTime()<waitUntil) Thread.sleep(1);
         check(first.snapshot(levels,android.os.SystemClock.elapsedRealtime()) && levels[16]>.3,"actual tap publishes decoded audio");
         set(view,"lastSnapshot",0L);view.updatePlayback();
         check(((float[])get(view,"levels"))[16]>.3,"player reads actual signal");
@@ -195,7 +253,7 @@ public final class MusicVisualizationTest {
             check(MusicAppearance.selectedColor()==0xff223344,"other appearance preferences preserved");
             ApplicationLoader.applicationContext.prefs.edit().putInt("music_visualization_mode",99).apply();
             check(MusicAppearance.visualizationMode()==0,"unknown stored mode safely falls back to Off");
-        } else {signal();lifecycle();}
+        } else {signal();asynchronousInput();lifecycle();}
         System.out.println("D07 "+args[0]+" checks passed: "+checks);
     }
 }

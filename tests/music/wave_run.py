@@ -247,6 +247,7 @@ public class MusicWebSearcher {public static class WebTrack {public String title
  public static boolean isArtistMatch(String a,String b){return true;}public static WebTrack searchTrackStrict(String a,String t,int d){return null;}
  public static WebTrack resolveHitmosSync(String t,String a){return null;}}
 ''',
+'soundgram/music/MusicDiagnostics.java': '''package soundgram.music;public class MusicDiagnostics {public enum Event {WAVE_CANDIDATES_MS,WAVE_FIRST_READY_MS}public static long now(){return System.nanoTime()/1000000;}public static void record(Event e,long v,long d){}}''',
 'soundgram/music/MusicSourceResolver.java': '''package soundgram.music;import soundgram.music.wave.*;
 public class MusicSourceResolver {public static final java.util.List<String> attempted=new java.util.concurrent.CopyOnWriteArrayList<>();public static MusicWebSearcher.WebTrack resolveYouTubeCandidate(InnerTubeClient.RawTrack t){attempted.add(t.artist+"/"+t.title);return null;}
  public static MusicWebSearcher.WebTrack resolveAudius(String a,String t,int d){return null;}}

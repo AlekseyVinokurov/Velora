@@ -1615,3 +1615,74 @@ buffering/recovery, закрытие/фон/lock screen, proxy-only и rate limi
 font scale 1.5–2, landscape/insets, все palettes и отсутствие влияния на D07/M05.5.
 Host checks не заменяют Android compile/runtime. Android builds, push, merge,
 CI и публикации не выполнялись. D09 не начинался.
+
+
+## D09: targeted performance and stability — 2026-12-21
+
+Выполнено поверх `4961f33eb`, версия `0.1.8 / 100008` сохранена.
+Проверен ограниченный путь Home → Wave → source resolution → MediaController,
+включая appearance/artwork, PCM и lyrics. Новые providers и зависимости не добавлены.
+
+Подтверждённые причины и исправления:
+
+- Wave запускал синхронный сетевой re-seeding при 1–9 доступных кандидатах.
+  Теперь доступный кандидат разрешается первым; обычная дозагрузка идёт независимо.
+  При пустом пуле сохраняется fallback. Ответ после начального окна 1,8s принимается
+  в дополнительном ограниченном ожидании до 3s перед fallback.
+- CompletionService возвращает seed-запросы в порядке завершения. Старый код связывал
+  continuation с индексом получения, а не исходным seed. Теперь используется Future → seed.
+  Остаток ответов считается по завершённым futures, включая пустые ответы.
+- Повторные фоновые refill/re-seed submissions не имели общей защиты.
+  Один account/session manager теперь держит максимум одну такую задачу в очереди или работе.
+  Stop и отказ executor безопасно отменяют дальнейшую дозагрузку.
+- Aurora FFT/RMS выполнялся синхронно в callback decoded PCM, под монитором signal.
+  `MusicVisualizationInput` переносит анализ в один disposable worker низкого приоритета.
+  Поток создаётся владельцем UI заранее. Callback только копирует до 512 кадров
+  в переиспользуемый буфер размером до 16KiB; исходный ByteBuffer не изменяется.
+  tryLock пропускает декоративный кадр при занятости. Очередь анализа не накапливается.
+  Приём ограничен интервалом 34ms, без новых массивов на кадр.
+  Generation guard отбрасывает результаты до flush; flush не ждёт FFT.
+  Hide/pause/account change/reduced motion используют D07 cleanup; release/error
+  MediaController также закрывает worker. PCM стирается после анализа и закрытия.
+- Отменённые resolution deadlines оставались в ScheduledExecutor до исходного срока.
+  remove-on-cancel удаляет их немедленно; проверены 100 последовательных отмен.
+
+В opt-in локальные diagnostics добавлены `WAVE_CANDIDATES_MS` и `WAVE_FIRST_READY_MS`.
+Обе длительности отсчитываются от `WaveQueueManager.startSession`, после выбора seeds.
+Вторая означает готовность кандидата перед UI callback, а не начало слышимого аудио.
+Для decoder/network фаз остаются `RESOLUTION_MS`, `FIRST_BYTES_MS`, `FIRST_PLAYBACK_MS`.
+События содержат только числовые значения. Автоматического экспорта нет.
+
+Измерения на host, без реальной сети и Android:
+
+| Сценарий | Исходный путь | Исправленный путь |
+| --- | --- | --- |
+| Готовность первого Wave-кандидата; необязательный provider задержан на 500ms; медиана 3 запусков | 529,43ms (`4961f33eb`) | 29,83ms |
+| Callback PCM при занятом на 200ms мониторе анализатора | 202,26ms, прямой feed | 0,61ms, offer |
+
+`tests/music/performance_run.py` компилирует исходный и исправленный production queue
+с одинаковыми локальными provider doubles. Проверены также ответ через 2,1s,
+out-of-order continuation, 100 overlapping refill submissions, stop и prepare-only.
+`visualization_run.py` проверяет настоящий decoder delegate, bounded input, signal,
+FFT/RMS, flush во время анализа, saturation, thread release и D07 lifecycle.
+Цифры показывают устранённые ожидания в этих сценариях. Они не измеряют скорость
+мобильной сети, time-to-audible, энергопотребление или FPS устройства.
+
+Выполнены host runners: `performance_run.py`, `visualization_run.py`, `run.py`,
+`home_run.py`, `wave_run.py`, `persistence_run.py`, `lyrics_run.py`, `player_run.py`,
+`appearance_run.py`, `aurora_run.py`, `network_run.py`, `tests/security/privacy_run.py`.
+Production JVM checks с API doubles, Java syntax, RU/EN и `git diff --check` — PASS.
+JSON fixture: существующий pinned `json-20240303.jar`; загрузки зависимостей нет.
+Регрессии проверяют recovery, quality/MAX, cache limits, account isolation, stale
+responses, lyrics cooldown/cancellation/privacy, M05.5 и D04 restoration.
+По статической трассировке lyrics и Home metadata используют отдельные workers;
+artwork использует существующий ImageReceiver/cache. Их участие в Android jank
+или задержке первого трека без runtime-профиля не подтверждено; эти пути не переписаны.
+TLS, routing restrictions, EQ, providers, queue ranking и SEC01 сохранены.
+
+Остаётся физическая проверка Pixel 8: холодный старт на мобильной сети с локальными
+phase timings, Wi-Fi ↔ mobile/offline recovery, MAX/Auto, EQ/Bluetooth, одновременные
+Home/Wave/lyrics/PCM, смена аккаунта, Apply/Cancel, background/screen-off и reduced motion.
+Нужны Android runtime-проверки памяти, underruns, rendering и длительной сессии.
+Фактические runtime network observations и измерения на устройстве не выполнялись.
+Android builds и действия с release/CI не выполнялись. QA01 не начинался.

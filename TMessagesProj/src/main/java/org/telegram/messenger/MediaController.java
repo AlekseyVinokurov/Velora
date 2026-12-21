@@ -1041,15 +1041,21 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     private boolean wasPlayingAudioBeforePause = false;
     private VideoPlayer audioPlayer = null;
     private volatile soundgram.music.MusicVisualizationSignal musicVisualizationSignal;
+    private volatile soundgram.music.MusicVisualizationInput musicVisualizationInput;
 
     public void setMusicVisualizationSignal(soundgram.music.MusicVisualizationSignal signal) {
+        if (musicVisualizationSignal == signal) return;
+        soundgram.music.MusicVisualizationInput previousInput = musicVisualizationInput;
+        musicVisualizationInput = null;
+        if (previousInput != null) previousInput.close();
         soundgram.music.MusicVisualizationSignal previous = musicVisualizationSignal;
-        if (previous != null && previous != signal) previous.stop();
+        if (previous != null) previous.stop();
         musicVisualizationSignal = signal;
+        musicVisualizationInput = signal == null ? null : new soundgram.music.MusicVisualizationInput(signal);
     }
 
     public void clearMusicVisualizationSignal(soundgram.music.MusicVisualizationSignal signal) {
-        if (musicVisualizationSignal == signal) musicVisualizationSignal = null;
+        if (musicVisualizationSignal == signal) setMusicVisualizationSignal(null);
         signal.stop();
     }
 
@@ -2979,6 +2985,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             if (!canFade && !isCrossfadingToNext) {
                 audioVolume = 1.0f;
             }
+            setMusicVisualizationSignal(null);
             audioPlayer = null;
             isCrossfadingToNext = false;
             Theme.unrefAudioVisualizeDrawable(playingMessageObject);
@@ -3493,6 +3500,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     } catch (Exception e) {
                         FileLog.e(e);
                     }
+                    setMusicVisualizationSignal(null);
                     audioPlayer = null;
                     Theme.unrefAudioVisualizeDrawable(playingMessageObject);
                 } else {
@@ -4596,7 +4604,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 int cfMsEarly = soundgram.music.SoundGramConfig.getCrossfadeDurationMs();
                 boolean isMusicTrackEarly = messageObject.isMusic();
                 boolean shouldFadeInEarly = !messageObject.isVoice() && (cfMsEarly > 0 && isMusicTrackEarly);
-                if (musicVisualizationSignal != null) musicVisualizationSignal.stop();
+                if (musicVisualizationSignal != null) clearMusicVisualizationSignal(musicVisualizationSignal);
                 audioPlayer = new VideoPlayer();
                 if (shouldFadeInEarly) {
                     try {
@@ -4726,22 +4734,22 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 final VideoPlayer visualizedPlayer = audioPlayer;
                 audioPlayer.setAudioVisualizerDelegate(new VideoPlayer.AudioVisualizerDelegate() {
                     @Override public boolean needsMusicPcm() {
-                        soundgram.music.MusicVisualizationSignal signal = musicVisualizationSignal;
+                        soundgram.music.MusicVisualizationInput input = musicVisualizationInput;
                         MessageObject message = playingMessageObject;
-                        return signal != null && audioPlayer == visualizedPlayer && message != null
-                                && message.isMusic() && message.currentAccount == signal.account;
+                        return input != null && audioPlayer == visualizedPlayer && message != null
+                                && message.isMusic() && message.currentAccount == input.signal.account;
                     }
                     @Override public void onMusicPcm(java.nio.ByteBuffer buffer, int rate, int channels, int encoding) {
-                        soundgram.music.MusicVisualizationSignal signal = musicVisualizationSignal;
+                        soundgram.music.MusicVisualizationInput input = musicVisualizationInput;
                         MessageObject message = playingMessageObject;
-                        if (signal != null && audioPlayer == visualizedPlayer && message != null
-                                && message.isMusic() && message.currentAccount == signal.account) {
-                            signal.feed(buffer, rate, channels, encoding, android.os.SystemClock.elapsedRealtime());
+                        if (input != null && audioPlayer == visualizedPlayer && message != null
+                                && message.isMusic() && message.currentAccount == input.signal.account) {
+                            input.offer(buffer, rate, channels, encoding, android.os.SystemClock.elapsedRealtime());
                         }
                     }
                     @Override public void clearMusicPcm() {
-                        soundgram.music.MusicVisualizationSignal signal = musicVisualizationSignal;
-                        if (signal != null && audioPlayer == visualizedPlayer) signal.clear();
+                        soundgram.music.MusicVisualizationInput input = musicVisualizationInput;
+                        if (input != null && audioPlayer == visualizedPlayer) input.clear();
                     }
 
                     @Override
@@ -4899,6 +4907,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                         reporter = null;
                     }
                     audioPlayer.releasePlayer(true);
+                    setMusicVisualizationSignal(null);
                     audioPlayer = null;
                     Theme.unrefAudioVisualizeDrawable(playingMessageObject);
                     isPaused = false;

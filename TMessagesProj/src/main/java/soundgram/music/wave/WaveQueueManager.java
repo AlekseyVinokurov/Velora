@@ -117,6 +117,8 @@ public final class WaveQueueManager {
     private final AtomicInteger playedTracksCount = new AtomicInteger(0);
     private final AtomicInteger candidateDeliveryCounter = new AtomicInteger(0);
     private final AtomicBoolean initialFired = new AtomicBoolean(false);
+    private final AtomicBoolean refillPending = new AtomicBoolean(false);
+    private long startupStarted;
 
     private final WaveHistoryDao historyDb;
     private final long historyAccountId;
@@ -371,6 +373,7 @@ public final class WaveQueueManager {
 
         if (cancelFlag.get()) return;
         isRunning = true;
+        startupStarted = soundgram.music.MusicDiagnostics.now();
         activeSeedIds.clear();
         activeSeedIds.addAll(seedVideoIds);
         for (String id : seedVideoIds) {
@@ -381,11 +384,13 @@ public final class WaveQueueManager {
             try {
                 // 1. Быстрый параллельный запрос радио YouTube Music по сидам
                 CompletionService<InnerTubeClient.NextResult> cs = new ExecutorCompletionService<>(executor);
-                int submitted = 0;
+                Map<Future<InnerTubeClient.NextResult>, String> requests = new HashMap<>();
+                int completed = 0;
                 for (String seedId : seedVideoIds) {
                     try {
-                        cs.submit(() -> InnerTubeClient.fetchRadioBatch(seedId, null, cancelFlag));
-                        submitted++;
+                        Future<InnerTubeClient.NextResult> future = cs.submit(
+                                () -> InnerTubeClient.fetchRadioBatch(seedId, null, cancelFlag));
+                        requests.put(future, seedId);
                     } catch (Exception ignored) {}
                 }
 
@@ -395,19 +400,20 @@ public final class WaveQueueManager {
                 // Ждем первую готовую пачку радио-треков с таймаутом (до 1.8 с) для мгновенного старта
                 long deadline = SystemClock.uptimeMillis() + 1800L;
                 List<List<InnerTubeClient.RawTrack>> batches = new ArrayList<>();
-                for (int i = 0; i < submitted; i++) {
+                while (completed < requests.size()) {
                     long remaining = deadline - SystemClock.uptimeMillis();
-                    if (remaining <= 0 && !batches.isEmpty()) {
+                    if (remaining <= 0) {
                         break;
                     }
                     try {
                         Future<InnerTubeClient.NextResult> f = cs.poll(Math.max(100, remaining), TimeUnit.MILLISECONDS);
                         if (f != null) {
+                            completed++;
                             InnerTubeClient.NextResult nr = f.get();
                             if (nr != null && !nr.tracks.isEmpty()) {
                                 batches.add(nr.tracks);
-                                if (nr.continuationToken != null && i < seedVideoIds.size()) {
-                                    seedContinuationTokens.put(seedVideoIds.get(i), nr.continuationToken);
+                                if (nr.continuationToken != null) {
+                                    seedContinuationTokens.put(requests.get(f), nr.continuationToken);
                                 }
                                 if (batches.size() >= 1) {
                                     break;
@@ -427,11 +433,28 @@ public final class WaveQueueManager {
 
                 int totalCandidates;
                 synchronized (discoveryPool) { totalCandidates = discoveryPool.size() + anchorPool.size(); }
-                if (totalCandidates < 10) {
-                    triggerDynamicReSeeding();
-                }
-
+                // Resolve available candidates first. Refill must not gate the first track.
                 synchronized (discoveryPool) { totalCandidates = discoveryPool.size() + anchorPool.size(); }
+                while (totalCandidates == 0 && completed < requests.size() && !cancelFlag.get()) {
+                    Future<InnerTubeClient.NextResult> future = cs.poll(3, TimeUnit.SECONDS);
+                    if (future == null) break;
+                    completed++;
+                    InnerTubeClient.NextResult result = future.get();
+                    if (result != null) {
+                        addCandidatesFiltered(discoveryPool, result.tracks);
+                        if (result.continuationToken != null) {
+                            seedContinuationTokens.put(requests.get(future), result.continuationToken);
+                        }
+                    }
+                    synchronized (discoveryPool) { totalCandidates = discoveryPool.size() + anchorPool.size(); }
+                }
+                if (totalCandidates == 0 && !cancelFlag.get()) {
+                    triggerDynamicReSeeding();
+                    synchronized (discoveryPool) { totalCandidates = discoveryPool.size() + anchorPool.size(); }
+                }
+                soundgram.music.MusicDiagnostics.record(soundgram.music.MusicDiagnostics.Event.WAVE_CANDIDATES_MS,
+                        soundgram.music.MusicDiagnostics.now() - startupStarted, totalCandidates);
+                if (cancelFlag.get() || !isRunning) return;
                 if (totalCandidates == 0) {
                     FileLog.w(TAG + " candidates pools are empty after start");
                     AndroidUtilities.runOnUIThread(() -> {
@@ -444,7 +467,7 @@ public final class WaveQueueManager {
                 }
 
                 // Фоновый сбор оставшихся радио-батчей
-                final int remainingSubmits = submitted - batches.size();
+                final int remainingSubmits = requests.size() - completed;
                 if (remainingSubmits > 0) {
                     executor.execute(() -> {
                         for (int i = 0; i < remainingSubmits; i++) {
@@ -455,6 +478,9 @@ public final class WaveQueueManager {
                                     InnerTubeClient.NextResult nr = f.get();
                                     if (nr != null && !nr.tracks.isEmpty()) {
                                         addCandidatesFiltered(discoveryPool, nr.tracks);
+                                        if (nr.continuationToken != null) {
+                                            seedContinuationTokens.put(requests.get(f), nr.continuationToken);
+                                        }
                                     }
                                 }
                             } catch (Exception ignored) {}
@@ -462,7 +488,7 @@ public final class WaveQueueManager {
                     });
                 }
 
-                // 3. Запуск буферизации воспроизведения (трек #1 стартует мгновенно!)
+                // Resolve playback independently of the remaining radio batches.
                 runBufferLoop();
 
             } catch (Exception e) {
@@ -712,7 +738,7 @@ public final class WaveQueueManager {
         List<InnerTubeClient.RawTrack> toProcess = new ArrayList<>();
         synchronized (discoveryPool) {
             if (discoveryPool.size() < 20) {
-                executor.execute(this::loadMoreCandidates);
+                scheduleCandidateRefill(false);
             }
             int available = discoveryPool.size() + anchorPool.size();
             int take = Math.min(available, Math.max(targetCount * 3, targetCount == 1 ? 6 : 14));
@@ -751,6 +777,8 @@ public final class WaveQueueManager {
                         resolved.add(msg);
                         // Мгновенный запуск первого трека сессии!
                         if (initialFired.compareAndSet(false, true)) {
+                            soundgram.music.MusicDiagnostics.record(soundgram.music.MusicDiagnostics.Event.WAVE_FIRST_READY_MS,
+                                    soundgram.music.MusicDiagnostics.now() - startupStarted, 1);
                             ArrayList<MessageObject> first = new ArrayList<>();
                             first.add(msg);
                             synchronized (playBuffer) {
@@ -779,7 +807,7 @@ public final class WaveQueueManager {
      * Фоновый цикл поддержания буфера воспроизведения пачками треков.
      */
     private void runBufferLoop() {
-        // 1. Сверхбыстрый старт: находим ровно 1 трек (< 1 сек) и сразу запускаем воспроизведение
+        // Deliver the first verified candidate before filling the rest of the queue.
         List<MessageObject> firstTrack = resolveBatch(1);
         if (firstTrack.isEmpty() && !initialFired.get()) {
             triggerDynamicReSeeding();
@@ -863,7 +891,7 @@ public final class WaveQueueManager {
 
                 synchronized (discoveryPool) {
                     if (discoveryPool.size() < 20) {
-                        executor.execute(this::loadMoreCandidates);
+                        scheduleCandidateRefill(false);
                     }
                 }
 
@@ -926,9 +954,23 @@ public final class WaveQueueManager {
         return 0;
     }
 
-    /**
-     * Дозагрузка кандидатов по continuationToken лучшего сида YouTube Music.
-     */
+    /** Keep at most one asynchronous refill queued or running for this session. */
+    private void scheduleCandidateRefill(boolean reseed) {
+        if (cancelFlag.get() || !isRunning || !refillPending.compareAndSet(false, true)) return;
+        try {
+            executor.execute(() -> {
+                try {
+                    if (!cancelFlag.get() && isRunning) {
+                        if (reseed) triggerDynamicReSeeding();
+                        else loadMoreCandidates();
+                    }
+                } finally { refillPending.set(false); }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException stopped) {
+            refillPending.set(false);
+        }
+    }
+
     private void loadMoreCandidates() {
         if (cancelFlag.get() || !isRunning) return;
 
@@ -1281,11 +1323,7 @@ public final class WaveQueueManager {
         completedSessionTracks.add(track);
         int total = playedTracksCount.incrementAndGet();
         if (total % RE_SEED_INTERVAL == 0) {
-            try {
-                executor.execute(this::triggerDynamicReSeeding);
-            } catch (java.util.concurrent.RejectedExecutionException ignored) {
-                // Session was stopped between the check and submission.
-            }
+            scheduleCandidateRefill(true);
         }
     }
 

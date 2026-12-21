@@ -191,6 +191,11 @@ public class MusicReliabilityTest {
         session.resolve(request(), result->{check(result.status==MusicResolutionSession.Status.READY,"new selection resolves");fresh.countDown();});
         await(fresh);release.countDown();Thread.sleep(30);
         check(stale.get()==0,"old blocking request cannot deliver after new selection");session.cancel();
+        java.lang.reflect.Field timerField=MusicResolutionSession.class.getDeclaredField("timer");
+        timerField.setAccessible(true);
+        ScheduledThreadPoolExecutor deadlines=(ScheduledThreadPoolExecutor)timerField.get(session);
+        for(int i=0;i<100;i++) {session.resolve(request(), ignored->{});session.cancel();}
+        check(deadlines.getQueue().isEmpty(),"cancelled selection deadlines are removed immediately");
         CountDownLatch timeout=new CountDownLatch(1), blocked=new CountDownLatch(1);AtomicInteger delivered=new AtomicInteger();
         MusicResolutionSession slow=new MusicResolutionSession((r,c)->{ignoreInterrupt(blocked);return track("https://cdn.example/late");},40);
         slow.resolve(request(), result->{check(result.status==MusicResolutionSession.Status.TIMEOUT,"deadline distinguishes timeout");delivered.incrementAndGet();timeout.countDown();});

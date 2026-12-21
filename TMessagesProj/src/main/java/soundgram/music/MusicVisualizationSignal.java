@@ -2,6 +2,7 @@ package soundgram.music;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** In-memory summaries of decoded PCM. Never owns or changes the playback buffer. */
 public final class MusicVisualizationSignal {
@@ -16,6 +17,8 @@ public final class MusicVisualizationSignal {
     private final float[] bands = new float[BANDS];
     public final int account;
     private boolean enabled;
+    private final AtomicLong revision = new AtomicLong();
+    private long workingRevision, analyzedRevision = -1;
     private int count, sampleRate, channels, encoding;
     private long lastAnalysis = Long.MIN_VALUE / 2;
     private float amplitude;
@@ -38,7 +41,15 @@ public final class MusicVisualizationSignal {
     public synchronized void start() { enabled = true; }
     public synchronized boolean isEnabled() { return enabled; }
     public synchronized void stop() { enabled = false; clear(); }
+    /** Invalidates queued/in-progress analysis without waiting on the decoder thread. */
+    public long revision() { return revision.get(); }
+    public void invalidate() { revision.incrementAndGet(); }
+
     public synchronized void clear() {
+        invalidate();
+        clearSamples();
+    }
+    private void clearSamples() {
         for (float[] channel : samples) Arrays.fill(channel, 0);
         Arrays.fill(real, 0); Arrays.fill(imaginary, 0); Arrays.fill(bands, 0);
         count = 0; amplitude = 0; lastAnalysis = Long.MIN_VALUE / 2;
@@ -46,9 +57,14 @@ public final class MusicVisualizationSignal {
 
     /** Android PCM16 (2) and float (4), interleaved little endian. Other formats use static fallback. */
     public synchronized void feed(ByteBuffer input, int rate, int channelCount, int format, long now) {
-        if (!enabled) return;
+        feed(input, rate, channelCount, format, now, revision.get());
+    }
+
+    synchronized void feed(ByteBuffer input, int rate, int channelCount, int format, long now, long expected) {
+        if (!enabled || expected != revision.get()) return;
+        if (workingRevision != expected) { clearSamples(); workingRevision = expected; }
         if (rate != sampleRate || channels != channelCount || encoding != format) {
-            clear(); sampleRate = rate; channels = channelCount; encoding = format;
+            clearSamples(); sampleRate = rate; channels = channelCount; encoding = format;
         }
         if (rate <= 0 || channelCount < 1 || channelCount > 8 || (format != 2 && format != 4)) return;
         if (now - lastAnalysis < FRAME_MS) return;
@@ -91,7 +107,7 @@ public final class MusicVisualizationSignal {
         for (int band = 0; band < BANDS; band++) bands[band] = Math.min(1, (float) Math.sqrt(bands[band]));
         // Only bounded band levels and RMS survive until the next frame.
         Arrays.fill(real, 0); Arrays.fill(imaginary, 0);
-        lastAnalysis = now;
+        lastAnalysis = now; analyzedRevision = workingRevision;
     }
 
     private void transform() {
@@ -117,7 +133,7 @@ public final class MusicVisualizationSignal {
 
     /** Destination has BANDS + 1 entries; the last entry is RMS. Silence is valid data. */
     public synchronized boolean snapshot(float[] destination, long now) {
-        boolean available = enabled && now >= lastAnalysis && now - lastAnalysis <= STALE_MS;
+        boolean available = enabled && analyzedRevision == revision.get() && now >= lastAnalysis && now - lastAnalysis <= STALE_MS;
         for (int i = 0; i < BANDS; i++) destination[i] = available ? bands[i] : 0;
         destination[BANDS] = available ? amplitude : 0;
         return available;

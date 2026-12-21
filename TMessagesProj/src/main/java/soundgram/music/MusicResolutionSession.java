@@ -46,7 +46,7 @@ public final class MusicResolutionSession {
     };
     private final ThreadPoolExecutor workers = new ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(1), THREADS, new ThreadPoolExecutor.AbortPolicy());
-    private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(THREADS);
+    private final ScheduledThreadPoolExecutor timer = new ScheduledThreadPoolExecutor(1, THREADS);
     private final Resolver resolver;
     private final long timeoutMs;
     private Ticket current;
@@ -55,6 +55,7 @@ public final class MusicResolutionSession {
     MusicResolutionSession(Resolver resolver, long timeoutMs) {
         this.resolver = resolver;
         this.timeoutMs = timeoutMs;
+        timer.setRemoveOnCancelPolicy(true);
         workers.allowCoreThreadTimeOut(true);
     }
 

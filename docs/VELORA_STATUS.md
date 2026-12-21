@@ -1,5 +1,37 @@
 # Velora: состояние проекта
 
+## D09: targeted music performance and stability — 2026-12-21
+
+Выполнено поверх `4961f33eb`, версия `0.1.8 / 100008` сохранена.
+Убрано подтверждённое ожидание сетевого re-seeding перед первым Wave-кандидатом
+при непустом пуле. Исправлены привязка continuation к seed, подсчёт завершённых
+radio requests и обработка позднего первого ответа. Повторные фоновые дозагрузки
+объединены в одну задачу на session manager.
+
+Aurora FFT/RMS вынесен из audio callback в один disposable worker низкого приоритета.
+Callback использует bounded reusable PCM copy и tryLock; занятой анализатор пропускает
+декоративный кадр. Flush инвалидирует старые результаты без ожидания FFT.
+Сохранены 34ms interval, static fallback, D07 lifecycle, account isolation и PCM privacy.
+Player release/error закрывает worker. Отменённые source-resolution deadlines
+немедленно удаляются из timer queue.
+
+Host-сравнение с `4961f33eb`: первый Wave-кандидат 529,43 → 29,83ms, медиана трёх
+запусков с искусственной задержкой необязательного provider 500ms.
+При занятом на 200ms анализаторе PCM callback: 202,26ms direct feed → 0,61ms offer.
+Это контролируемые host-сценарии, не измерения Pixel 8 или мобильной сети.
+Добавлены opt-in local timings WAVE_CANDIDATES_MS/WAVE_FIRST_READY_MS без metadata.
+
+D09 startup/late reply/continuation/refill checks: 7 baseline и 23 fixed — PASS.
+PCM/signal/lifecycle: 22175 проверок и 4 restore — PASS.
+M02/M04/quality/cache/diagnostics, Home/Wave/M05.5, D04 persistence, D02 appearance,
+D05/D06/D08, routing/TLS и SEC01 host regressions — PASS. `git diff --check` — PASS.
+Детали и воспроизводимые команды: [MUSIC_SOURCES.ru.md](MUSIC_SOURCES.ru.md#d09-targeted-performance-and-stability--2026-12-21).
+
+Физическая приёмка остаётся: холодный mobile startup и реальные phase timings,
+network transitions/recovery, MAX/EQ/Bluetooth, совместные Home/Wave/lyrics/PCM,
+account switching, фон/screen-off/reduced motion, память и длинные сессии.
+Android builds, push/merge, CI/release действия не выполнялись. QA01 не начинался.
+
 ## D08: synchronized Aurora lyrics — 2026-12-16
 
 Завершено поверх `d629098e4`, версия `0.1.8 / 100008` сохранена.

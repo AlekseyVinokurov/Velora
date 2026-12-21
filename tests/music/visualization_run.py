@@ -41,7 +41,7 @@ delegate = method(media, 'new VideoPlayer.AudioVisualizerDelegate()')
 STUBS['org/telegram/messenger/MediaController.java'] = '''package org.telegram.messenger;import org.telegram.ui.Components.VideoPlayer;import org.telegram.ui.ActionBar.Theme;public class MediaController {
  private static final MediaController instance=new MediaController();public static MediaController getInstance(){return instance;}
  public boolean paused,buffering,downloading,resolving;public MessageObject playingMessageObject=new MessageObject();public VideoPlayer audioPlayer;
- private volatile soundgram.music.MusicVisualizationSignal musicVisualizationSignal;private int musicVisualizationAccount=-1;
+ private volatile soundgram.music.MusicVisualizationSignal musicVisualizationSignal;private volatile soundgram.music.MusicVisualizationInput musicVisualizationInput;private int musicVisualizationAccount=-1;
  public MessageObject getPlayingMessageObject(){return playingMessageObject;}public boolean isMessagePaused(){return paused;}public boolean isBuffering(){return buffering;}public boolean isDownloadingCurrentMessage(){return downloading;}public boolean isResolvingMusic(MessageObject m){return resolving;}
  public soundgram.music.MusicVisualizationSignal signal(){return musicVisualizationSignal;}
  public VideoPlayer.AudioVisualizerDelegate install(VideoPlayer visualizedPlayer){audioPlayer=visualizedPlayer;return ''' + delegate + ';}\n'+method(media,'    public void setMusicVisualizationSignal(')+ '\n'+method(media,'    public void clearMusicVisualizationSignal(')+'}'
@@ -66,13 +66,13 @@ assert localized['values-ru']==localized['values-ru-rRU']
 assert all(localized['values'][k]!=localized['values-ru'][k] for k in keys)
 STUBS['org/telegram/messenger/R.java'] = STUBS['org/telegram/messenger/R.java'].replace('public static class string {', 'public static class string {public static final int Cancel=100000;')
 production = [SRC/'soundgram/ui'/(name+'.java') for name in ('MusicPalette','MusicAppearance','SoundGramDesignTokens','MusicThemeBinding','MusicPlayerMotion','MusicVisualizationView')]
-production += [SRC/'soundgram/music/MusicVisualizationSignal.java', SRC/'soundgram/music/wave/WaveRecommendationMode.java']
+production += [SRC/'soundgram/music/MusicVisualizationSignal.java', SRC/'soundgram/music/MusicVisualizationInput.java', SRC/'soundgram/music/wave/WaveRecommendationMode.java']
 # Boundaries not covered by host doubles: real Tee preserves playback bytes; no microphone/platform Visualizer.
 tee = (ROOT/'TMessagesProj_Modules/media/libraries/exoplayer/src/main/java/androidx/media3/exoplayer/audio/TeeAudioProcessor.java').read_text()
 assert 'handleBuffer(Util.createReadOnlyByteBuffer(inputBuffer))' in tee
 assert 'replaceOutputBuffer(remaining).put(inputBuffer).flip()' in tee
 assert video.index('audioVisualizerDelegate.onMusicPcm(buffer,') < video.index('if (!audioVisualizerDelegate.needUpdate())')
-assert 'if (musicVisualizationSignal != null) musicVisualizationSignal.stop();\n                audioPlayer = new VideoPlayer();' in media
+assert 'if (musicVisualizationSignal != null) clearMusicVisualizationSignal(musicVisualizationSignal);\n                audioPlayer = new VideoPlayer();' in media
 player = (SRC/'org/telegram/ui/Components/AudioPlayerAlert.java').read_text()
 assert 'musicVisualizationView.dispose();' in method(player,'    public void dismiss(')
 assert 'musicVisualizationView.updatePlayback();' in method(player,'    private void updateAudioQuality(')
