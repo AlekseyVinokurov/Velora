@@ -2211,7 +2211,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                     currentSheetAnimation.setDuration(200);
                     currentSheetAnimation.setInterpolator(CubicBezierInterpolator.DEFAULT);
                 } else {
-                    currentSheetAnimation.setDuration(duration = 250);
+                    currentSheetAnimation.setDuration(duration = getSlideDismissDuration());
                     currentSheetAnimation.setInterpolator(CubicBezierInterpolator.EASE_OUT);
                 }
                 currentSheetAnimation.addListener(new AnimatorListenerAdapter() {
@@ -2331,6 +2331,10 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 FileLog.e(e, false);
             }
         }
+    }
+
+    protected int getSlideDismissDuration() {
+        return 250;
     }
 
     protected boolean onCustomCloseAnimation() {

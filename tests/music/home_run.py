@@ -99,7 +99,7 @@ public class RecyclerView extends ViewGroup {
  public abstract static class Adapter<T extends ViewHolder> {
   public abstract int getItemCount(); public abstract T onCreateViewHolder(ViewGroup p,int t);public abstract void onBindViewHolder(T h,int p);
   public long getItemId(int p){return p;}public int getItemViewType(int p){return 0;}
-  public void notifyDataSetChanged(){}public void setHasStableIds(boolean b){}
+  public void onViewRecycled(T holder){}public void notifyDataSetChanged(){}public void setHasStableIds(boolean b){}
  }
 }''',
 'org/telegram/ui/Components/RecyclerListView.java': '''package org.telegram.ui.Components;import android.view.*;import android.content.Context;
@@ -127,7 +127,7 @@ STUBS['android/view/View.java'] = STUBS['android/view/View.java'].replace('publi
  'public boolean heading,focusable;public int minimumHeight,visibility,left,top,right,bottom;public Object background;public String description;'
  'public void setVisibility(int v){visibility=v;}public void setPadding(int a,int b,int c,int d){left=a;top=b;right=c;bottom=d;}'
  'public int getPaddingLeft(){return left;}public int getPaddingTop(){return top;}public int getPaddingRight(){return right;}public int getPaddingBottom(){return bottom;}'
- 'public int getTop(){return 0;}public void setSaveEnabled(boolean b){}public void setFocusable(boolean b){focusable=b;}'
+ 'public int getLeft(){return 0;}public int getTop(){return 0;}public void setSaveEnabled(boolean b){}public void setFocusable(boolean b){focusable=b;}'
  'public void setMinimumHeight(int h){minimumHeight=h;}public void setImportantForAccessibility(int b){}')
 STUBS['android/view/View.java'] = STUBS['android/view/View.java'].replace('public void setContentDescription(String s){}','public void setContentDescription(String s){description=s;}')
 STUBS['android/view/ViewGroup.java'] = STUBS['android/view/ViewGroup.java'].replace('public void addView(View v,Object p){}',
@@ -211,13 +211,13 @@ media = (SRC / 'org/telegram/messenger/MediaController.java').read_text()
 assert 'message.updateMusicArtwork(result.track.coverUrl);' in media
 assert 'LocaleController.getString(R.string.sg_music_resolving)' in media
 assert 'R.string.sg_music_timeout : R.string.sg_music_unavailable' in media
-mini = channel[channel.index('    public class MiniPlayerView'):channel.index('    private void loadNextSearchPage')]
+mini = channel[channel.index('    public static class MiniPlayerView'):channel.index('    private void loadNextSearchPage')]
 assert 'SoundGramDesignTokens::makeMiniPlayerDrawable' in mini
 assert 'setAudioCover(coverImage, playing,' in mini
 assert 'BlurredBackground' not in mini
 assert 'musicHome.setBottomInset(pad)' in channel
 hero = method(channel, '    private FrameLayout createWavePage(')
-assert 'new soundgram.ui.AuroraWaveView(context)' in hero
+assert 'new soundgram.ui.AuroraMotionView(context)' in hero
 assert 'presentFragment(new AuroraWaveFragment(currentAccount))' in hero
 assert 'freqBanner' not in hero and 'FREQUENCIES' not in hero
 assert 'selectWaveGenre(genre)' in hero and 'applyWaveGenre(context, selectedWaveGenre())' in hero

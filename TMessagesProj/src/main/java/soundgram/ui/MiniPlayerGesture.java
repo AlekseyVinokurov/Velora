@@ -1,16 +1,17 @@
 package soundgram.ui;
 
-/** One-finger horizontal intent. Vertical intent and cancellation are terminal for this gesture. */
+/** Lock one axis until release. Cancellation cannot become a skip or expansion. */
 public final class MiniPlayerGesture {
     private float startX, startY;
-    private boolean rejected, horizontal;
+    private boolean rejected, horizontal, vertical;
     public void begin(float x, float y, boolean onControl) {
-        startX = x; startY = y; rejected = onControl; horizontal = false;
+        startX = x; startY = y; rejected = onControl; horizontal = vertical = false;
     }
     public boolean move(float x, float y, float slop) {
         if (rejected) return false;
         float dx = Math.abs(x - startX), dy = Math.abs(y - startY);
-        if (!horizontal && dy > slop && dy >= dx) { cancel(); return false; }
+        if (!horizontal && dy > slop && dy >= dx) vertical = true;
+        if (vertical) return true;
         if (!horizontal && dx > slop * 2 && dx > dy * 1.8f) horizontal = true;
         return horizontal;
     }
@@ -22,6 +23,11 @@ public final class MiniPlayerGesture {
         cancel();
         return result;
     }
+    public float horizontalOffset(float x) { return horizontal ? x - startX : 0; }
+    public float verticalOffset(float y) { return vertical ? y - startY : 0; }
+    public boolean expands(float x, float y, float threshold) {
+        return vertical && !rejected && startY - y >= threshold && startY - y > Math.abs(x - startX) * 1.5f;
+    }
     public boolean isHorizontal() { return horizontal; }
-    public void cancel() { rejected = true; horizontal = false; }
+    public void cancel() { rejected = true; horizontal = vertical = false; }
 }

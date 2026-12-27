@@ -4,7 +4,6 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.animation.DecelerateInterpolator;
@@ -16,13 +15,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 
-/**
- * RadioSectionStripView:
- * Two text tabs in one line (home and library), 14 px,
- * active #EEEEEE / 500, inactive #8A8A8A, no background and no borders.
- * Below the tabs is an analog radio dial with 61 tick marks (every 10th is higher),
- * with a sliding accent arrow 2x12 px (#C8F169) moving to the center of the active tab (200 ms ease-out).
- */
+/** Home and library tabs with an accent needle that follows the pager. */
 public class RadioSectionStripView extends FrameLayout {
 
     public interface OnTabSelectedListener {
@@ -30,7 +23,7 @@ public class RadioSectionStripView extends FrameLayout {
     }
 
     private final TextView[] tabViews = new TextView[2];
-    private final String[] tabTitles = {LocaleController.getString(R.string.sg_home_tab), "Библиотека"};
+    private final String[] tabTitles = {LocaleController.getString(R.string.sg_home_tab), LocaleController.getString(R.string.sg_source_library)};
 
     private int selectedTab = 1; // Default: Библиотека
     private float arrowPositionX = -1f;
@@ -39,7 +32,6 @@ public class RadioSectionStripView extends FrameLayout {
 
     private final Paint tickPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path arrowPath = new Path();
 
     private static final int NUM_TICKS = 61;
 
@@ -62,7 +54,7 @@ public class RadioSectionStripView extends FrameLayout {
             final int index = i;
             TextView tv = new TextView(context);
             tv.setText(tabTitles[i]);
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
             tv.setGravity(Gravity.CENTER);
             tv.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
             tv.setPadding(0, AndroidUtilities.dp(4), 0, AndroidUtilities.dp(6));
@@ -93,7 +85,7 @@ public class RadioSectionStripView extends FrameLayout {
 
         float targetX = getTabCenterX(index);
         if (targetX <= 0) {
-            post(() -> setSelectedTab(index, false));
+            arrowPositionX = -1;
             return;
         }
 
@@ -101,7 +93,7 @@ public class RadioSectionStripView extends FrameLayout {
             arrowAnimator.cancel();
         }
 
-        if (animate && arrowPositionX > 0) {
+        if (animate && arrowPositionX > 0 && MusicPlayerMotion.allowed(this)) {
             arrowAnimator = ValueAnimator.ofFloat(arrowPositionX, targetX);
             arrowAnimator.setDuration(200);
             arrowAnimator.setInterpolator(new DecelerateInterpolator());
@@ -157,6 +149,7 @@ public class RadioSectionStripView extends FrameLayout {
         for (int i = 0; i < 2; i++) {
             if (tabViews[i] == null) continue;
             boolean active = (i == selectedTab);
+            tabViews[i].setSelected(active);
             tabViews[i].setTextColor(active ? SoundGramDesignTokens.getTextColor() : SoundGramDesignTokens.getTextMutedColor());
             tabViews[i].setAlpha(1.0f);
         }
@@ -165,10 +158,16 @@ public class RadioSectionStripView extends FrameLayout {
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
-        if (arrowPositionX <= 0) {
+        if (changed || arrowPositionX <= 0) {
             arrowPositionX = getTabCenterX(selectedTab);
             invalidate();
         }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (arrowAnimator != null) arrowAnimator.cancel();
+        super.onDetachedFromWindow();
     }
 
     @Override

@@ -565,4 +565,24 @@
     <string name="sg_lyrics_seek">Seek to this line</string>
     <string name="sg_lyrics_credit">Lyrics © respective rights holders</string>
     <string name="sg_lyrics_sync_unavailable">Playback position is unavailable on this route. Lyrics remain readable without synchronization.</string>
+    <string name="sg_ui_downloads">Downloads</string>
+    <string name="sg_ui_title_sort">Sort by title</string>
+    <string name="sg_ui_artist_sort">Sort by artist</string>
+    <string name="sg_ui_clear">Clear recent searches</string>
+    <string name="sg_ui_combined">All sources</string>
+    <string name="sg_ui_catalog">Catalog</string>
+    <string name="sg_ui_star">Save to favorites</string>
+    <string name="sg_ui_unstar">Remove from favorites</string>
+    <string name="sg_ui_seek">Track position</string>
+    <string name="sg_ui_singles">Singles</string>
+    <string name="sg_ui_single">Single</string>
+    <string name="sg_ui_artist_wave">Artist radio</string>
+    <string name="sg_ui_collapse">Collapse</string>
+    <string name="sg_ui_all">Show all</string>
+    <string name="sg_ui_empty_albums">No saved albums</string>
+    <string name="sg_ui_save_album">Toggle saved album</string>
+    <string name="sg_ui_recent">Recent searches</string>
+    <string name="sg_appearance_surfaces">OLED dark and warm light follow your app theme.</string>
+    <string name="sg_ui_create">Create your first playlist</string>
+    <string name="sg_ui_collect">Collect your favorite tracks</string>
 </resources>

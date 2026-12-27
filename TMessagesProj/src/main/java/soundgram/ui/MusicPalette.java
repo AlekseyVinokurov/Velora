@@ -13,8 +13,8 @@ public final class MusicPalette {
     public final int accent, accentText, onAccent, hover, selection, border, control, gradient;
 
     public MusicPalette(boolean dark, int themeBackground, int themeSurface, int color) {
-        background = dark ? 0xFF101116 : luminance(themeBackground) >= .5 ? opaque(themeBackground) : 0xFFF7F8FC;
-        surface = dark ? 0xFF1C1E24 : luminance(themeSurface) >= .5 ? opaque(themeSurface) : 0xFFFFFFFF;
+        background = dark ? 0xFF000000 : luminance(themeBackground) >= .5 ? blend(themeBackground, 0xFFFFE5BB, .22) : 0xFFF9F5ED;
+        surface = dark ? 0xFF171719 : luminance(themeSurface) >= .5 ? opaque(themeSurface) : 0xFFFFFFFF;
         raised = blend(surface, dark ? 0xFFFFFFFF : 0xFF000000, .035);
         placeholder = blend(surface, dark ? 0xFFFFFFFF : 0xFF000000, .08);
         accent = opaque(color);

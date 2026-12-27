@@ -8,6 +8,11 @@ import android.view.View;
 
 /** Original decorative Aurora ribbons. No frames, timers, network or playback sampling. */
 public class AuroraWaveView extends View {
+    private float phase;
+    protected void setPhase(float value) {
+        phase = value;
+        invalidate();
+    }
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path ribbon = new Path();
 
@@ -25,12 +30,12 @@ public class AuroraWaveView extends View {
         float width = getWidth(), height = getHeight();
         paint.setColor(SoundGramDesignTokens.getAccentColor());
         paint.setStrokeWidth(org.telegram.messenger.AndroidUtilities.dp(2));
-        for (int i = 0; i < 5; i++) {
-            float shift = height * i * 0.08f;
+        for (int i = 0; i < 8; i++) {
+            float shift = height * (i * .052f + .12f * (float) Math.sin(phase * 4 + i * .48f));
             ribbon.reset();
             ribbon.moveTo(0, height * 0.6f + shift);
-            ribbon.cubicTo(width * 0.28f, -height * 0.25f + shift,
-                    width * 0.65f, height * 1.2f - shift, width, height * 0.25f + shift);
+            ribbon.cubicTo(width * (.18f + .21f * phase), -height * .46f + shift,
+                    width * (.82f - .24f * phase), height * 1.4f - shift, width, height * 0.25f + shift);
             paint.setAlpha(40 + i * 22);
             canvas.drawPath(ribbon, paint);
         }

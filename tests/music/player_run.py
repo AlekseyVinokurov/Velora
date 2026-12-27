@@ -48,6 +48,10 @@ STUBS['soundgram/music/SoundGramTTS.java'] = 'package soundgram.music;public cla
 # Execute the actual dispatch method, not a separate model of its integration.
 dispatch = method(mini,'        public boolean dispatchTouchEvent(')
 STUBS['soundgram/ui/MiniHarness.java'] = '''package soundgram.ui;import android.view.*;import org.telegram.messenger.*;public class MiniHarness extends android.widget.FrameLayout {
+ private MessageObject gestureTrack;private boolean feedback;public int opens;
+ private static class Progress {int getTop(){return 54;}} private Progress playbackProgress;
+ public void enableProgress(){playbackProgress=new Progress();}
+ public void performClick(){opens++;}private void settleMini(){}private void dragMini(float x,float y){}
  private final MiniPlayerGesture swipe=new MiniPlayerGesture();private boolean consumingSwipe;private View controlRow;private final int currentAccount=0;
  public MiniHarness(){super(ApplicationLoader.applicationContext);}public void control(boolean present){controlRow=present?new View(getContext()):null;}
 ''' + dispatch + method(mini, '        private MessageObject getAccountPlayingMessage(') + '}'
@@ -99,6 +103,14 @@ keys = set(re.findall(r'R.string.(sg_player_\w+)',player+mini))
 for folder in ('values','values-ru','values-ru-rRU'):
     entries=ET.parse(res/folder/'strings_soundgram.xml').getroot()
     for key in keys: assert len(entries.findall("string[@name='"+key+"']"))==1,(folder,key)
+for signature in ('    private void openSearch(', '    private void closeSearch(', '    private void refreshFilteredLibrary(',
+                  '    public void onPause(', '    public void onResume(', '    private void onSearchInputChanged('):
+    body = method(channel, signature)
+    assert not re.search(r'\b(playMessage|setPlaylist|pauseMessage|cancelPendingCatalogPlayback|cleanupPlayer|startGenreWave)\(', body), signature
+assert 'searchField.setText(' not in method(channel,'    private void closeSearch(')
+assert 'libraryPosition' in method(channel,'    private void closeSearch(')
+assert 'searchPosition' in method(channel,'    private void openSearch(')
+assert 'if (musicSurface) continue;' in player and 'else if (!musicSurface)' in player
 assert 'cleanupPlayer' not in dispatch and 'ACTION_CANCEL' in dispatch
 assert player.count('queueButton = new RLottieImageView') == 1
 assert 'utilityControls.addView(queueButton' in player and 'showQueueSheet();' in player

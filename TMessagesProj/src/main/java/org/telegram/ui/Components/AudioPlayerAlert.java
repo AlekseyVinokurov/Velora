@@ -1019,8 +1019,17 @@ public class AudioPlayerAlert extends BottomSheet
                 .start();
     }
 
+    private final boolean musicSurface;
+    private TextView starTab;
+
     public AudioPlayerAlert(final Context context, Theme.ResourcesProvider resourcesProvider) {
+        this(context, resourcesProvider, false);
+    }
+
+    public AudioPlayerAlert(final Context context, Theme.ResourcesProvider resourcesProvider, boolean fromMusic) {
         super(context, true, resourcesProvider);
+        musicSurface = fromMusic;
+        if (musicSurface) openDuration = soundgram.ui.SoundGramDesignTokens.PLAYER_OPEN_MS;
         instance = this;
         occupyNavigationBar = true;
         fixNavigationBar(0x00000000);
@@ -1328,8 +1337,15 @@ public class AudioPlayerAlert extends BottomSheet
                 artworkTint = soundgram.ui.MusicAppearance.palette().accent;
                 playerTintBitmap = bitmap;
                 if (bitmap != null && !bitmap.isRecycled()) {
-                    try { artworkTint = AndroidUtilities.calcBitmapColor(bitmap); }
-                    catch (RuntimeException error) { FileLog.e(error); }
+                    org.telegram.messenger.Utilities.themeQueue.postRunnable(() -> {
+                        int color = bitmap.isRecycled() ? 0 : AndroidUtilities.calcBitmapColor(bitmap);
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (color == 0 || isDismissed() || playerTintBitmap != bitmap) return;
+                            artworkTint = color;
+                            updatePlayerBackground();
+                            if (musicVisualizationView != null) musicVisualizationView.setArtworkColor(color);
+                        });
+                    });
                 }
                 updatePlayerBackground();
                 if (musicVisualizationView != null) musicVisualizationView.setArtworkColor(artworkTint);
@@ -1410,15 +1426,21 @@ public class AudioPlayerAlert extends BottomSheet
         lyricsChip.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(6), AndroidUtilities.dp(14), AndroidUtilities.dp(6));
         lyricsChip.setBackground(soundgram.ui.SoundGramDesignTokens.makePillDrawable(getThemedColor(Theme.key_featuredStickers_addButton), 999));
         lyricsChip.setOnClickListener(v -> toggleLyrics());
-        coverFrame.addView(lyricsChip, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 10, 10));
+        if (musicSurface) {
+            installPlayerDrag(coverFrame, playerScroll);
+            installPlayerDrag(playerTopBar, playerScroll);
+        } else coverFrame.addView(lyricsChip, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 10, 10));
 
         playerUiContainer.addView(coverFrame, LayoutHelper.createLinear(coverWidthDp, coverHeightDp, 0, 16, 0, 20));
         musicVisualizationView = new soundgram.ui.MusicVisualizationView(context, currentAccount);
         musicVisualizationView.setArtworkColor(artworkTint);
+        if (musicSurface) playerUiContainer.addView(playerTabs(context),
+                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 8));
         playerUiContainer.addView(musicVisualizationView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         playerScroll.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
             int available = Math.max(dp(96), playerScroll.getWidth() - playerScroll.getPaddingLeft() - playerScroll.getPaddingRight());
             int size = Math.min(dp(360), available);
+            if (musicSurface) size = Math.min(size, Math.max(dp(160), (int) (playerScroll.getHeight() * .42f)));
             android.view.ViewGroup.LayoutParams frame = coverFrame.getLayoutParams();
             if (frame.width != size || frame.height != size) {
                 frame.width = size; frame.height = size; coverFrame.setLayoutParams(frame);
@@ -2745,9 +2767,11 @@ public class AudioPlayerAlert extends BottomSheet
         int start = displayedPlayerTint;
         playerColorTransition = ValueAnimator.ofFloat(0, 1);
         playerColorTransition.setDuration(soundgram.ui.SoundGramDesignTokens.DURATION_NAVIGATION);
+        int[] colors = {start, palette.background};
         playerColorTransition.addUpdateListener(animation -> {
-            displayedPlayerTint = soundgram.ui.MusicPalette.blend(start, tint, (float) animation.getAnimatedValue());
-            auroraBackground.setColors(new int[]{displayedPlayerTint, palette.background});
+            displayedPlayerTint = soundgram.ui.MusicPalette.blend(start, tint, animation.getAnimatedFraction());
+            colors[0] = displayedPlayerTint;
+            auroraBackground.setColors(colors);
         });
         playerColorTransition.start();
     }
@@ -3694,9 +3718,17 @@ public class AudioPlayerAlert extends BottomSheet
 
         TextView title = new TextView(ctx);
         title.setText(LocaleController.getString(R.string.sg_queue_title));
+        if (musicSurface) {
+            soundgram.ui.SoundGramDesignTokens.background(container, soundgram.ui.SoundGramDesignTokens::makeBackgroundDrawable);
+            androidx.core.view.ViewCompat.setAccessibilityHeading(title, true);
+        }
         title.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
         title.setTypeface(AndroidUtilities.bold());
         title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+        if (musicSurface) {
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+            soundgram.ui.SoundGramDesignTokens.text(title, soundgram.ui.SoundGramDesignTokens.TextRole.PRIMARY);
+        }
         titleRow.addView(title, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
 
         // Бейдж режима: «↕ Обратный», «⇌ Shuffle» или ничего
@@ -3768,7 +3800,8 @@ public class AudioPlayerAlert extends BottomSheet
         MessageObject queuePlayingNow = MediaController.getInstance().getPlayingMessageObject();
         if (queuePlayingNow != null) {
             for (int qi = 0; qi < displayList.size(); qi++) {
-                if (displayList.get(qi).getId() == queuePlayingNow.getId()) {
+                if (musicSurface ? displayList.get(qi) == queuePlayingNow
+                        : displayList.get(qi).getId() == queuePlayingNow.getId()) {
                     queueCurrentPos = qi;
                     break;
                 }
@@ -3842,6 +3875,7 @@ public class AudioPlayerAlert extends BottomSheet
                     for (int i = 0; i < mcPlaylist.size(); i++) {
                         MessageObject mo = mcPlaylist.get(i);
                         if (mo == targetMsg) { foundIndex = i; break; }
+                        if (musicSurface) continue;
                         if (mo.getId() > 0 && mo.getId() == targetMsg.getId()) { foundIndex = i; break; }
                         if (mo.messageOwner != null && targetMsg.messageOwner != null
                                 && mo.messageOwner.message != null && !mo.messageOwner.message.isEmpty()
@@ -3865,7 +3899,7 @@ public class AudioPlayerAlert extends BottomSheet
                         // Переключаем через индекс — currentPlaylistNum обновится правильно
                         MediaController.getInstance().playMessageAtIndex(foundIndex);
                     }
-                } else {
+                } else if (!musicSurface) {
                     // Запасной вариант если не нашли в плейлисте
                     MediaController.getInstance().playMessage(targetMsg);
                 }
@@ -3981,10 +4015,18 @@ public class AudioPlayerAlert extends BottomSheet
             artistTextView.setText(msg.getMusicAuthor());
 
             MessageObject playingMsg = MediaController.getInstance().getPlayingMessageObject();
-            boolean isPlaying = playingMsg != null && playingMsg.getId() == msg.getId() && msg.getId() != 0;
+            boolean isPlaying = musicSurface ? playingMsg == msg
+                    : playingMsg != null && playingMsg.getId() == msg.getId() && msg.getId() != 0;
             int accentColor = Theme.getColor(Theme.key_featuredStickers_addButton);
 
-            if (isPlaying) {
+            if (musicSurface) {
+                setSelected(isPlaying);
+                setBackground(soundgram.ui.SoundGramDesignTokens.makeHomeCardDrawable());
+                titleTextView.setTextColor(isPlaying ? soundgram.ui.MusicAppearance.palette().accentText
+                        : soundgram.ui.MusicAppearance.palette().primary);
+                artistTextView.setTextColor(soundgram.ui.MusicAppearance.palette().secondary);
+                playingIndicator.setVisibility(isPlaying ? View.VISIBLE : View.GONE);
+            } else if (isPlaying) {
                 titleTextView.setTextColor(accentColor);
                 playingIndicator.setVisibility(View.VISIBLE);
                 ValueAnimator pulseAnim = ValueAnimator.ofFloat(1f, 1.04f, 1f);
@@ -4011,7 +4053,7 @@ public class AudioPlayerAlert extends BottomSheet
                 coverImage.setScaleY(1f);
             }
 
-            setAudioCover(coverImage, msg, "50_50", 8);
+            setAudioCover(coverImage, msg, "50_50", musicSurface ? 14 : 8);
 
             String title = msg.getMusicTitle();
             String author = msg.getMusicAuthor();
@@ -4344,6 +4386,9 @@ public class AudioPlayerAlert extends BottomSheet
 
     @Override
     public void dismiss() {
+        playerTintBitmap = null;
+        if (musicSurface && currentQueueSheet != null) currentQueueSheet.dismiss();
+        if (musicSurface && containerView != null) containerView.animate().cancel();
         if (auroraLyricsSheet != null) auroraLyricsSheet.dismiss();
         if (musicVisualizationView != null) musicVisualizationView.dispose();
         instance = null;
@@ -4665,6 +4710,7 @@ public class AudioPlayerAlert extends BottomSheet
                 playPauseDrawable.setPause(true, soundgram.ui.MusicPlayerMotion.allowed(playButton));
                 playButton.setContentDescription(LocaleController.getString(R.string.AccActionPause));
             }
+            if (musicSurface) updateStar(messageObject);
             String title = messageObject.getMusicTitle();
             String author = messageObject.getMusicAuthor();
             titleTextView.setText(title, false);
@@ -4728,7 +4774,10 @@ public class AudioPlayerAlert extends BottomSheet
 
     private void updateCover(MessageObject messageObject, boolean animated) {
         final BackupImageView imageView = animated ? coverContainer.getNextImageView() : coverContainer.getImageView();
-        if (animated) coverContainer.switchImageViews();
+        if (animated) {
+            imageView.setImageDrawable(null);
+            coverContainer.switchImageViews();
+        }
         final AudioInfo info = MediaController.getInstance().getAudioInfo();
         boolean stream = messageObject.messageOwner != null && messageObject.messageOwner.message != null
                 && messageObject.messageOwner.message.startsWith("SG_STREAM|||");
@@ -6178,7 +6227,115 @@ public class AudioPlayerAlert extends BottomSheet
         rightPaddingAnimator.start();
     }
 
+    @Override protected int getSlideDismissDuration() {
+        return musicSurface ? soundgram.ui.SoundGramDesignTokens.PLAYER_CLOSE_MS : super.getSlideDismissDuration();
+    }
+
+    private LinearLayout playerTabs(Context context) {
+        LinearLayout tabs = new LinearLayout(context);
+        tabs.setGravity(Gravity.CENTER_VERTICAL);
+        TextView queueTab = new TextView(context);
+        queueTab.setText(getString(R.string.sg_player_queue));
+        queueTab.setOnClickListener(v -> showQueueSheet());
+        starTab = new TextView(context);
+        starTab.setOnClickListener(v -> {
+            MessageObject track = MediaController.getInstance().getPlayingMessageObject();
+            if (track == null || track.currentAccount != currentAccount || !track.isMusic()) return;
+            soundgram.music.MusicFavorites.toggle(track);
+            updateStar(track);
+        });
+        for (TextView tab : new TextView[]{queueTab, starTab, lyricsChip}) {
+            tab.setGravity(Gravity.CENTER);
+            tab.setMinHeight(dp(48));
+            tab.setTextSize(tab == starTab ? 24 : 14);
+            tab.setPadding(dp(4), 0, dp(4), 0);
+            tab.setFocusable(true);
+            soundgram.ui.SoundGramDesignTokens.background(tab, soundgram.ui.SoundGramDesignTokens::makeHomeCardDrawable);
+            soundgram.ui.SoundGramDesignTokens.text(tab, () -> soundgram.ui.SoundGramDesignTokens.COLOR_ACCENT_TEXT);
+            tabs.addView(tab, LayoutHelper.createLinear(tab == starTab ? 52 : 0, LayoutHelper.WRAP_CONTENT,
+                    tab == starTab ? 0f : 1f, 3, 0, 3, 0));
+        }
+        updateStar(MediaController.getInstance().getPlayingMessageObject());
+        return tabs;
+    }
+
+    private void updateStar(MessageObject track) {
+        if (starTab == null) return;
+        boolean saved = soundgram.music.MusicFavorites.contains(track);
+        starTab.setSelected(saved);
+        starTab.setText(saved ? "★" : "☆");
+        starTab.setContentDescription(getString(saved ? R.string.sg_ui_unstar : R.string.sg_ui_star));
+    }
+
+    private void installPlayerDrag(View handle, android.widget.ScrollView scroll) {
+        handle.setOnTouchListener(new View.OnTouchListener() {
+            private final soundgram.ui.MiniPlayerGesture gesture = new soundgram.ui.MiniPlayerGesture();
+            private final int slop = android.view.ViewConfiguration.get(handle.getContext()).getScaledTouchSlop();
+            private MessageObject track;
+            private boolean dragging, motion;
+
+            @Override public boolean onTouch(View view, MotionEvent event) {
+                float x = event.getRawX(), y = event.getRawY();
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        track = MediaController.getInstance().getPlayingMessageObject();
+                        gesture.begin(x, y, track == null || track.currentAccount != currentAccount || !track.isMusic());
+                        motion = soundgram.ui.MusicPlayerMotion.allowed(view);
+                        dragging = false;
+                        scroll.requestDisallowInterceptTouchEvent(true);
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        if (!gesture.move(x, y, slop)) return true;
+                        float offset = gesture.verticalOffset(y);
+                        if (!gesture.isHorizontal() && (offset < 0 || scroll.canScrollVertically(-1))) {
+                            gesture.cancel();
+                            scroll.requestDisallowInterceptTouchEvent(false);
+                            reset();
+                            return true;
+                        }
+                        dragging = true;
+                        if (motion) {
+                            coverContainer.setTranslationX(gesture.horizontalOffset(x) * .55f);
+                            containerView.setTranslationY(offset * .82f);
+                        }
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        if (dragging && track == MediaController.getInstance().getPlayingMessageObject()) {
+                            if (gesture.verticalOffset(y) > Math.max(dp(72), containerView.getHeight() * .15f)) {
+                                gesture.cancel();
+                                dismiss();
+                                return true;
+                            }
+                            int direction = gesture.finish(x, y, view.getWidth(), dp(60));
+                            if (direction > 0) MediaController.getInstance().playNextMessage();
+                            if (direction < 0) MediaController.getInstance().playPreviousMessage();
+                        }
+                        break;
+                    case MotionEvent.ACTION_CANCEL:
+                    case MotionEvent.ACTION_POINTER_DOWN:
+                        break;
+                    default: return true;
+                }
+                gesture.cancel();
+                reset();
+                return true;
+            }
+
+            private void reset() {
+                if (dragging && motion && !isDismissed()) {
+                    int duration = soundgram.ui.MusicPlayerMotion.allowed(handle) ? 240 : 0;
+                    coverContainer.animate().translationX(0).setDuration(duration)
+                            .setInterpolator(new android.view.animation.OvershootInterpolator(.6f)).start();
+                    containerView.animate().translationY(0).setDuration(duration)
+                            .setInterpolator(new android.view.animation.OvershootInterpolator(.5f)).start();
+                }
+                dragging = false;
+            }
+        });
+    }
+
     private void toggleLyrics() {
+        if (isDismissed() || parentActivity == null || parentActivity.isFinishing() || parentActivity.isDestroyed()) return;
         if (auroraLyricsSheet != null) auroraLyricsSheet.dismiss();
         auroraLyricsSheet = new soundgram.music.lyrics.AuroraLyricsSheet(getContext(), currentAccount, artworkTint, resourcesProvider);
         auroraLyricsSheet.show();

@@ -56,7 +56,8 @@ public final class AuroraMotionView extends AuroraWaveView {
         motion.setRepeatCount(ValueAnimator.INFINITE);
         motion.setRepeatMode(ValueAnimator.REVERSE);
         motion.addUpdateListener(animation -> {
-            float phase = (float) animation.getAnimatedValue();
+            float phase = animation.getAnimatedFraction();
+            setPhase(phase);
             setTranslationY(org.telegram.messenger.AndroidUtilities.dp(3) * (phase * 2 - 1));
             setAlpha(.82f + phase * .18f);
         });

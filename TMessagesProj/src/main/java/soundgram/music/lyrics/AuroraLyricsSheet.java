@@ -117,6 +117,7 @@ public final class AuroraLyricsSheet extends BottomSheet {
     private boolean visible(){return !closed && !screenOff && root.isAttachedToWindow() && root.isShown() && root.getWindowVisibility()==View.VISIBLE
             && root.hasWindowFocus() && UserConfig.getInstance(account).getClientUserId()==accountUid;}
     private void toggleOnline(){
+        if (closed || !visible()) return;
         boolean enabled=!allowed();preferences().edit().putBoolean(enabledKey(),enabled).apply();
         online.setText(text(enabled?R.string.sg_lyrics_disable:R.string.sg_lyrics_online));
         if(enabled)load(false);else{repository.cancel();request=null;repository.clearCache();document=null;candidates=Collections.emptyList();render();status.setText(text(R.string.sg_lyrics_privacy));}
@@ -128,6 +129,8 @@ public final class AuroraLyricsSheet extends BottomSheet {
         if(current==null || !current.isMusic()){repository.cancel();request=null;track=null;metadata=null;document=null;candidates=Collections.emptyList();heading.setText("");render();status.setText(text(R.string.sg_lyrics_track_unavailable));return;}
         if(current!=track){
             attempted=false;
+            resumeScrollAt=0;
+            scroll.scrollTo(0,0);
             repository.cancel();request=null;track=current;document=null;candidates=Collections.emptyList();activeLine=activeWord=-1;
             String album=media.getAudioInfo()==null?"":media.getAudioInfo().getAlbum();
             String artist=current.getMusicAuthor();if(text(R.string.AudioUnknownArtist).equals(artist))artist="";
@@ -148,10 +151,11 @@ public final class AuroraLyricsSheet extends BottomSheet {
             int word=line<0?-1:document.lines.get(line).wordAt(position+offset);
             if(line!=activeLine || word!=activeWord){int old=activeLine;activeLine=line;activeWord=word;highlight(old);highlight(line);if(old!=line && SystemClock.elapsedRealtime()>=resumeScrollAt)center(line,true);}
         }
-        if(!media.isMessagePaused() && !media.isBuffering() && !media.isResolvingMusic(track))root.postDelayed(tick,100);
+        if(document!=null && document.quality>1 && !media.isMessagePaused() && !media.isBuffering() && !media.isResolvingMusic(track))root.postDelayed(tick,100);
     }
     private void load(boolean alternatives){
-        if(!allowed() || !visible() || metadata==null){status.setText(text(R.string.sg_lyrics_privacy));return;}
+        if(closed || !visible())return;
+        if(!allowed() || metadata==null){status.setText(text(R.string.sg_lyrics_privacy));return;}
         if(!metadata.usable()){status.setText(text(R.string.sg_lyrics_metadata_missing));return;}
         attempted=true;
         status.setText(text(R.string.sg_lyrics_searching));
@@ -165,23 +169,24 @@ public final class AuroraLyricsSheet extends BottomSheet {
             selected=0;String saved=preferences().getString(preferenceKey+"_source","");
             for(int i=0;i<values.size();i++)if(candidateKey(values.get(i)).equals(saved))selected=i;
             choose(selected);
-            if(alternatives)chooseDialog();
+            if(alternatives && visible())chooseDialog();
         }));
     }
     private String candidateKey(LyricsRepository.Candidate candidate){return candidate.provider.name()+":"+candidate.id;}
     private void choose(int index){selected=index;document=candidates.get(index).document;activeLine=activeWord=-1;render();playbackChanged();}
     private void chooseDialog(){
+        if(!visible() || candidates.isEmpty())return;
         final MessageObject expectedTrack=track;
         final List<LyricsRepository.Candidate> options=candidates;
         CharSequence[] items=new CharSequence[candidates.size()];
         for(int i=0;i<items.length;i++){var value=candidates.get(i);items[i]=(value.provider==LyricsRepository.Provider.LRC_RED?"lrc.red":"LRCLIB")+" · "+value.album+" · "+AndroidUtilities.formatShortDuration((int)Math.round(value.duration))+" · "+text(value.document.instrumental?R.string.sg_lyrics_instrumental:value.document.quality==3?R.string.sg_lyrics_words:value.document.quality==2?R.string.sg_lyrics_lines:R.string.sg_lyrics_plain);}
         new AlertDialog.Builder(getContext()).setTitle(text(R.string.sg_lyrics_alternatives)).setItems(items,(dialog,which)->{
-            if(closed || track!=expectedTrack || candidates!=options || !allowed() || UserConfig.getInstance(account).getClientUserId()!=accountUid)return;
+            if(closed || which<0 || which>=options.size() || track!=expectedTrack || candidates!=options || !allowed() || UserConfig.getInstance(account).getClientUserId()!=accountUid)return;
             preferences().edit().putString(preferenceKey+"_source",candidateKey(candidates.get(which))).apply();choose(which);
         }).setNegativeButton(text(R.string.Cancel),null).show();
     }
     private void offsetDialog(){
-        if(metadata==null)return;
+        if(!visible() || metadata==null)return;
         final MessageObject expectedTrack=track;
         CharSequence[] items={text(R.string.sg_lyrics_earlier),text(R.string.sg_lyrics_later),text(R.string.sg_lyrics_reset)};
         new AlertDialog.Builder(getContext()).setTitle(text(R.string.sg_lyrics_offset)+" "+offset+" ms").setItems(items,(dialog,which)->{
@@ -208,9 +213,9 @@ public final class AuroraLyricsSheet extends BottomSheet {
     }
     private void seek(int index){
         MediaController media=MediaController.getInstance();
-        if(closed || document==null || org.telegram.ui.CastSync.isActive() || UserConfig.getInstance(account).getClientUserId()!=accountUid || media.getPlayingMessageObject()!=track || track.currentAccount!=account || media.isResolvingMusic(track))return;
+        if(!visible() || track==null || document==null || index<0 || index>=document.lines.size() || org.telegram.ui.CastSync.isActive() || UserConfig.getInstance(account).getClientUserId()!=accountUid || media.getPlayingMessageObject()!=track || track.currentAccount!=account || media.isResolvingMusic(track))return;
         long duration=(long)(track.getDuration()*1000);long target=document.seekPosition(index,offset,duration);
-        if(target>=0){media.seekToProgress(track,target/(float)duration);resumeScrollAt=0;playbackChanged();}
+        if(duration>0 && target>=0){media.seekToProgress(track,target/(float)duration);resumeScrollAt=0;playbackChanged();}
     }
     private void colors(){
         MusicPalette palette=MusicAppearance.palette();
@@ -220,11 +225,11 @@ public final class AuroraLyricsSheet extends BottomSheet {
         if(source!=null)source.setTextColor(palette.accentText);
     }
     private void highlight(int index){
-        if(document==null || index<0 || index>=labels.size())return;
+        if(document==null || index<0 || index>=labels.size() || index>=document.lines.size())return;
         TextView row=labels.get(index);var line=document.lines.get(index);MusicPalette palette=MusicAppearance.palette();
         row.setTextColor(index==activeLine?palette.primary:palette.secondary);
         row.setBackground(index==activeLine?SoundGramDesignTokens.makeCardDrawable():null);
-        if(index!=activeLine || activeWord<0 || line.words.isEmpty()){row.setText(line.text);return;}
+        if(index!=activeLine || activeWord<0 || activeWord>=line.words.size()){row.setText(line.text);return;}
         int start=0;for(int i=0;i<activeWord;i++)start+=line.words.get(i).text.length();
         int end=start+line.words.get(activeWord).text.length();
         if(end>line.text.length())return;
@@ -243,13 +248,14 @@ public final class AuroraLyricsSheet extends BottomSheet {
     }
     @Override public void show(){if(closed || receiverRegistered)return;super.show();if(closed)return;IntentFilter filter=new IntentFilter(Intent.ACTION_SCREEN_OFF);filter.addAction(Intent.ACTION_SCREEN_ON);androidx.core.content.ContextCompat.registerReceiver(getContext(),screen,filter,androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);receiverRegistered=true;playbackChanged();}
     private void suspend(){
+        if(root==null || closed)return;
         root.removeCallbacks(tick);repository.cancel();
         if(request!=null){request=null;attempted=false;if(document==null && status!=null)status.setText(text(R.string.sg_lyrics_network_error));}
     }
     private void closeLyrics() {
         if (closed) return;
         closed = true;
-        root.removeCallbacks(tick);
+        if(root!=null)root.removeCallbacks(tick);
         repository.close();
         if (receiverRegistered) {
             getContext().unregisterReceiver(screen);
