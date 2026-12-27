@@ -108,12 +108,12 @@ jobs:
             TMessagesProj/src/test/java/app/nimarkogram/messenger/DownloadSpeedPolicyTest.java
           java -cp "$unit_dir" app.nimarkogram.messenger.DownloadSpeedPolicyTest
 
-      - name: Require QA02 version for the ARM64 acceptance build
+      - name: Require UI-1 version for the ARM64 acceptance build
         if: inputs.abi == 'arm64'
         run: |
           set -euo pipefail
-          grep -Fxq 'APP_VERSION_NAME=0.1.8' gradle.properties
-          grep -Fxq 'APP_VERSION_CODE=100008' gradle.properties
+          grep -Fxq 'APP_VERSION_NAME=0.1.9' gradle.properties
+          grep -Fxq 'APP_VERSION_CODE=100009' gradle.properties
           grep -Fxq 'APP_PACKAGE=io.github.alekseyvinokurov.velora' gradle.properties
 
       - name: Install the pinned Android toolchain on GitHub

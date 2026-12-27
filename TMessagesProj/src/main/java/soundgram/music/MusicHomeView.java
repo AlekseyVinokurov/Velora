@@ -42,7 +42,7 @@ public final class MusicHomeView extends FrameLayout {
     private static final class SectionState {
         List<MusicHomeRepository.Item> items = new ArrayList<>();
         boolean loading = true, failed;
-        int requestId;
+        int requestId, firstCard, cardOffset;
     }
 
     private final RecyclerListView list;
@@ -246,6 +246,9 @@ public final class MusicHomeView extends FrameLayout {
             if (type == 0) return new RecyclerListView.Holder(header);
             return type == 2 ? new QuickHolder() : new ShelfHolder();
         }
+        @Override public void onViewRecycled(RecyclerView.ViewHolder holder) {
+            if (holder instanceof ShelfHolder) ((ShelfHolder) holder).savePosition();
+        }
         @Override public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
             if (position >= shelfStart()) ((ShelfHolder) holder).bind(visible.get(position - shelfStart()));
             else if (position > 0) ((QuickHolder) holder).bind();
@@ -286,6 +289,19 @@ public final class MusicHomeView extends FrameLayout {
         final TextView heading, status;
         final RecyclerListView rail;
         final CardAdapter cards = new CardAdapter();
+        SectionState bound;
+
+        void savePosition() {
+            if (bound == null) return;
+            LinearLayoutManager manager = (LinearLayoutManager) rail.getLayoutManager();
+            int position = manager.findFirstVisibleItemPosition();
+            View first = position < 0 ? null : manager.findViewByPosition(position);
+            if (first != null) {
+                bound.firstCard = position;
+                bound.cardOffset = first.getLeft() - rail.getPaddingLeft();
+            }
+            bound = null;
+        }
 
         ShelfHolder() {
             super(new LinearLayout(getContext()));
@@ -312,6 +328,8 @@ public final class MusicHomeView extends FrameLayout {
 
         void bind(MusicHomeRepository.Section section) {
             SectionState state = states.get(section);
+            savePosition();
+            bound = state;
             heading.setText(text(title(section)));
             cards.items = state.items;
             cards.compact = section == MusicHomeRepository.Section.RECENT;
@@ -320,6 +338,8 @@ public final class MusicHomeView extends FrameLayout {
                     ? SoundGramDesignTokens.homeTrackHeight() : SoundGramDesignTokens.homeArtworkCardHeight(
                     artists ? SoundGramDesignTokens.HOME_ARTIST_ARTWORK : SoundGramDesignTokens.HOME_ARTWORK)));
             cards.notifyDataSetChanged();
+            if (!state.items.isEmpty()) ((LinearLayoutManager) rail.getLayoutManager()).scrollToPositionWithOffset(
+                    Math.min(state.items.size() - 1, state.firstCard), state.cardOffset);
             rail.setVisibility(state.items.isEmpty() ? View.GONE : View.VISIBLE);
             status.setVisibility(state.loading || state.failed || state.items.isEmpty() ? View.VISIBLE : View.GONE);
             int message = state.loading ? R.string.sg_home_loading
@@ -341,7 +361,7 @@ public final class MusicHomeView extends FrameLayout {
         @Override public int getItemViewType(int position) { return compact ? 1 : items.get(position).kind == MusicHomeRepository.Kind.ARTIST ? 2 : 0; }
         @Override public int getItemCount() { return items.size(); }
         @Override public CardHolder onCreateViewHolder(ViewGroup parent, int type) { return new CardHolder(type); }
-        @Override public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) { ((CardHolder) holder).bind(items.get(position), new ArrayList<>(items)); }
+        @Override public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) { ((CardHolder) holder).bind(items.get(position), items); }
     }
 
     private final class CardHolder extends RecyclerView.ViewHolder {

@@ -43,7 +43,8 @@ public final class AuroraWaveFragment extends BaseFragment {
     private final Map<TextView, WaveRecommendationMode> modeButtons = new LinkedHashMap<>();
     private String draftGenre;
     private WaveRecommendationMode draftMode;
-    private TextView playback, status, selection;
+    private TextView playback, status, selection, nowPlaying;
+    private MessageObject displayedTrack;
     private AuroraMotionView artwork;
     private android.widget.SeekBar energy;
     private WavePreferences preferences = WavePreferences.empty();
@@ -90,7 +91,8 @@ public final class AuroraWaveFragment extends BaseFragment {
         heading.setTypeface(AndroidUtilities.bold());
         ViewCompat.setAccessibilityHeading(heading, true);
         hero.addView(heading);
-        hero.addView(label(context, text(R.string.sg_home_wave_description), SoundGramDesignTokens.TYPE_BODY));
+        nowPlaying = label(context, text(R.string.sg_home_wave_description), SoundGramDesignTokens.TYPE_BODY);
+        hero.addView(nowPlaying);
         artwork = new AuroraMotionView(context);
         hero.addView(artwork, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 112));
         selection = label(context, "", SoundGramDesignTokens.TYPE_SUBTITLE);
@@ -324,6 +326,12 @@ public final class AuroraWaveFragment extends BaseFragment {
         boolean loading = SmartRadioEngine.isGenrePreparing(currentAccount)
                 || SmartRadioEngine.getSessionId(currentAccount) != 0 && SmartRadioEngine.isLoading;
         MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+        MessageObject local = playing != null && playing.currentAccount == currentAccount && playing.isMusic() ? playing : null;
+        if (displayedTrack != local) {
+            displayedTrack = local;
+            nowPlaying.setText(local == null ? text(R.string.sg_home_wave_description)
+                    : local.getMusicTitle() + " · " + local.getMusicAuthor());
+        }
         boolean playingWave = playing != null && playing.currentAccount == currentAccount
                 && AudioPlayerAlert.currentSource == AudioPlayerAlert.SOURCE_WAVE
                 && !MediaController.getInstance().isMessagePaused();

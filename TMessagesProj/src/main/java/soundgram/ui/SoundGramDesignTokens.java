@@ -48,12 +48,13 @@ public class SoundGramDesignTokens {
     public static final int SPACE_XS = 4, SPACE_SM = 8, SPACE_MD = 12, SPACE_LG = 16, SPACE_XL = 20, SPACE_XXL = 24;
     public static final int RADIUS_CONTROL = 8, RADIUS_ARTWORK = 14, RADIUS_CARD = 18, RADIUS_BUTTON = 22;
     public static final int TYPE_CAPTION = 12, TYPE_BODY = 14, TYPE_SUBTITLE = 16, TYPE_SECTION = 20, TYPE_TITLE = 28;
+    public static final int PLAYER_OPEN_MS = 420, PLAYER_CLOSE_MS = 320;
     public static final int DURATION_PRESS = 70, DURATION_COLOR = 180, DURATION_NAVIGATION = 200, DURATION_REVEAL = 280;
     public static final String FONT_BODY = "fonts/rregular.ttf", FONT_EMPHASIS = "fonts/rmedium.ttf";
 
     public static int miniPlayerHeight() {
         float scale = org.telegram.messenger.ApplicationLoader.applicationContext.getResources().getConfiguration().fontScale;
-        return Math.max(64, (int) Math.ceil(SPACE_XXL + (TYPE_BODY + TYPE_CAPTION) * scale * 1.3f));
+        return Math.max(76, (int) Math.ceil(40 + (TYPE_BODY + TYPE_CAPTION) * scale * 1.3f));
     }
 
     public static int homeCardHeight() {

@@ -39,10 +39,10 @@ public final class MusicAppearanceTest {
             System.out.println("Music appearance restore checks passed: " + checks);
             return;
         }
-        check(SoundGramDesignTokens.miniPlayerHeight() == 64 && SoundGramDesignTokens.homeCardHeight() == 186,
-                "default music geometry retained");
+        check(SoundGramDesignTokens.miniPlayerHeight() == 76 && SoundGramDesignTokens.homeCardHeight() == 186,
+                "mini player reserves a separate seek area");
         android.content.Context.Configuration.fontScale = 2;
-        check(SoundGramDesignTokens.miniPlayerHeight() > 64 && SoundGramDesignTokens.homeCardHeight() > 186,
+        check(SoundGramDesignTokens.miniPlayerHeight() > 76 && SoundGramDesignTokens.homeCardHeight() > 186,
                 "large fonts reserve additional text and scroll space");
         android.content.Context.Configuration.fontScale = 1;
         check(SoundGramDesignTokens.homeGridColumns(ApplicationLoader.applicationContext) == 2, "two-column quick play at normal font scale");
@@ -59,14 +59,14 @@ public final class MusicAppearanceTest {
         android.graphics.Canvas canvas = new android.graphics.Canvas();
         int invalidations = ribbons.invalidations;
         ribbons.onDraw(canvas);
-        check(canvas.draws == 5 && invalidations == ribbons.invalidations, "Aurora draws five bounded ribbons without scheduling frames");
+        check(canvas.draws == 8 && invalidations == ribbons.invalidations, "Aurora draws eight bounded ribbons without scheduling frames");
         MusicAppearance.select(MusicPalette.Preset.INDIGO);
         ribbons.onDraw(canvas);
         check(canvas.lastColor == MusicPalette.Preset.INDIGO.color && ribbons.invalidations > invalidations, "Aurora responds to runtime palette change");
         ribbons.detach();
         MusicAppearance.reset();
         MusicPalette aurora = new MusicPalette(true, 0, 0, MusicPalette.Preset.AURORA.color);
-        check(aurora.background == 0xFF101116 && aurora.surface == 0xFF1C1E24, "approved dark surfaces");
+        check(aurora.background == 0xFF000000 && aurora.surface == 0xFF171719, "approved dark surfaces");
         check(aurora.primary == 0xFFF5F5FA && aurora.secondary == 0xFF9699AC, "approved dark text");
         int[] expected = {0xFF50DCCA, 0xFF777FE0, 0xFF9565E8, 0xFF559BFF, 0xFF45C88A, 0xFFE8B45C, 0xFFD4D7E0};
         for (MusicPalette.Preset preset : MusicPalette.Preset.values()) {
@@ -92,9 +92,9 @@ public final class MusicAppearanceTest {
         check(MusicAppearance.palette().accent == 0xFF5A2AFF, "selection restored without palette cache");
         check(MusicAppearance.palette() == MusicAppearance.palette(), "cached snapshot reused");
         Theme.dark = false;
-        check(MusicAppearance.palette().background == Theme.background, "light follows Telegram background");
+        check(MusicAppearance.palette().background == MusicPalette.blend(Theme.background, 0xFFFFE5BB, .22), "warm light follows Telegram background");
         Theme.background = 0xFFF0F2F5;
-        check(MusicAppearance.palette().background == Theme.background, "theme change invalidates cached palette");
+        check(MusicAppearance.palette().background == MusicPalette.blend(Theme.background, 0xFFFFE5BB, .22), "theme change invalidates cached palette");
         Theme.dark = true;
         TextView view = new TextView(ApplicationLoader.applicationContext);
         SoundGramDesignTokens.text(view, SoundGramDesignTokens.TextRole.ACCENT);

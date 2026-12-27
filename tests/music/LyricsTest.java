@@ -163,6 +163,9 @@ public final class LyricsTest {
         ((org.telegram.ui.ActionBar.BottomSheet)third).release();third.dismiss();third.release();
         check(!third.custom.attached,"framework release detaches the lyrics view");
         check(context.receivers==0 && ((android.view.View)get(third,"root")).callbacks.isEmpty(),"dismiss releases receiver, jobs and UI callbacks");
+        int before=media.seeks;
+        ((ArrayList<TextView>)get(third,"labels")).get(0).performClick();
+        check(media.seeks==before,"detached lyric rows cannot seek");
         int count=resumed.calls.get();third.playbackChanged();check(resumed.calls.get()==count,"closed view cannot request another track");
         try(var clear=new LyricsRepository("100",resumed)){clear.clearCache();}
         CountDownLatch entered=new CountDownLatch(1),release=new CountDownLatch(1);Fixture slow=new Fixture();

@@ -34,6 +34,9 @@ public final class MusicAppearanceView extends LinearLayout {
         TextView hint = label(R.string.sg_appearance_hint, SoundGramDesignTokens.TYPE_CAPTION);
         SoundGramDesignTokens.text(hint, SoundGramDesignTokens.TextRole.SECONDARY);
         addView(hint);
+        TextView surfaces = label(R.string.sg_appearance_surfaces, SoundGramDesignTokens.TYPE_BODY);
+        SoundGramDesignTokens.text(surfaces, SoundGramDesignTokens.TextRole.SECONDARY);
+        addView(surfaces);
         for (MusicPalette.Preset preset : MusicPalette.Preset.values()) addPreset(preset);
         TextView custom = action(R.string.sg_appearance_custom, () -> showPicker(fragment));
         SoundGramDesignTokens.refreshWithTheme(custom, () -> {
@@ -94,7 +97,7 @@ public final class MusicAppearanceView extends LinearLayout {
         preview.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         SoundGramDesignTokens.background(preview, () -> {
             GradientDrawable drawable = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                    new int[]{MusicAppearance.palette().surface, preset.color});
+                    new int[]{MusicAppearance.palette().background, MusicAppearance.palette().surface, preset.color});
             drawable.setCornerRadius(AndroidUtilities.dp(SoundGramDesignTokens.RADIUS_CONTROL));
             return drawable;
         });

@@ -35,6 +35,14 @@ public final class MusicPlayerTest {
         event(mini,0,150,10);event(mini,2,30,12);event(mini,1,20,12);
         check(media.next==1 && media.previous==1, "stale mini-player cannot skip another account's track");
         media.track.currentAccount=0;
+        event(mini,0,90,40);event(mini,2,92,-30);event(mini,1,93,-45);
+        check(mini.opens==1 && media.next==1, "upward expansion preserves queue position");
+        event(mini,0,90,40);event(mini,2,92,-30);event(mini,3,93,-45);
+        check(mini.opens==1, "cancelled expansion stays collapsed");
+        event(mini,0,150,10);event(mini,2,20,12);media.track=new MessageObject();event(mini,1,10,12);
+        check(media.next==1, "changed track invalidates swipe");
+        mini.enableProgress();event(mini,0,150,60);event(mini,2,20,60);event(mini,1,10,60);
+        check(media.next==1, "scrubbing cannot skip");
         MiniPlayerGesture gesture=new MiniPlayerGesture();gesture.begin(0,0,false);gesture.move(100,60,8);
         check(gesture.finish(100,60,320,72)==0, "diagonal motion does not commit");
         gesture.begin(0,0,false);gesture.move(150,0,8);

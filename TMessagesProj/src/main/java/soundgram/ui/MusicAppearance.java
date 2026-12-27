@@ -99,7 +99,20 @@ public final class MusicAppearance {
     public static void artwork(Bitmap bitmap) {
         if (bitmap != null && bitmap == lastArtwork.get()) return;
         lastArtwork = new java.lang.ref.WeakReference<>(bitmap);
-        int color = bitmap == null || bitmap.isRecycled() ? 0 : AndroidUtilities.calcBitmapColor(bitmap);
+        java.lang.ref.WeakReference<Bitmap> request = lastArtwork;
+        if (bitmap == null || bitmap.isRecycled()) {
+            applyArtwork(0);
+            return;
+        }
+        org.telegram.messenger.Utilities.themeQueue.postRunnable(() -> {
+            int color = bitmap.isRecycled() ? 0 : AndroidUtilities.calcBitmapColor(bitmap);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (lastArtwork == request) applyArtwork(color);
+            });
+        });
+    }
+
+    private static void applyArtwork(int color) {
         if (color == artworkColor) return;
         artworkColor = color;
         if (isDynamic()) refresh();

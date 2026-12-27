@@ -346,6 +346,18 @@ public final class MusicHomeTest {
                 }
             }
             check(taps.equals(quick), "all six quick cards dispatch the selected real track in order");
+            androidx.recyclerview.widget.RecyclerView.ViewHolder shelf = adapter.onCreateViewHolder(null, 1);
+            adapter.onBindViewHolder(shelf, 2);
+            var rail = (org.telegram.ui.Components.RecyclerListView) field(shelf, "rail");
+            var horizontal = (androidx.recyclerview.widget.LinearLayoutManager) rail.getLayoutManager();
+            horizontal.first = 3;
+            horizontal.anchor = new android.view.View(context);
+            adapter.onViewRecycled(shelf);
+            adapter.onBindViewHolder(shelf, 3);
+            check(horizontal.restored == 0, "release shelf never inherits recent track position");
+            horizontal.first = 0;
+            adapter.onBindViewHolder(shelf, 2);
+            check(horizontal.restored == 3 && taps.equals(quick), "recycled shelf restores position without playback");
             soundgram.ui.SoundGramDesignTokens.gridColumns = 1;
             adapter.onBindViewHolder(grid, 1);
             check(column.children.size() == 7, "large-font layout retains all six actions in one column");

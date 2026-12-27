@@ -482,4 +482,24 @@
     <string name="sg_lyrics_seek">Перейти к этой строке</string>
     <string name="sg_lyrics_credit">Текст © правообладателей</string>
     <string name="sg_lyrics_sync_unavailable">Позиция воспроизведения недоступна для этого пути. Текст доступен без синхронизации.</string>
+    <string name="sg_ui_downloads">Загрузки</string>
+    <string name="sg_ui_title_sort">По названию</string>
+    <string name="sg_ui_artist_sort">По исполнителю</string>
+    <string name="sg_ui_clear">Очистить историю поиска</string>
+    <string name="sg_ui_combined">Все источники</string>
+    <string name="sg_ui_catalog">Каталог</string>
+    <string name="sg_ui_star">В избранное</string>
+    <string name="sg_ui_unstar">Удалить из избранного</string>
+    <string name="sg_ui_seek">Позиция в треке</string>
+    <string name="sg_ui_singles">Синглы</string>
+    <string name="sg_ui_single">Сингл</string>
+    <string name="sg_ui_artist_wave">Волна артиста</string>
+    <string name="sg_ui_collapse">Свернуть</string>
+    <string name="sg_ui_all">Показать все</string>
+    <string name="sg_ui_empty_albums">Нет сохранённых альбомов</string>
+    <string name="sg_ui_save_album">Изменить сохранение альбома</string>
+    <string name="sg_ui_recent">Недавние запросы</string>
+    <string name="sg_appearance_surfaces">Чёрный фон OLED и тёплый светлый фон зависят от темы приложения.</string>
+    <string name="sg_ui_create">Создать первый плейлист</string>
+    <string name="sg_ui_collect">Соберите любимые треки</string>
 </resources>
